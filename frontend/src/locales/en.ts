@@ -214,8 +214,8 @@ export const en = {
   'staff.users.teamPercent': '{percent}% done',
   'staff.users.teamEmails': 'Emails',
   'staff.users.teamEmailsFor': 'Emails for {name}',
-  'staff.users.paymentsLink': 'Payments by this user',
-  'staff.users.emailsLink': 'Emails to this user',
+  'staff.users.paymentsLink': 'Payments matching this email',
+  'staff.users.emailsLink': 'Emails for this user',
   'staff.emails.heading': 'Emails sent',
   'staff.emails.list': 'Emails sent',
   'staff.emails.filters.recipient': 'Recipient email',
@@ -233,6 +233,7 @@ export const en = {
   'staff.emails.filters.active': 'Active filters',
   'staff.emails.filters.remove': 'Remove filter {label}',
   'staff.emails.filters.teamChip': 'Team: {name}',
+  'staff.emails.filters.userChip': 'User: {email}',
   'staff.emails.filters.statusChip': 'Status: {status}',
   'staff.emails.filters.kindChip': 'Kind: {kind}',
   'staff.emails.col.sent': 'Sent',
@@ -770,6 +771,8 @@ export const en = {
   'staff.fee.payAsStaff': 'Pay {amount} as staff',
   'staff.fee.gapRoster':
     "The roster isn't full ({filled} of {total}). Racers can't pay yet; staff can take payment anyway.",
+  'staff.fee.gapNotYetOpen':
+    "Registration hasn't opened yet, so racers can't pay; staff can take payment anyway.",
   'staff.fee.gapClosed': "Registration is closed, so racers can't pay; staff can take payment anyway.",
   'staff.fee.gapWaitlist':
     'The race is full and this team is on the waitlist. Paying as staff puts the race over its team limit.',
