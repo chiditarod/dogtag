@@ -194,4 +194,29 @@ describe User do
       expect(FactoryBot.create(:user).deletion_blocker(by: admin)).to be_nil
     end
   end
+
+  describe '#destroy_unless_blocked' do
+    let(:admin) { FactoryBot.create(:admin_user) }
+
+    it 'deletes a bare user and returns nil' do
+      user = FactoryBot.create(:user)
+      expect(user.destroy_unless_blocked(by: admin)).to be_nil
+      expect(User.exists?(user.id)).to be(false)
+    end
+
+    it 'returns the blocker without deleting' do
+      owner = FactoryBot.create(:team).user
+      expect(owner.destroy_unless_blocked(by: admin)).to eq("Owns 1 team. Delete or reassign them first.")
+      expect(User.exists?(owner.id)).to be(true)
+    end
+
+    it 'names a team created after the check, which the foreign key refused' do
+      user = FactoryBot.create(:user)
+      team_arrives_after_blocker(user)
+
+      expect(user.destroy_unless_blocked(by: admin)).to eq("Owns 1 team. Delete or reassign them first.")
+      expect(User.exists?(user.id)).to be(true)
+      expect(Team.where(user_id: user.id).count).to eq(1)
+    end
+  end
 end

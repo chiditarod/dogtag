@@ -272,6 +272,16 @@ describe "API v1 staff users", type: :request do
       expect(User.exists?(ada.id)).to be(true)
     end
 
+    it "refuses a team created after the check with the same 422, not a 500" do
+      team_arrives_after_blocker(zed)
+      api_login(admin)
+      delete "/api/v1/staff/users/#{zed.id}"
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json).to eq("error" => "Owns 1 team. Delete or reassign them first.", "errors" => {}, "code" => "user_not_deletable")
+      expect(User.exists?(zed.id)).to be(true)
+      expect(Team.where(user_id: zed.id).count).to eq(1)
+    end
+
     it "refuses deleting a user with a payment and no team" do
       requirement = FactoryBot.create(:payment_requirement)
       CompletedRequirement.create!(requirement: requirement, team: FactoryBot.create(:team), user: ada)

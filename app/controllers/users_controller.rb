@@ -37,15 +37,12 @@ class UsersController < ApplicationController
 
   def destroy
     @user = User.find params[:id]
-    if (reason = @user.deletion_blocker(by: current_user))
+    if (reason = @user.destroy_unless_blocked(by: current_user))
       flash[:error] = reason
-      return redirect_to(users_path)
+    else
+      flash[:notice] = I18n.t("delete_success")
     end
-
-    try_to_delete(@user, users_path)
-    # backstop: the guard above catches the known cases, so this only speaks for a delete the database
-    # still refuses (a foreign key the guard does not know about)
-    flash[:error] = @user.errors.full_messages.to_sentence if flash[:error] && @user.errors.any?
+    redirect_to(users_path)
   end
 
   private
