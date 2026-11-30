@@ -943,4 +943,31 @@ describe Team do
       expect(@reg.completed_all_requirements?).to eq(true)
     end
   end
+
+  describe 'user foreign key' do
+    let(:missing_user_id) { User.unscoped.maximum(:id).to_i + 1000 }
+
+    it 'refuses a team for a user that does not exist' do
+      team = FactoryBot.build(:team, user_id: missing_user_id)
+      expect { team.save!(validate: false) }.to raise_error(ActiveRecord::InvalidForeignKey)
+    end
+
+    it 'refuses moving a team to a user that does not exist' do
+      team = FactoryBot.create(:team)
+      expect { team.update_column(:user_id, missing_user_id) }.to raise_error(ActiveRecord::InvalidForeignKey)
+    end
+
+    it 'refuses deleting a user who owns a team, keeping both' do
+      team = FactoryBot.create(:team)
+      expect { team.user.destroy }.to raise_error(ActiveRecord::InvalidForeignKey)
+      expect(team.reload.user).to be_present
+    end
+
+    # Orphaned teams in committed rows are covered by spec/models/orphaned_team_spec.rb.
+    it 'leaves the key NOT VALID, so teams orphaned before it are allowed to exist' do
+      team = FactoryBot.create(:team)
+      delete_users_leaving_orphaned_teams(team.user)
+      expect(Team.find(team.id).user).to be_nil
+    end
+  end
 end

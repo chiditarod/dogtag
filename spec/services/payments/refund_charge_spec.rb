@@ -115,7 +115,7 @@ describe Payments::RefundCharge do
   end
 
   it "records the refund even when the payer's account was deleted" do
-    User.where(id: cr.user_id).delete_all
+    delete_users_leaving_orphaned_teams(cr.user)
 
     result = call(CompletedRequirement.find(cr.id))
 
