@@ -88,7 +88,7 @@ describe "API v1 staff team", type: :request do
     end
 
     it "gives a team whose owner is gone a null account holder" do
-      team.update_columns(user_id: owner.id + 100_000)
+      delete_users_leaving_orphaned_teams(owner)
       api_login(FactoryBot.create(:operator_user))
       get "/api/v1/staff/teams/#{team.id}"
 
