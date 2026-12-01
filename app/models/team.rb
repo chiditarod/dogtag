@@ -110,9 +110,14 @@ class Team < ApplicationRecord
 
   # A team is new when its racers' years racing add up to 0 (a blank counts as 0).
   # nil until the team has racers. An admin override is left alone; it is checked in
-  # SQL so a stale copy of the team cannot overwrite it.
+  # SQL so a stale copy of the team cannot overwrite it. The row is written only when the
+  # flag changes: a second write to an orphaned team's row in one transaction re-checks
+  # the NOT VALID teams.user_id key and fails (Known Quirks 13).
   def refresh_new_team
-    Team.where(id: id, new_team_overridden: [nil, false]).update_all(new_team: computed_new_team)
+    value = computed_new_team
+    Team.where(id: id, new_team_overridden: [nil, false])
+        .where("new_team IS DISTINCT FROM ?", value)
+        .update_all(new_team: value)
   end
 
   # The flag the roster gives, ignoring any override.

@@ -91,14 +91,16 @@ class User < ApplicationRecord
   end
 
   # Deletes the account unless #deletion_blocker objects. Returns nil once deleted, else the reason. The
-  # blocker checks and then deletes without a lock, so a team or refund batch created in between is refused
-  # by the database's foreign key; the blocker, asked again, names it the same way it would have up front.
+  # blocker checks and then deletes without a lock, so something can arrive in between: a team is refused
+  # by the teams.user_id foreign key, and a refund batch by `restrict_with_error` (or, in the moment after
+  # that check, by refund_batches' own foreign key). Either way the blocker, asked again, names it the same
+  # way it would have up front.
   def destroy_unless_blocked(by:)
     reason = deletion_blocker(by:)
     return reason if reason
     return if destroy
 
-    errors.full_messages.to_sentence.presence || I18n.t("destroy_failed")
+    deletion_blocker(by:) || errors.full_messages.to_sentence.presence || I18n.t("destroy_failed")
   rescue ActiveRecord::InvalidForeignKey
     deletion_blocker(by:) || "Other records still refer to this account."
   end

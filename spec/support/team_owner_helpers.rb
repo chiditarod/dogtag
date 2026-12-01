@@ -1,13 +1,17 @@
 # teams.user_id has a NOT VALID foreign key to users (AddUserForeignKeyToTeams).
 module TeamOwnerHelpers
   # Deletes users the way legacy deletes did before the foreign key, leaving their teams orphaned, as some
-  # production teams are. The key is dropped and re-added NOT VALID (as the migration left it) inside the
-  # test transaction, so the rollback restores everything.
+  # production teams are. `SET LOCAL session_replication_role = replica` skips the key's triggers for the
+  # delete only, scoped to the test transaction. Unlike dropping and re-adding the key, it takes no table
+  # locks, so other checkouts' runs on a shared test database are not blocked.
   def delete_users_leaving_orphaned_teams(*users)
     connection = ActiveRecord::Base.connection
-    connection.remove_foreign_key :teams, :users
+    raise "needs the test transaction (SET LOCAL)" unless connection.transaction_open?
+
+    connection.execute("SET LOCAL session_replication_role = replica")
     User.unscoped.where(id: users.map(&:id)).delete_all
-    connection.add_foreign_key :teams, :users, validate: false
+  ensure
+    connection&.execute("SET LOCAL session_replication_role = DEFAULT") if connection&.transaction_open?
   end
 
   # A team created for `user` between User#deletion_blocker and the delete: the blocker runs for real and

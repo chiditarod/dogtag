@@ -7,10 +7,14 @@ require "spec_helper"
 describe "Team whose account was deleted", type: :model do
   self.use_transactional_tests = false
 
-  let(:race) { FactoryBot.create(:race, people_per_team: 3) }
+  # A unique name, so a race left behind by an interrupted run never collides with the factory sequence.
+  let(:race) { FactoryBot.create(:race, name: "Race orphan #{SecureRandom.hex(4)}", people_per_team: 3) }
   let(:team) { FactoryBot.create(:team, :with_enough_people, race: race) }
 
   before do
+    # Remember the ids before anything else can fail, so `after` never builds rows again.
+    @race_id = race.id
+    @team_id = team.id
     # Delete the account as legacy deletes did: session_replication_role skips the key's triggers, for this
     # connection only, so other sessions sharing the database are unaffected.
     connection = ActiveRecord::Base.connection
@@ -21,10 +25,10 @@ describe "Team whose account was deleted", type: :model do
   end
 
   after do
-    Person.where(team_id: team.id).delete_all
-    Team.where(id: team.id).delete_all
-    Requirement.where(race_id: race.id).delete_all
-    Race.where(id: race.id).delete_all
+    Person.where(team_id: @team_id).delete_all if @team_id
+    Team.where(id: @team_id).delete_all if @team_id
+    Requirement.where(race_id: @race_id).delete_all if @race_id
+    Race.where(id: @race_id).delete_all if @race_id
   end
 
   it "can still be renamed and have a racer edited" do
@@ -38,6 +42,16 @@ describe "Team whose account was deleted", type: :model do
 
   # Each racer's after_destroy rewrote the team's new_team flag. The second write to the same row in one
   # transaction re-checks the key, so a team with two or more racers could not be deleted.
+  # Removing the captain nullifies teams.captain_id (one write); the new-team refresh then writes the row
+  # only when the flag changes, so the roster's remaining experience keeps it to that one write.
+  it "can have its captain racer removed" do
+    captain = Person.find(team.captain_id)
+    captain.destroy!
+
+    expect(team.reload.captain_id).to be_nil
+    expect(team.people.count).to eq(2)
+  end
+
   it "can be deleted with its racers" do
     team.destroy!
 
