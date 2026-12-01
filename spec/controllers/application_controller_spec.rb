@@ -62,4 +62,23 @@ describe ApplicationController do
       expect(flash[:notice]).to be_nil
     end
   end
+
+  # The handler is registered only when consider_all_requests_local is false (production), so this
+  # registers it on the anonymous controller to exercise it.
+  describe "render_access_denied" do
+    controller do
+      rescue_from CanCan::AccessDenied, with: :render_access_denied
+
+      def index
+        raise CanCan::AccessDenied, "You are not authorized to access this page."
+      end
+    end
+
+    it "sends the request to the SPA without an alert" do
+      get :index
+
+      expect(response).to redirect_to("/register")
+      expect(flash[:alert]).to be_nil
+    end
+  end
 end

@@ -60,11 +60,6 @@ class RacesController < ApplicationController
     flash[:notice] = "#{t('update_success')} #{t('.time_zone_changed', from: helpers.time_zone_label(previous_zone), to: helpers.time_zone_label(@race.time_zone))}"
   end
 
-  def destroy
-    @race = Race.find params[:id]
-    try_to_delete(@race, "/register/staff/races")
-  end
-
   private
 
   # The zone selected on the submitted form wins, so datetimes are read in
