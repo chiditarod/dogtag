@@ -68,9 +68,11 @@ class ApplicationController < ActionController::Base
     render template: "/error/400", status: :bad_request
   end
 
+  # Production only (see the rescue_from above). No alert: the SPA never reads flash, so it would
+  # surface later on the next legacy staff page.
   def render_access_denied(ex)
     log_error(ex)
-    redirect_to home_url, :alert => ex.message
+    redirect_to "/register"
   end
 
   def render_error(ex)

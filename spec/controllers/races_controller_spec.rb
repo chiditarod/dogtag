@@ -38,11 +38,6 @@ describe RacesController do
         patch :update, params: { :id => 1 }; expect(response).to redirect_to("/register/login")
       end
     end
-    describe '#destroy' do
-      it 'redirects to login' do
-        delete :destroy, params: { :id => 1 }; expect(response).to redirect_to("/register/login")
-      end
-    end
     describe '#export' do
       it 'redirects to login' do
         get :export, params: { :race_id => 1 }; expect(response).to redirect_to("/register/login")
@@ -351,38 +346,6 @@ describe RacesController do
       it 'returns http success, assigns @race to Race.new' do
         expect(response).to be_successful
         expect(assigns(:race)).to eq(race)
-      end
-    end
-
-    describe '#destroy' do
-      context 'on invalid id' do
-        before { delete :destroy, params: { :id => 99 } }
-        it 'returns 404' do
-          expect(response.status).to eq(404)
-        end
-      end
-
-      context 'on valid id' do
-        before do
-          @race = FactoryBot.create :race
-        end
-
-        it 'destroys the race' do
-          expect { delete :destroy, params: { :id => @race.id } }.to change(Race, :count).by(-1)
-        end
-
-        context 'with valid id' do
-          before do
-            delete :destroy, params: { :id => @race.id }
-          end
-
-          it 'sets the flash notice' do
-            expect(flash[:notice]).to eq(I18n.t 'delete_success')
-          end
-          it 'redirects to the SPA race list' do
-            expect(response).to redirect_to "/register/staff/races"
-          end
-        end
       end
     end
   end

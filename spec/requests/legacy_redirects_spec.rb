@@ -124,6 +124,14 @@ describe "Legacy URLs that moved to the SPA", type: :request do
       post "/races/12/registrations"
       expect(response).to have_http_status(:not_found)
     end
+
+    # Staff delete races through DELETE /api/v1/staff/races/:id; the legacy action is gone.
+    it "DELETE /races/12 is 404 and deletes nothing" do
+      race = FactoryBot.create(:race)
+      api_login(FactoryBot.create(:admin_user))
+      expect { delete "/races/#{race.id}" }.not_to change(Race, :count)
+      expect(response).to have_http_status(:not_found)
+    end
   end
 
   describe "kept race routes are not redirected" do

@@ -20,8 +20,9 @@ Rails.application.routes.draw do
   get "teams/:id/*rest", to: redirect("/register/teams/%{id}"), constraints: { id: /\d+/ }, format: false
 
   # Race staff pages stay (new, edit, export, requirements) until the staff reskin; the racer
-  # race list, race page and registrations list moved to the SPA. Kept routes come first.
-  resources :races, :only => [:new, :create, :edit, :update, :destroy] do
+  # race list, race page and registrations list moved to the SPA, and staff delete races through
+  # the API (DELETE /api/v1/staff/races/:id). Kept routes come first.
+  resources :races, :only => [:new, :create, :edit, :update] do
     get :export
     resources :requirements, :only => [:new, :create, :edit, :update, :destroy]
   end
