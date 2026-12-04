@@ -35,7 +35,6 @@ class ApplicationController < ActionController::Base
   rescue_from ActionController::BadRequest, :with => :render_400
 
   def should_run_update_checker
-    return false if params['controller'] == 'users' && %w(edit update).include?(params['action'])
     return false if params['controller'] == 'user_sessions' && params['action'] == 'destroy'
     true
   end
@@ -69,9 +68,11 @@ class ApplicationController < ActionController::Base
     render template: "/error/400", status: :bad_request
   end
 
+  # Production only (see the rescue_from above). No alert: the SPA never reads flash, so it would
+  # surface later on the next legacy staff page.
   def render_access_denied(ex)
     log_error(ex)
-    redirect_to home_url, :alert => ex.message
+    redirect_to "/register"
   end
 
   def render_error(ex)
@@ -114,9 +115,7 @@ class ApplicationController < ActionController::Base
 
   def require_user
     unless current_user
-      store_location
-      flash[:notice] = "You must be logged in to access this page"
-      redirect_to new_user_session_path
+      redirect_to "/register/login"
       return false
     end
 
@@ -129,33 +128,8 @@ class ApplicationController < ActionController::Base
     if should_run_update_checker
       user = User.find(current_user.id)
       if user.invalid?
-        flash[:notice] = t('users.review_your_info')
-        return redirect_to edit_user_url(user)
+        return redirect_to "/register/account"
       end
     end
-  end
-
-  def require_no_user
-    if current_user
-      flash[:notice] = "You must be logged out to access this page"
-      redirect_back_or_default account_url
-      return false
-    end
-  end
-
-  def store_location
-    session[:return_to] = request.original_url
-    #todo: remove this logging once it works
-    logger.info "-----------------"
-    logger.info session[:return_to]
-    logger.info "-----------------"
-  end
-
-  def redirect_back_or_default(default)
-    url = session[:return_to] || default
-    session[:return_to] = nil
-
-    # Rails 7.0: redirect_to blocks external hosts by default for security
-    redirect_to(url)
   end
 end

@@ -37,10 +37,6 @@ class Ability
       team.user_id == user.id && team.race.open_for_registration?
     end
 
-    can [:show, :create], :questions
-
-    can [:create], :charges
-
     can [:destroy], Team do |team|
       team.user_id == user.id && team.deletable? && team.race.open_for_registration?
     end
