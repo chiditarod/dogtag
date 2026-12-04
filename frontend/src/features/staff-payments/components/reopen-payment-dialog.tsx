@@ -5,7 +5,7 @@ import { ApiError } from '@/lib/api-client';
 import { t } from '@/locales/en';
 import { useReopenPayment } from '../api/use-reopen-payment';
 import type { StaffPayment } from '../types';
-import { formatMoney } from '../utils';
+import { formatMoney } from '@/lib/money';
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return t('staff.reopen.error.generic');
