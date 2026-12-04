@@ -134,6 +134,7 @@ Rails.application.routes.draw do
           post :reopen, on: :member
         end
         resources :users, only: [:index, :show, :update, :destroy]
+        resources :teams, only: [:show]
         resources :sent_emails, only: [:index]
         resources :races, only: [:index, :new, :show, :create, :update, :destroy] do
           get :export, on: :member, defaults: { format: :csv }

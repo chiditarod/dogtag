@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { DialogSheet } from '@/components/ui/dialog-sheet';
 import { useDeleteTeam } from '@/features/teams/api/use-delete-team';
+import { racerPermissions, type TeamPermissions } from '@/features/teams/permissions';
 import { ApiError } from '@/lib/api-client';
 import { t } from '@/locales/en';
 import type { Team } from '@/types/api';
@@ -62,11 +63,17 @@ export function DeleteTeamDialog({ teamId, teamName, onDeleted, onClose }: Delet
 }
 
 /** Lets a captain throw away a team they started but have not finished or paid for. */
-export function DeleteTeam({ team }: { team: Team }) {
+export function DeleteTeam({
+  team,
+  permissions = racerPermissions(team),
+}: {
+  team: Team;
+  permissions?: TeamPermissions;
+}) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
 
-  if (!team.deletable || !team.race.open_for_registration) return null;
+  if (!permissions.deleteTeam) return null;
 
   return (
     <>
