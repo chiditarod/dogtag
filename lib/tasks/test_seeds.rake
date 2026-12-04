@@ -1230,15 +1230,22 @@ namespace :test_seeds do
     # so both go before the users and races below. Completed requirements are not deleted with teams.
     RefundBatch.where(user_id: User.where("email LIKE ?", "%@example.com").select(:id)).delete_all
     CompletedRequirement.where(requirement_id: Requirement.where(race_id: Race.where("name LIKE ?", "Race %").select(:id)).select(:id)).delete_all
-    User.where("email LIKE ? AND email NOT IN (?)", "%@example.com", keep).destroy_all
-    Team.where("name LIKE ?", "Test Team%").destroy_all
-    # Every seed names its races "Race ...", its teams "Test Team ..." and its users @example.com, so
-    # this sweep covers them all (racer_details included).
+    # Teams go before users: teams.user_id has a foreign key, so a user who still owns a team cannot be
+    # deleted. Every seed names its races "Race ...", its teams "Test Team ..." and its users @example.com,
+    # so this sweep covers them all (racer_details included).
     # Seeded teams with their own names (e.g. buddy_picker); team_buddies rows go by FK cascade.
+    Team.where("name LIKE ?", "Test Team%").destroy_all
     Team.where(race_id: Race.where("name LIKE ?", "Race %").select(:id)).destroy_all
+    # An @example.com user who still owns a team outside the test races (e.g. a staging-seed team in a
+    # shared database) is kept rather than taking that team with it.
+    test_users = User.where("email LIKE ? AND email NOT IN (?)", "%@example.com", keep)
+    owns_team = Team.where("teams.user_id = users.id").arel.exists
+    kept_users = test_users.where(owns_team).count
+    test_users.where.not(owns_team).destroy_all
     Race.where("name LIKE ?", "Race %").destroy_all
 
-    puts "  ✓ Deleted #{count[:users]} test users"
+    puts "  ✓ Deleted #{count[:users] - kept_users} test users"
+    puts "  ✓ Kept #{kept_users} @example.com users who still own other teams" if kept_users.positive?
     puts "  ✓ Deleted #{count[:teams]} test teams"
     puts "  ✓ Deleted #{count[:races]} test races"
     puts ""

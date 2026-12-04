@@ -38,12 +38,10 @@ class Api::V1::Staff::UsersController < Api::V1::Staff::BaseController
 
   def destroy
     authorize!(:destroy, @user)
-    if (reason = @user.deletion_blocker(by: current_user))
+    if (reason = @user.destroy_unless_blocked(by: current_user))
       render_errors(reason, code: "user_not_deletable")
-    elsif @user.destroy
-      head :no_content
     else
-      render_errors(@user.errors.full_messages.to_sentence)
+      head :no_content
     end
   end
 

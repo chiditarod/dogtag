@@ -109,6 +109,17 @@ describe UsersController do
         expect(response).to redirect_to users_path
       end
 
+      it 'refuses a team created after the check, named like the check, instead of a 500' do
+        user = FactoryBot.create :user
+        team_arrives_after_blocker(user)
+
+        expect { delete :destroy, params: { :id => user.id } }.not_to change(User, :count)
+
+        expect(flash[:error]).to eq('Owns 1 team. Delete or reassign them first.')
+        expect(response).to redirect_to users_path
+        expect(Team.where(user_id: user.id).count).to eq(1)
+      end
+
       it 'sets flash error and redirects if delete fails' do
         user = FactoryBot.create :user
         allow_any_instance_of(User).to receive(:destroy).and_return(false)

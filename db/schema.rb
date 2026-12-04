@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_26_024744) do
+ActiveRecord::Schema[7.0].define(version: 2026_11_30_162109) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -217,4 +217,5 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_26_024744) do
   add_foreign_key "team_buddies", "teams", column: "buddy_team_id", on_delete: :cascade
   add_foreign_key "team_buddies", "teams", on_delete: :cascade
   add_foreign_key "teams", "people", column: "captain_id", on_delete: :nullify
+  add_foreign_key "teams", "users", validate: false
 end

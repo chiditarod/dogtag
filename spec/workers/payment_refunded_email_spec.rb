@@ -25,7 +25,7 @@ describe Workers::PaymentRefundedEmail do
   end
 
   it "skips without raising, so Sidekiq does not retry, when the owner's account is gone" do
-    User.where(id: team.user_id).delete_all
+    delete_users_leaving_orphaned_teams(team.user)
 
     expect { described_class.new.perform(job) }.not_to raise_error
     expect(ActionMailer::Base.deliveries).to be_empty

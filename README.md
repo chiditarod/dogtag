@@ -51,6 +51,10 @@ All email is sent through MXRoute over SMTP (the `SMTP_*` settings above). Every
   - `UNTRACKED` means the email would have been sent before logging began. It does not fail the check.
   - A `sent` row counts as OK.
 
+## Teams whose account was deleted
+
+`teams.user_id` has a foreign key to `users` (added `NOT VALID`, so teams orphaned by older user deletes were left as they are). `bundle exec rake db:orphaned_teams` (on Heroku: `heroku run rake db:orphaned_teams -a dogtag`) lists them, read-only. Once it lists none, a later migration can validate the key (`validate_foreign_key :teams, :users`).
+
 ## Refunds
 
 Staff with the refunder, operator or admin role can refund payments. Every refund records who did it and when (`completed_requirements.refunded_by_id`, `refunded_at`) and emails the team's account holder once.

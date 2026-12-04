@@ -182,7 +182,7 @@ describe "API v1 registrations", type: :request do
     owner = FactoryBot.create(:user, email: "owner@example.com")
     kept = finalized_team(user: owner)
     orphan = finalized_team
-    orphan.update_column(:user_id, 0)
+    delete_users_leaving_orphaned_teams(orphan.user)
 
     get path
 

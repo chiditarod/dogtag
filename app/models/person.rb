@@ -44,7 +44,9 @@ class Person < ApplicationRecord
 
   after_create :become_captain_if_account_holder
   after_save :refresh_team_new_flag, if: -> { saved_change_to_experience? || saved_change_to_team_id? }
-  after_destroy :refresh_team_new_flag
+  # Not while the team itself is being deleted: the flag is moot, and rewriting the team row once per racer
+  # in one transaction makes Postgres re-check teams.user_id, which fails for a team whose account is gone.
+  after_destroy :refresh_team_new_flag, unless: :destroyed_by_association
 
   def phone=(val)
     super(PhoneNumber.normalize(val))
