@@ -19,7 +19,7 @@ class Api::V1::RegistrationsController < Api::V1::BaseController
     @filter_fields = @race.filter_field_array.map { |key| { key:, label: key.tr("-_", "  ").humanize } }
     @enabled_requirement_ids = @race.enabled_requirements.map(&:id)
 
-    teams = @race.teams.includes(:people, :user, :requirements, :completed_requirements).to_a
+    teams = @race.teams.includes(:people, :user, :requirements, :completed_requirements, :all_completed_requirements).to_a
     @finalized, @registering = teams.partition(&:finalized)
     @finalized.sort_by! { |team| [team.assigned_team_number ? 0 : 1, team.assigned_team_number.to_i, team.id] }
     @full = @finalized.size >= @race.max_teams
