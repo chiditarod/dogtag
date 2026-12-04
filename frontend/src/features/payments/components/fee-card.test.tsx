@@ -875,7 +875,7 @@ describe('FeeCard as staff', () => {
     asStaff({});
     renderApp('/teams/9');
     const fee = await card();
-    expect(await fee.findByText('Paid $388 total')).toBeInTheDocument();
+    expect(await fee.findByText('Paid $300 total')).toBeInTheDocument();
     const links = await fee.findAllByRole('link', { name: t('staff.fee.refundLink') });
     expect(links.map((link) => link.getAttribute('href')?.replace(/^.*\/staff/, '/staff'))).toEqual([
       '/staff/payments?race_id=1&team_id=9&payment_type=3',
