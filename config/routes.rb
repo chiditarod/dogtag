@@ -133,6 +133,8 @@ Rails.application.routes.draw do
         resources :payments, only: [:index] do
           post :reopen, on: :member
         end
+        resources :users, only: [:index, :show, :update, :destroy]
+        resources :sent_emails, only: [:index]
         resources :races, only: [:index, :new, :show, :create, :update, :destroy] do
           get :export, on: :member, defaults: { format: :csv }
           resources :requirements, only: [:index, :create]

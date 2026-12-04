@@ -14,12 +14,15 @@ import { RaceRegistrationsRoute } from '@/app/routes/race-registrations';
 import { RacesRoute } from '@/app/routes/races';
 import { LoginRoute } from '@/app/routes/login';
 import { StaffPaymentsRoute } from '@/app/routes/staff-payments';
+import { StaffEmailsRoute } from '@/features/staff-emails/routes/staff-emails-route';
 import { StaffFeeNewRoute } from '@/features/staff-fees/routes/staff-fee-new-route';
 import { StaffFeeRoute } from '@/features/staff-fees/routes/staff-fee-route';
 import { StaffRaceEditRoute } from '@/features/staff-races/routes/staff-race-edit-route';
 import { StaffRaceNewRoute } from '@/features/staff-races/routes/staff-race-new-route';
 import { StaffRaceRoute } from '@/features/staff-races/routes/staff-race-route';
 import { StaffRacesRoute } from '@/features/staff-races/routes/staff-races-route';
+import { StaffUserRoute } from '@/features/staff-users/routes/staff-user-route';
+import { StaffUsersRoute } from '@/features/staff-users/routes/staff-users-route';
 import { SignupRoute } from '@/app/routes/signup';
 import { TeamRoute } from '@/app/routes/team';
 import { TeamsRoute } from '@/app/routes/teams';
@@ -101,6 +104,16 @@ export const routes: RouteObject[] = [
               { path: 'races/:raceId/requirements/new', element: <StaffFeeNewRoute /> },
               { path: 'races/:raceId/requirements/:requirementId', element: <StaffFeeRoute /> },
             ],
+          },
+          { path: 'users', element: <StaffUsersRoute /> },
+          { path: 'users/:userId', element: <StaffUserRoute /> },
+          {
+            element: (
+              <RequireStaff roles={rolesFor('/staff/emails')}>
+                <Outlet />
+              </RequireStaff>
+            ),
+            children: [{ path: 'emails', element: <StaffEmailsRoute /> }],
           },
           { path: 'payments', element: <StaffPaymentsRoute /> },
           { path: '*', element: <NotFound /> },
