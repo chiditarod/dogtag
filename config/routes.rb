@@ -48,7 +48,9 @@ Rails.application.routes.draw do
   get "password_resets/:token/edit", to: redirect("/register/reset-password/%{token}"), constraints: { token: /[A-Za-z0-9_-]+/ }
 
   # sidekiq
-  mount Sidekiq::Web => '/sidekiq'
+  constraints(AdminConstraint.new) do
+    mount Sidekiq::Web => '/sidekiq'
+  end
 
   resources :sent_emails, only: [:index]
 
@@ -133,7 +135,9 @@ Rails.application.routes.draw do
         resources :mock_payments, only: [:create] if Rails.env.development? || Rails.env.test?
       end
       namespace :staff do
-        resources :payments, only: [:index]
+        resources :payments, only: [:index] do
+          post :reopen, on: :member
+        end
         resources :users, only: [:index, :show, :update, :destroy]
         resources :teams, only: [:show]
         resources :sent_emails, only: [:index]

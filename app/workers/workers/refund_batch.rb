@@ -17,7 +17,7 @@ module Workers
         # since the list was read.
         next unless item&.status == "queued"
 
-        finish(item, Payments::RefundCharge.call(user: batch.user, completed_requirement: item.completed_requirement))
+        finish(item, batch, Payments::RefundCharge.call(user: batch.user, completed_requirement: item.completed_requirement))
       end
 
       batch.update!(finished_at: Time.current) unless batch.finished?
@@ -26,18 +26,23 @@ module Workers
 
     private
 
-    def finish(item, result)
+    def finish(item, batch, result)
       status = if result.ok
         result.code == :already_refunded ? "already_refunded" : "refunded"
       else
         "failed"
       end
-      item.update!(
-        status: status,
-        error_code: (result.code.to_s unless result.ok),
-        message: result.message,
-        finished_at: Time.current
-      )
+      error_code = (result.code.to_s unless result.ok)
+      message = result.message
+      if result.ok && batch.reopen
+        reopened = Payments::ReopenPayment.call(user: batch.user, completed_requirement: item.completed_requirement)
+        message = "#{message.chomp(".")}. #{reopened.message}"
+        unless reopened.ok
+          status = "reopen_failed"
+          error_code = reopened.code.to_s
+        end
+      end
+      item.update!(status: status, error_code: error_code, message: message, finished_at: Time.current)
     end
   end
 end
