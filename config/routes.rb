@@ -28,6 +28,8 @@ Rails.application.routes.draw do
   resources :charges, :only => [:create] do
     post :refund
   end
+  # A refunded payment is reopened by completed requirement id: a mock payment has no charge id.
+  post "completed_requirements/:id/reopen", to: "charges#reopen", as: :reopen_completed_requirement
 
   # mock payments for testing
   post 'mock_payment', to: 'mock_payments#create', as: :mock_payment
@@ -128,7 +130,9 @@ Rails.application.routes.draw do
         resources :mock_payments, only: [:create] if Rails.env.development? || Rails.env.test?
       end
       namespace :staff do
-        resources :payments, only: [:index]
+        resources :payments, only: [:index] do
+          post :reopen, on: :member
+        end
         resources :users, only: [:index, :show, :update, :destroy]
         resources :sent_emails, only: [:index]
         resources :races, only: [:index, :new, :show, :create, :update, :destroy] do
