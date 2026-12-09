@@ -92,3 +92,35 @@ export function racersPayLine(cents: number, wall: string, timeZone: string): st
     zone: zoneAbbreviation(wall, timeZone),
   });
 }
+
+const STEP_CENTS = 1000;
+const STEP_DAYS = 7;
+
+export interface SuggestedPrice {
+  /** Whole dollars as typed into the price field. */
+  dollars: string;
+  /** `datetime-local` wall clock in the race zone. */
+  begin: string;
+}
+
+/**
+ * What a new price starts as: $10 more than the latest price (by start) and one week after its
+ * start, at the same wall-clock time (so a clock change does not shift it). Null with no prices.
+ */
+export function suggestNextPrice(tiers: FeeTier[], timeZone: string): SuggestedPrice | null {
+  const latest = tiers.reduce<FeeTier | null>(
+    (best, tier) => (best === null || Date.parse(tier.begin_at) > Date.parse(best.begin_at) ? tier : best),
+    null,
+  );
+  if (!latest) return null;
+  const wall = toWallClock(latest.begin_at, timeZone);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/.exec(wall);
+  if (!match) return null;
+  const [, year, month, day, time] = match;
+  const next = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day) + STEP_DAYS));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    dollars: String((latest.price_cents + STEP_CENTS) / 100),
+    begin: `${String(next.getUTCFullYear()).padStart(4, '0')}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}T${time}`,
+  };
+}

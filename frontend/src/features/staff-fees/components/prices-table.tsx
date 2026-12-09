@@ -9,6 +9,7 @@ import { t } from '@/locales/en';
 import type { Fee, FeeRace, FeeTier, FeeTierStatus, TierPayload } from '../api/types';
 import { useAddPrice, useDeletePrice, useUpdatePrice } from '../api/use-staff-fees';
 import { formatStart } from '../format';
+import { suggestNextPrice } from '../price-checks';
 import { PriceRowForm } from './price-row-form';
 
 const TONES: Record<FeeTierStatus, 'success' | 'warning' | 'neutral'> = {
@@ -99,6 +100,7 @@ function AddRow({ fee, race, onClose, onDirtyChange }: Pick<PricesTableProps, 'f
     <div role="row" className={formRowClass}>
       <PriceRowForm
         others={fee.tiers}
+        suggested={suggestNextPrice(fee.tiers, race.time_zone)}
         race={race}
         onSave={(payload: TierPayload) => add.mutateAsync(payload as Required<TierPayload>).then(onClose)}
         onCancel={onClose}

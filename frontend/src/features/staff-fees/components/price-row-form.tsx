@@ -6,7 +6,14 @@ import { ApiError } from '@/lib/api-client';
 import { fromWallClock, toWallClock } from '@/lib/zoned-time';
 import { t } from '@/locales/en';
 import type { FeeRace, FeeTier, TierPayload } from '../api/types';
-import { checkPrice, firstPriceGap, parseDollars, type PriceChecks, racersPayLine } from '../price-checks';
+import {
+  checkPrice,
+  firstPriceGap,
+  parseDollars,
+  type PriceChecks,
+  racersPayLine,
+  type SuggestedPrice,
+} from '../price-checks';
 
 export interface PriceRowFormProps {
   /** The price being edited; leave out to add one. */
@@ -14,6 +21,8 @@ export interface PriceRowFormProps {
   /** The fee's other prices (without `initial`), which the new values must not repeat. */
   others: FeeTier[];
   race: FeeRace;
+  /** Starting values for an add form (not an edit); the form counts as clean until they change. */
+  suggested?: SuggestedPrice | null;
   /** Saves the changes. Reject with an `ApiError` to show its messages; resolve to close the form. */
   onSave: (payload: TierPayload) => Promise<unknown>;
   onCancel: () => void;
@@ -43,10 +52,11 @@ function Messages({ id, messages }: { id: string; messages: string[] }) {
  * out by the row around it (`display: contents`), so they line up with the other rows' columns.
  * It sends `price` only when the dollars changed and `begin_at` only when the wall clock changed.
  */
-export function PriceRowForm({ initial, others, race, onSave, onCancel, onDirtyChange }: PriceRowFormProps) {
+export function PriceRowForm({ initial, suggested, others, race, onSave, onCancel, onDirtyChange }: PriceRowFormProps) {
   const ids = useId();
-  const initialWall = initial ? toWallClock(initial.begin_at, race.time_zone) : '';
-  const [dollars, setDollars] = useState(initial ? String(initial.price_cents / 100) : '');
+  const initialWall = initial ? toWallClock(initial.begin_at, race.time_zone) : (suggested?.begin ?? '');
+  const initialDollars = initial ? String(initial.price_cents / 100) : (suggested?.dollars ?? '');
+  const [dollars, setDollars] = useState(initialDollars);
   const [begin, setBegin] = useState(initialWall);
   const [touched, setTouched] = useState<Record<Field, boolean>>({ price: false, begin_at: false });
   const [pending, setPending] = useState(false);
@@ -55,7 +65,7 @@ export function PriceRowForm({ initial, others, race, onSave, onCancel, onDirtyC
   // The price as shown ("50.5", "0") counts as unchanged even where `parseDollars` would refuse it.
   const priceChanged = initial
     ? parseDollars(dollars) !== initial.price_cents && dollars.trim() !== String(initial.price_cents / 100)
-    : dollars.trim() !== '';
+    : dollars.trim() !== initialDollars;
   const beginChanged = begin !== initialWall;
   const dirty = priceChanged || beginChanged;
 
