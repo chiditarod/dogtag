@@ -26,7 +26,7 @@ export interface PriceRowFormProps {
   /** Saves the changes. Reject with an `ApiError` to show its messages; resolve to close the form. */
   onSave: (payload: TierPayload) => Promise<unknown>;
   onCancel: () => void;
-  /** Whether the dollars or the start differ from `initial` (an empty add form is clean). */
+  /** Whether the dollars or the start differ from `initial` (an untouched add form is clean). */
   onDirtyChange: (dirty: boolean) => void;
 }
 

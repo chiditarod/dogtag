@@ -97,15 +97,17 @@ const STEP_CENTS = 1000;
 const STEP_DAYS = 7;
 
 export interface SuggestedPrice {
-  /** Whole dollars as typed into the price field. */
+  /** Whole dollars as typed into the price field; empty when the next step would pass the cap. */
   dollars: string;
   /** `datetime-local` wall clock in the race zone. */
   begin: string;
 }
 
 /**
- * What a new price starts as: $10 more than the latest price (by start) and one week after its
- * start, at the same wall-clock time (so a clock change does not shift it). Null with no prices.
+ * What a new price starts as: $10 more than the latest price (by start), rounded up to whole dollars
+ * first (a legacy price may be at odd cents), and one week after its start at the same wall-clock
+ * time (so a clock change does not shift it). The price is left empty when it would pass the cap.
+ * Null with no prices.
  */
 export function suggestNextPrice(tiers: FeeTier[], timeZone: string): SuggestedPrice | null {
   const latest = tiers.reduce<FeeTier | null>(
@@ -119,8 +121,9 @@ export function suggestNextPrice(tiers: FeeTier[], timeZone: string): SuggestedP
   const [, year, month, day, time] = match;
   const next = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day) + STEP_DAYS));
   const pad = (n: number) => String(n).padStart(2, '0');
+  const cents = Math.ceil(latest.price_cents / 100) * 100 + STEP_CENTS;
   return {
-    dollars: String((latest.price_cents + STEP_CENTS) / 100),
+    dollars: cents > MAX_PRICE_CENTS ? '' : String(cents / 100),
     begin: `${String(next.getUTCFullYear()).padStart(4, '0')}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}T${time}`,
   };
 }

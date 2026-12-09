@@ -153,6 +153,19 @@ describe('suggestNextPrice', () => {
     expect(suggestNextPrice([tier({ begin_at: '2027-12-28T06:00:00Z' })], 'America/Chicago')?.begin).toBe('2028-01-04T00:00');
   });
 
+  it('rounds a legacy odd-cents price up to whole dollars before adding $10', () => {
+    expect(suggestNextPrice([tier({ price_cents: 5050 })], 'America/Chicago')?.dollars).toBe('61');
+    expect(suggestNextPrice([tier({ price_cents: 0 })], 'America/Chicago')?.dollars).toBe('10');
+  });
+
+  it('leaves the price empty when $10 more would pass the cap, but still suggests the start', () => {
+    expect(suggestNextPrice([tier({ price_cents: 9_999_500 })], 'America/Chicago')).toEqual({
+      dollars: '',
+      begin: '2027-01-08T00:00',
+    });
+    expect(suggestNextPrice([tier({ price_cents: 9_999_000 })], 'America/Chicago')?.dollars).toBe('100000');
+  });
+
   it('is null with no prices', () => {
     expect(suggestNextPrice([], 'America/Chicago')).toBeNull();
   });
