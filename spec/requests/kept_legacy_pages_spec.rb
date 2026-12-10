@@ -21,7 +21,7 @@ describe "Kept legacy pages", type: :request do
   end
 
   def navbar_hrefs(body)
-    Nokogiri::HTML(body).css(".navbar a[href]").pluck("href")
+    Nokogiri::HTML(body).css("nav a[href]").pluck("href")
   end
 
   def expect_clean_page(status)

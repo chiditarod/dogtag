@@ -2,7 +2,7 @@ require "spec_helper"
 
 describe "Legacy navbar Payments link", type: :request do
   def payments_links
-    Nokogiri::HTML(response.body).css(%(.navbar a[href="/register/staff/payments"]))
+    Nokogiri::HTML(response.body).css(%(nav a[href="/register/staff/payments"]))
   end
 
   %i[admin_user operator_user refunder_user].each do |factory|
@@ -33,7 +33,7 @@ end
 
 describe "Legacy navbar Races link", type: :request do
   def races_links
-    Nokogiri::HTML(response.body).css(%(.navbar a[href="/register/staff/races"]))
+    Nokogiri::HTML(response.body).css(%(nav a[href="/register/staff/races"]))
   end
 
   %i[admin_user operator_user].each do |factory|
@@ -72,7 +72,7 @@ end
 
 describe "Legacy navbar Users and Emails links", type: :request do
   def links_to(path)
-    Nokogiri::HTML(response.body).css(%(.navbar a[href="#{path}"]))
+    Nokogiri::HTML(response.body).css(%(nav a[href="#{path}"]))
   end
 
   it "links Users but not Emails for a refunder" do
@@ -117,7 +117,7 @@ describe "Public sign-up links", type: :request do
   it "keeps the logged-out Register link on the SPA sign-up page" do
     get "/no-such-page"
 
-    links = Nokogiri::HTML(response.body).css(%(.navbar a[href="/register/signup"]))
+    links = Nokogiri::HTML(response.body).css(%(nav a[href="/register/signup"]))
     expect(links.map { |a| a.text.strip }).to eq(["Register"])
   end
 end
