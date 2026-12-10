@@ -100,12 +100,21 @@
               <li><a href="/register/teams"><%= t("error_page.my_teams") %></a></li>
             <% end %>
             <li><a href="/register/account"><%= t("error_page.account") %></a></li>
-            <% if current_user.gets_admin_menu? || current_user.is?(:refunder) %>
-              <li><a href="/register/staff"><%= t("error_page.staff") %></a></li>
+            <% if can?(:update, Race) %>
+              <li><a href="/register/staff/races"><%= t("error_page.staff_races") %></a></li>
+            <% end %>
+            <% if can?(:index, User) %>
+              <li><a href="/register/staff/users"><%= t("error_page.staff_users") %></a></li>
+            <% end %>
+            <% if can?(:index, SentEmail) %>
+              <li><a href="/register/staff/emails"><%= t("error_page.staff_emails") %></a></li>
+            <% end %>
+            <% if can?(:refund, :charges) %>
+              <li><a href="/register/staff/payments"><%= t("error_page.staff_payments") %></a></li>
             <% end %>
           <% else %>
             <li><a href="/register/login"><%= t("error_page.log_in") %></a></li>
-            <li><a href="/register/signup"><%= t("error_page.sign_up") %></a></li>
+            <li><a href="/register/signup"><%= t("error_page.register") %></a></li>
             <li><a href="/register/forgot-password"><%= t("error_page.forgot_password") %></a></li>
           <% end %>
         </ul>

@@ -39,9 +39,12 @@ en:
     races: Races
     my_teams: My teams
     account: Account
-    staff: Staff
+    staff_races: Races
+    staff_users: Users
+    staff_emails: Emails
+    staff_payments: Payments
     log_in: Log in
-    sign_up: Sign up
+    register: Register
     forgot_password: Forgot password
   activerecord:
     errors:
