@@ -9,6 +9,7 @@ import { t } from '@/locales/en';
 import type { Fee, FeeRace, FeeTier, FeeTierStatus, TierPayload } from '../api/types';
 import { useAddPrice, useDeletePrice, useUpdatePrice } from '../api/use-staff-fees';
 import { formatStart } from '../format';
+import { suggestNextPrice } from '../price-checks';
 import { PriceRowForm } from './price-row-form';
 
 const TONES: Record<FeeTierStatus, 'success' | 'warning' | 'neutral'> = {
@@ -95,10 +96,14 @@ type Open = { kind: 'add' } | { kind: 'edit'; id: number } | null;
 
 function AddRow({ fee, race, onClose, onDirtyChange }: Pick<PricesTableProps, 'fee' | 'race'> & FormHooks) {
   const add = useAddPrice(fee.id);
+  // Worked out once: the form's values are set on open, so a later change to the prices (the saved
+  // one arriving before the form closes, a refetch) must not make an untouched form look edited.
+  const [suggested] = useState(() => suggestNextPrice(fee.tiers, race.time_zone));
   return (
     <div role="row" className={formRowClass}>
       <PriceRowForm
         others={fee.tiers}
+        suggested={suggested}
         race={race}
         onSave={(payload: TierPayload) => add.mutateAsync(payload as Required<TierPayload>).then(onClose)}
         onCancel={onClose}

@@ -101,6 +101,31 @@ describe('prices table', () => {
 });
 
 describe('adding a price', () => {
+  it('starts from the latest price plus $10, a week later, and sends that untouched', async () => {
+    const { sent } = await open(fee());
+    await userEvent.click(screen.getByRole('button', { name: '+ Add a price' }));
+    expect(priceInput()).toHaveValue('150');
+    expect(startsInput()).toHaveValue('2027-02-08T00:00');
+    await userEvent.click(screen.getByRole('button', { name: 'Add price' }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          method: 'POST',
+          url: '/api/v1/staff/requirements/3/tiers',
+          body: { tier: { price: 15000, begin_at: '2027-02-08T00:00' } },
+        },
+      ]),
+    );
+  });
+
+  it('opens empty on a fee with no prices', async () => {
+    await open(fee({ tiers: [] }));
+    await userEvent.click(screen.getByRole('button', { name: '+ Add a price' }));
+    expect(priceInput()).toHaveValue('');
+    expect(startsInput()).toHaveValue('');
+  });
+
   it('blocks part dollars with "Whole dollars only" and sends nothing', async () => {
     const { sent } = await open(fee());
     await userEvent.click(screen.getByRole('button', { name: '+ Add a price' }));
@@ -361,6 +386,24 @@ describe('price form and the leave guard', () => {
     await userEvent.click(back());
     await waitFor(() => expect(router.state.location.pathname).toBe('/register/staff/races/7'));
     expect(discard()).not.toBeInTheDocument();
+  });
+
+  it('does not ask once the suggested price is typed back in', async () => {
+    const { router } = await open(fee());
+    await userEvent.click(screen.getByRole('button', { name: '+ Add a price' }));
+    await typePrice('155');
+    await typePrice('150');
+    await userEvent.click(back());
+    await waitFor(() => expect(router.state.location.pathname).toBe('/register/staff/races/7'));
+    expect(discard()).not.toBeInTheDocument();
+  });
+
+  it('asks once the suggested start is changed', async () => {
+    await open(fee());
+    await userEvent.click(screen.getByRole('button', { name: '+ Add a price' }));
+    startAt('2027-02-09T00:00');
+    await userEvent.click(back());
+    expect(await screen.findByRole('dialog', { name: 'Discard changes?' })).toBeInTheDocument();
   });
 
   it('does not ask for an edit form with the same amount written another way', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FeeTier } from './api/types';
-import { checkPrice, firstPriceGap, parseDollars, racersPayLine } from './price-checks';
+import { checkPrice, firstPriceGap, parseDollars, racersPayLine, suggestNextPrice } from './price-checks';
 
 const ZONE = 'America/Chicago';
 const NOW = new Date('2026-12-01T12:00:00Z');
@@ -134,5 +134,39 @@ describe('firstPriceGap', () => {
 describe('racersPayLine', () => {
   it('names the price, the day, the time and the zone', () => {
     expect(racersPayLine(14000, '2027-02-01T00:00', ZONE)).toBe('Racers pay $140 from Mon, Feb 1, 2027, 12:00 AM CST');
+  });
+});
+
+describe('suggestNextPrice', () => {
+  it('is $10 more and a week later than the latest price, whatever order they come in', () => {
+    const tiers = [
+      tier({ id: 2, price_cents: 14000, begin_at: '2027-02-01T06:00:00Z' }),
+      tier({ id: 1, price_cents: 12000, begin_at: '2026-12-07T06:00:00Z' }),
+    ];
+    expect(suggestNextPrice(tiers, 'America/Chicago')).toEqual({ dollars: '150', begin: '2027-02-08T00:00' });
+  });
+
+  it('keeps the wall-clock time across a clock change and rolls over month and year', () => {
+    const tiers = [tier({ price_cents: 9900, begin_at: '2027-03-10T06:00:00Z' })];
+    // 12:00 AM CST on Mar 10; a week later is after spring forward but still 12:00 AM.
+    expect(suggestNextPrice(tiers, 'America/Chicago')).toEqual({ dollars: '109', begin: '2027-03-17T00:00' });
+    expect(suggestNextPrice([tier({ begin_at: '2027-12-28T06:00:00Z' })], 'America/Chicago')?.begin).toBe('2028-01-04T00:00');
+  });
+
+  it('rounds a legacy odd-cents price up to whole dollars before adding $10', () => {
+    expect(suggestNextPrice([tier({ price_cents: 5050 })], 'America/Chicago')?.dollars).toBe('61');
+    expect(suggestNextPrice([tier({ price_cents: 0 })], 'America/Chicago')?.dollars).toBe('10');
+  });
+
+  it('leaves the price empty when $10 more would pass the cap, but still suggests the start', () => {
+    expect(suggestNextPrice([tier({ price_cents: 9_999_500 })], 'America/Chicago')).toEqual({
+      dollars: '',
+      begin: '2027-01-08T00:00',
+    });
+    expect(suggestNextPrice([tier({ price_cents: 9_999_000 })], 'America/Chicago')?.dollars).toBe('100000');
+  });
+
+  it('is null with no prices', () => {
+    expect(suggestNextPrice([], 'America/Chicago')).toBeNull();
   });
 });
