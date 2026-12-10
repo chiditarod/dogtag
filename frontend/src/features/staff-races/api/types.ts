@@ -13,6 +13,8 @@ export interface StaffRaceSummary {
   time_zone: string;
   max_teams: number | null;
   registration_status: RegistrationStatus;
+  /** The one race pinned as the headliner (shown first, with the countdown hero until it opens). */
+  featured: boolean;
   setup_problems: string[];
   /** Counts of teams (the list has no `registering`; the full race adds it). */
   teams: { finalized: number; total: number };
@@ -66,6 +68,7 @@ export interface StaffRaceResponse {
 /** The blank form's starting values (`GET /staff/races/new`); dates and most fields are empty. */
 export type StaffRaceDefaults = Pick<
   StaffRace,
+  | 'featured'
   | 'time_zone'
   | 'people_per_team'
   | 'experience_labels_text'
@@ -104,6 +107,8 @@ export interface RacePayload {
   classy_campaign_id?: number | null;
   classy_default_goal?: number | null;
   confirmation_text?: string | null;
+  /** Pinning a race unpins the current headliner. */
+  featured?: boolean;
   registration_open?: string;
   registration_close?: string;
   final_edits_close?: string;

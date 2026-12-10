@@ -120,6 +120,9 @@ export const en = {
   'staff.races.form.editHeading': 'Edit race',
   'staff.races.form.backToRace': '‹ {name}',
   'staff.races.form.basics': 'Basics',
+  'staff.races.form.featured': 'Pin as headliner',
+  'staff.races.form.featuredHelp':
+    'Shows this race first on the registration page, with a big countdown until registration opens. Pinning it unpins the current headliner.',
   'staff.races.form.name': 'Name',
   'staff.races.form.nameRequired': 'Enter a name',
   'staff.races.form.maxTeams': 'Max teams',

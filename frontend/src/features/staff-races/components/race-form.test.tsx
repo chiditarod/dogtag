@@ -89,6 +89,31 @@ describe('RaceForm (edit)', () => {
     expect(await screen.findByRole('heading', { name: 'CHIditarod 2027', level: 1 })).toBeInTheDocument();
   });
 
+  it('pins the race as the headliner and refreshes the public race list', async () => {
+    const { sent, queryClient } = await openEdit({ featured: false });
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const pin = screen.getByRole('checkbox', { name: t('staff.races.form.featured') });
+    expect(pin).not.toBeChecked();
+    expect(screen.getByText(t('staff.races.form.featuredHelp'))).toBeInTheDocument();
+    await userEvent.click(pin);
+    await userEvent.click(save());
+
+    await waitFor(() => expect(sent.body).toEqual({ race: { featured: true } }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['races'] }));
+  });
+
+  it('shows the current headliner as pinned and can unpin it', async () => {
+    const { sent } = await openEdit({ featured: true });
+
+    const pin = screen.getByRole('checkbox', { name: t('staff.races.form.featured') });
+    expect(pin).toBeChecked();
+    await userEvent.click(pin);
+    await userEvent.click(save());
+
+    await waitFor(() => expect(sent.body).toEqual({ race: { featured: false } }));
+  });
+
   it('sends a changed date as a wall clock and numbers as numbers', async () => {
     const { sent } = await openEdit();
 

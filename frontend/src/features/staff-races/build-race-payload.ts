@@ -15,6 +15,7 @@ export interface RaceFormValues extends Record<DateField, string> {
   classy_campaign_id: string;
   classy_default_goal: string;
   confirmation_text: string;
+  featured: boolean;
 }
 
 const text = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : String(value));
@@ -37,6 +38,7 @@ export function raceFormValues(race: StaffRace | StaffRaceDefaults): RaceFormVal
     classy_campaign_id: text(race.classy_campaign_id),
     classy_default_goal: text(race.classy_default_goal),
     confirmation_text: text(race.confirmation_text),
+    featured: race.featured,
   };
 }
 
@@ -58,6 +60,7 @@ const FIELDS: { [K in Exclude<keyof RacePayload, DateField | 'time_zone'>]-?: (v
   classy_default_goal: (v) => number(v.classy_default_goal),
   confirmation_text: (v) => blankToNull(v.confirmation_text),
   filter_field: (v) => [...v.filter_field],
+  featured: (v) => v.featured,
 };
 
 /**

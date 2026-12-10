@@ -102,9 +102,30 @@ describe('buildRacePayload', () => {
         'final_edits_close',
         'race_datetime',
         'filter_field',
+        'featured',
       ].sort(),
     );
     expect(payload.filter_field).toEqual(['racer-type']);
     expect(payload.max_teams).toBe(100);
+  });
+
+  describe('featured (headliner)', () => {
+    it('reads the saved value as a boolean', () => {
+      expect(raceFormValues(staffRace({ featured: true })).featured).toBe(true);
+      expect(raceFormValues(staffRace({ featured: false })).featured).toBe(false);
+    });
+
+    it('is sent as false for a new race that is not pinned', () => {
+      expect(buildRacePayload(initial, initial, true).featured).toBe(false);
+    });
+
+    it('sends only featured when an edit pins the race', () => {
+      expect(buildRacePayload(initial, { ...initial, featured: true }, false)).toEqual({ featured: true });
+    });
+
+    it('sends featured false when an edit unpins the race', () => {
+      const pinned = raceFormValues(staffRace({ featured: true }));
+      expect(buildRacePayload(pinned, { ...pinned, featured: false }, false)).toEqual({ featured: false });
+    });
   });
 });

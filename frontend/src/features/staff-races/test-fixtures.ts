@@ -14,6 +14,7 @@ export function staffRaceSummary(overrides: Partial<StaffRaceSummary> = {}): Sta
     time_zone: 'America/Chicago',
     max_teams: 100,
     registration_status: 'open',
+    featured: false,
     setup_problems: [],
     teams: { finalized: 40, total: 52 },
     ...overrides,
