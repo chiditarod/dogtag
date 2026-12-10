@@ -31,6 +31,18 @@
 en:
   website_title: dogtag
   mush: mush!
+  error_page:
+    title: Page not found · CHIditarod Registration
+    heading: Page not found
+    body_html: This app is wild. Better head over to the <a href="/register">homepage</a>.
+    nav_label: Site navigation
+    races: Races
+    my_teams: My teams
+    account: Account
+    staff: Staff
+    log_in: Log in
+    sign_up: Sign up
+    forgot_password: Forgot password
   activerecord:
     errors:
       models:

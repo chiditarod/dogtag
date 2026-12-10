@@ -59,7 +59,7 @@ class ApplicationController < ActionController::Base
   def render_not_found(ex)
     log_error(ex)
     # Rails 7.0: Don't include file extension in template path
-    render template: "/error/404", status: :not_found
+    render template: "/error/404", layout: false, status: :not_found
   end
 
   def render_400(ex)

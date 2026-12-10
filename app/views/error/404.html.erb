@@ -1,8 +1,123 @@
-<h1>404</h1>
-
-<p>This app is wild. Better head over to the <a href="/register">homepage</a>.
-
-<pre>
+<!DOCTYPE html>
+<html lang="<%= I18n.locale %>">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= t("error_page.title") %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Chicago Flag tokens from frontend/tailwind.config.js. */
+    body {
+      margin: 0;
+      background-color: #f4f8fb;
+      color: #12202f;
+      font-family: Inter, system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    a { color: #2f5aae; text-decoration: underline; }
+    .site-header {
+      background-color: #ffffff;
+      border-bottom: 4px solid #b3ddf2;
+    }
+    .site-header__inner {
+      max-width: 36rem;
+      margin: 0 auto;
+      padding: 0.75rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .site-header nav { min-width: 0; font-size: 0.875rem; }
+    .site-header nav ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.875rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .site-header img {
+      display: block;
+      height: 4rem;
+      width: auto;
+    }
+    @media (min-width: 400px) { .site-header img { height: 5rem; } }
+    @media (min-width: 640px) { .site-header img { height: 6rem; } }
+    .page {
+      max-width: 36rem;
+      margin: 0 auto;
+      padding: 1.5rem 1rem;
+    }
+    .card {
+      background-color: #ffffff;
+      border: 1px solid #d5e3ec;
+      border-top: 4px solid #e4002b;
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+    }
+    .code {
+      margin: 0;
+      font-family: Oswald, Inter, sans-serif;
+      font-weight: 700;
+      font-size: 2.5rem;
+      line-height: 1;
+      color: #c4001f;
+    }
+    h1 {
+      margin: 0.25rem 0 0.5rem;
+      font-family: Oswald, Inter, sans-serif;
+      font-weight: 700;
+      font-size: 1.5rem;
+      line-height: 1.2;
+    }
+    p { margin: 0 0 1rem; }
+    pre {
+      margin: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+      line-height: 1.25;
+      color: #12202f;
+      text-align: left;
+    }
+    @media (min-width: 640px) { pre { font-size: 0.875rem; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a href="/register"><img src="/register/logo.png" alt="dogtag, CHIditarod registration" width="640" height="389"></a>
+      <nav aria-label="<%= t("error_page.nav_label") %>">
+        <ul>
+          <li><a href="/register"><%= t("error_page.races") %></a></li>
+          <% if current_user %>
+            <% if current_user.team_ids.present? %>
+              <li><a href="/register/teams"><%= t("error_page.my_teams") %></a></li>
+            <% end %>
+            <li><a href="/register/account"><%= t("error_page.account") %></a></li>
+            <% if current_user.gets_admin_menu? || current_user.is?(:refunder) %>
+              <li><a href="/register/staff"><%= t("error_page.staff") %></a></li>
+            <% end %>
+          <% else %>
+            <li><a href="/register/login"><%= t("error_page.log_in") %></a></li>
+            <li><a href="/register/signup"><%= t("error_page.sign_up") %></a></li>
+            <li><a href="/register/forgot-password"><%= t("error_page.forgot_password") %></a></li>
+          <% end %>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <div class="card">
+      <p class="code">404</p>
+      <h1><%= t("error_page.heading") %></h1>
+      <p><%= t("error_page.body_html") %></p>
+      <pre aria-hidden="true">
 
               _=,_
            o_/6 /#\
@@ -15,3 +130,7 @@
 
 
 </pre>
+    </div>
+  </main>
+</body>
+</html>

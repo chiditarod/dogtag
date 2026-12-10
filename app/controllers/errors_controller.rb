@@ -19,7 +19,7 @@ class ErrorsController < ApplicationController
 
   def not_found
     respond_to do |format|
-      format.html { render template: "error/404", status: :not_found }
+      format.html { render template: "error/404", layout: false, status: :not_found }
       format.json { render json: { error: "Not found" }, status: :not_found }
       format.all { head :not_found }
     end
