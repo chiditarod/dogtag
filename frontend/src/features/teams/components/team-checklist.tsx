@@ -10,6 +10,7 @@ import {
   QuestionsCardSlot,
   RosterCardSlot,
 } from '@/features/teams/components/checklist-slots';
+import { CaptainReminder } from '@/features/teams/components/captain-reminder';
 import { CompletionDialog } from '@/features/teams/components/completion-dialog';
 import { TeamHeader } from '@/features/teams/components/team-header';
 import {
@@ -45,6 +46,7 @@ function TeamPageBody({ team, replayRef, onTakeTour }: TeamPageBodyProps) {
   return (
     <div className="space-y-4">
       <TeamErrorBanner />
+      <CaptainReminder team={team} permissions={permissions} staff={staffState !== 'none'} />
       <div className="space-y-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-10 lg:space-y-0">
         {/* Not sticky while the edit form is open: a sticky rail taller than
             the viewport could never show its Save button. Nor while the Staff

@@ -56,7 +56,7 @@ describe RequirementsController do
 
     describe '#destroy' do
       context 'on invalid id' do
-        before { delete :destroy, params: { :race_id => req.race.id, :id => 99 } }
+        before { delete :destroy, params: { :race_id => req.race.id, :id => req.id + 1_000_000 } }
         it 'returns 404' do
           expect(response.status).to eq(404)
         end
@@ -101,7 +101,7 @@ describe RequirementsController do
 
     describe '#update' do
       context 'on invalid id' do
-        before { put :update, params: { :race_id => req.race.id, :id => 99 } }
+        before { put :update, params: { :race_id => req.race.id, :id => req.id + 1_000_000 } }
         it 'returns 404' do
           expect(response.status).to eq(404)
         end
@@ -133,7 +133,7 @@ describe RequirementsController do
     describe '#edit' do
       context 'with invalid id' do
         before do
-          get :edit, params: { :race_id => req.race.id, :id => 99 }
+          get :edit, params: { :race_id => req.race.id, :id => req.id + 1_000_000 }
         end
         it 'responds with 404' do
           expect(response.status).to eq(404)

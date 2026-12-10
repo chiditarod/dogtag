@@ -16,6 +16,7 @@
 #   rails test_seeds:payments_partial_failure (a refunder and three mock Cart Deposit payments, the second fails its first refund)
 #   rails test_seeds:reopen_payment           (an operator, a refunder and four finalized teams with mock Cart Deposit payments, one already refunded)
 #   rails test_seeds:team_captain             (captain's team with two racers and no team captain chosen)
+#   rails test_seeds:captain_reminder         (an owner with two one-racer teams and no captain, plus an empty team, in an open race)
 #   rails test_seeds:staff_races              (an operator, an admin and a refunder; a Busy race with a fee, a finalized team with a payment and an unfinalized team; an Empty race)
 #   rails test_seeds:staff_requirements       (an operator, an admin and a refunder; an open race with a Registration Fee (two prices, one finalized paying team) and an unpaid Cart Deposit)
 #   rails test_seeds:who_registered            (racer, operator and refunder; an open race with 2 finalized and 2 unfinalized teams, and a full race with a waitlist)
@@ -715,6 +716,44 @@ namespace :test_seeds do
       racers: racers.map { |r| { id: r.id, name: "#{r.first_name} #{r.last_name}" } }
     )
     puts "✅ Seeded #{owner.email} with a team of #{racers.size} racers and no captain in #{race.name}"
+  end
+
+  desc "An owner with two captainless one-racer teams and an empty team in an open race (captain reminder banner)"
+  task captain_reminder: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "json"
+    require "securerandom"
+
+    puts "🌱 Seeding captain reminder test..."
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+    short = unique_id[0..7]
+
+    race = FactoryBot.create(:race, name: "Race Captain Reminder #{short}", people_per_team: 3, max_teams: 100)
+    owner = FactoryBot.create(:user,
+      first_name: "Owner",
+      last_name: "Reminder",
+      email: "captain-reminder-owner-#{unique_id}@example.com",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+    # The racers' emails differ from the owner's, so neither becomes captain on create.
+    pick = FactoryBot.create(:team, name: "Test Team Reminder Pick #{short}", race: race, user: owner)
+    picked = FactoryBot.create(:person, team: pick, first_name: "Ada", last_name: "Racer",
+                                        email: "captain-reminder-racer1-#{unique_id}@example.com")
+    tip = FactoryBot.create(:team, name: "Test Team Reminder Tip #{short}", race: race, user: owner)
+    FactoryBot.create(:person, team: tip, first_name: "Bo", last_name: "Pilot",
+                               email: "captain-reminder-racer2-#{unique_id}@example.com")
+    empty = FactoryBot.create(:team, name: "Test Team Reminder Empty #{short}", race: race, user: owner)
+
+    write_test_credentials(unique_id,
+      owner_email: owner.email,
+      owner_password: "password123",
+      pick_team_id: pick.id,
+      pick_racer_name: "#{picked.first_name} #{picked.last_name}",
+      tip_team_id: tip.id,
+      empty_team_id: empty.id
+    )
+    puts "✅ Seeded #{owner.email} with #{pick.name}, #{tip.name} and #{empty.name} in #{race.name}"
   end
 
   desc "An owner with a team of one racer, a user with a fresh reset token and an admin (legacy redirects)"
