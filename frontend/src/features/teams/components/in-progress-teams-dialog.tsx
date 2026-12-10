@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,13 +21,16 @@ interface InProgressTeamsDialogProps {
  */
 export function InProgressTeamsDialog({ teams, onStartNew }: InProgressTeamsDialogProps) {
   const titleId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [dontRemind, setDontRemind] = useState(false);
+  // The dialog can open over a form the racer is already typing in; take focus so Enter and keys stop reaching it.
+  useEffect(() => titleRef.current?.focus(), []);
   const plural = teams.length === 1 ? 'one' : 'other';
 
   return (
     <DialogSheet labelledBy={titleId} onClose={() => {}}>
       <div className="space-y-3 overflow-y-auto px-4 py-4">
-        <h2 id={titleId} className="font-display text-xl font-semibold">
+        <h2 ref={titleRef} id={titleId} tabIndex={-1} className="font-display text-xl font-semibold">
           {t(`teams.inProgress.title_${plural}`)}
         </h2>
         <p className="text-sm">{t(`teams.inProgress.body_${plural}`)}</p>

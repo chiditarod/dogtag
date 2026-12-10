@@ -33,6 +33,10 @@ async function logIn(page: Page, c: Credentials) {
 
 const newTeamUrl = (raceId: number) => `/register/races/${raceId}/teams/new`;
 
+/** Waits for the racer's teams to load, so "no dialog" is asserted after the page could have decided. */
+const teamsLoaded = (page: Page) =>
+  page.waitForResponse((r) => r.url().endsWith('/api/v1/teams') && r.request().method() === 'GET');
+
 test.describe('SPA racers: in-progress teams dialog', () => {
   test.beforeAll(() => {
     seeded = seed<Credentials>('new_team_in_progress');
@@ -87,10 +91,14 @@ test.describe('SPA racers: in-progress teams dialog', () => {
     await expect(page.getByLabel('Team name')).toBeVisible();
 
     await test.step('Reloading and revisiting the same race shows no dialog', async () => {
+      const reloaded = teamsLoaded(page);
       await page.reload();
+      await reloaded;
       await expect(page.getByLabel('Team name')).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
+      const revisited = teamsLoaded(page);
       await page.goto(newTeamUrl(c.race_id));
+      await revisited;
       await expect(page.getByLabel('Team name')).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });

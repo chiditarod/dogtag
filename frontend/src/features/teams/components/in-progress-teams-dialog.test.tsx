@@ -32,6 +32,11 @@ describe('InProgressTeamsDialog', () => {
     expect(screen.getByRole('link', { name: /Wheel Deal/ })).toHaveTextContent(`1 ${t('teams.thingsLeft_one')}`);
   });
 
+  it('moves focus into the dialog so typing behind it stops', () => {
+    setup();
+    expect(screen.getByRole('heading', { name: t('teams.inProgress.title_other') })).toHaveFocus();
+  });
+
   it('uses the singular wording for one team', () => {
     setup(one);
     expect(
