@@ -1,3 +1,4 @@
+import { notifyManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -95,6 +96,7 @@ describe('new team page: in-progress teams dialog', () => {
     renderApp('/races/1/teams/new');
     await userEvent.click(await screen.findByRole('button', { name: t('teams.inProgress.startNew') }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText(t('teams.name'))).toHaveFocus();
     expect(localStorage.getItem(reminderKey(user.id, 1))).toBeNull();
   });
 
@@ -116,6 +118,7 @@ describe('new team page: in-progress teams dialog', () => {
     mockTeams([inRace1(4, 'Cart Pushers')]);
     server.use(
       http.get('/api/v1/teams/4', () => HttpResponse.json({ team: inRace1(4, 'Cart Pushers') })),
+      http.get('/api/v1/teams/4/past_racers', () => HttpResponse.json({ past_racers: [] })),
     );
     renderApp('/races/1/teams/new');
     await userEvent.click(await screen.findByRole('checkbox', { name: t('teams.inProgress.dontRemind') }));
@@ -123,5 +126,41 @@ describe('new team page: in-progress teams dialog', () => {
     await waitFor(() => expect(screen.queryByLabelText(t('teams.name'))).not.toBeInTheDocument());
     expect(screen.queryByRole('dialog', { name: title('one') })).not.toBeInTheDocument();
     expect(localStorage.getItem(reminderKey(user.id, 1))).toBeNull();
+  });
+
+  it('never flashes the dialog for the team the racer just created', async () => {
+    // Deliver query updates at once, ahead of the navigation the create triggers, as a slow render can in a browser.
+    notifyManager.setScheduler((callback) => callback());
+    try {
+      const created = inRace1(7, 'Brand New');
+      let teams: Team[] = [];
+      server.use(
+        http.get('/api/v1/teams', () => HttpResponse.json({ teams })),
+        http.post('/api/v1/teams', () => {
+          teams = [created];
+          return HttpResponse.json({ team: created }, { status: 201 });
+        }),
+        http.get('/api/v1/teams/7', () => HttpResponse.json({ team: created })),
+        http.get('/api/v1/teams/7/past_racers', () => HttpResponse.json({ past_racers: [] })),
+      );
+      let dialogSeen = false;
+      // The team page can open dialogs of its own (the tour); only this one counts.
+      const observer = new MutationObserver(() => {
+        const dialogs = document.querySelectorAll('[role="dialog"]');
+        if (Array.from(dialogs).some((d) => d.textContent?.includes(title('one')))) dialogSeen = true;
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+
+      renderApp('/races/1/teams/new');
+      await userEvent.type(await screen.findByLabelText(t('teams.name')), 'Brand New');
+      await userEvent.type(screen.getByLabelText(t('teams.description')), 'We push carts');
+      await userEvent.selectOptions(screen.getByLabelText(t('teams.experience')), 'Raced once before');
+      await userEvent.click(screen.getByRole('button', { name: t('teams.create') }));
+      await waitFor(() => expect(screen.queryByLabelText(t('teams.name'))).not.toBeInTheDocument());
+      observer.disconnect();
+      expect(dialogSeen).toBe(false);
+    } finally {
+      notifyManager.setScheduler((callback) => setTimeout(callback, 0));
+    }
   });
 });

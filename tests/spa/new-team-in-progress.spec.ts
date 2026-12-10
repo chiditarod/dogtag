@@ -11,6 +11,7 @@ interface Credentials {
   owner_password: string;
   race_id: number;
   other_race_id: number;
+  empty_race_id: number;
   team_names: string[];
   team_ids: number[];
   other_team_name: string;
@@ -36,6 +37,10 @@ const newTeamUrl = (raceId: number) => `/register/races/${raceId}/teams/new`;
 /** Waits for the racer's teams to load, so "no dialog" is asserted after the page could have decided. */
 const teamsLoaded = (page: Page) =>
   page.waitForResponse((r) => r.url().endsWith('/api/v1/teams') && r.request().method() === 'GET');
+
+/** The response lands a tick before React renders it; wait for a frame and a task so the page has decided. */
+const settled = (page: Page) =>
+  page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))));
 
 test.describe('SPA racers: in-progress teams dialog', () => {
   test.beforeAll(() => {
@@ -94,11 +99,13 @@ test.describe('SPA racers: in-progress teams dialog', () => {
       const reloaded = teamsLoaded(page);
       await page.reload();
       await reloaded;
+      await settled(page);
       await expect(page.getByLabel('Team name')).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
       const revisited = teamsLoaded(page);
       await page.goto(newTeamUrl(c.race_id));
       await revisited;
+      await settled(page);
       await expect(page.getByLabel('Team name')).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
@@ -124,5 +131,37 @@ test.describe('SPA racers: in-progress teams dialog', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
     expect(overflow).toBe(false);
+  });
+
+  test('creating a first team in a race never shows the dialog on the way to the team page', async ({ page }) => {
+    const c = seeded.credentials;
+    await logIn(page, c);
+    // Count every time this dialog appears, however briefly, from before the page loads.
+    await page.addInitScript((title) => {
+      const w = window as unknown as { __inProgressDialogSeen: number };
+      w.__inProgressDialogSeen = 0;
+      new MutationObserver(() => {
+        const open = Array.from(document.querySelectorAll('[role="dialog"]')).some((d) =>
+          d.textContent?.includes(title),
+        );
+        if (open) w.__inProgressDialogSeen += 1;
+      }).observe(document, { childList: true, subtree: true });
+    }, DIALOG_ONE);
+
+    const loaded = teamsLoaded(page);
+    await page.goto(newTeamUrl(c.empty_race_id));
+    await loaded;
+    await settled(page);
+    await page.getByLabel('Team name', { exact: true }).fill('Test Team In Progress First');
+    await page.getByLabel('Description', { exact: true }).fill('Our first cart');
+    await page.getByLabel('Team years racing', { exact: true }).selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Create team' }).click();
+    await expect(page).toHaveURL(/\/register\/teams\/\d+$/);
+    await settled(page);
+
+    const seen = await page.evaluate(
+      () => (window as unknown as { __inProgressDialogSeen: number }).__inProgressDialogSeen,
+    );
+    expect(seen).toBe(0);
   });
 });

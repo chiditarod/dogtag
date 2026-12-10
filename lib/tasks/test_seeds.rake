@@ -17,7 +17,7 @@
 #   rails test_seeds:reopen_payment           (an operator, a refunder and four finalized teams with mock Cart Deposit payments, one already refunded)
 #   rails test_seeds:team_captain             (captain's team with two racers and no team captain chosen)
 #   rails test_seeds:captain_reminder         (an owner with two one-racer teams and no captain, plus an empty team, in an open race)
-#   rails test_seeds:new_team_in_progress     (an owner with two unfinished teams in one open race and one in another; the new-team page asks about them)
+#   rails test_seeds:new_team_in_progress     (an owner with two unfinished teams in one open race, one in another and none in a third; the new-team page asks about them)
 #   rails test_seeds:staff_races              (an operator, an admin and a refunder; a Busy race with a fee, a finalized team with a payment and an unfinalized team; an Empty race)
 #   rails test_seeds:staff_requirements       (an operator, an admin and a refunder; an open race with a Registration Fee (two prices, one finalized paying team) and an unpaid Cart Deposit)
 #   rails test_seeds:who_registered            (racer, operator and refunder; an open race with 2 finalized and 2 unfinalized teams, and a full race with a waitlist)
@@ -769,6 +769,8 @@ namespace :test_seeds do
 
     race = FactoryBot.create(:race, name: "Race In Progress #{short}", people_per_team: 3, max_teams: 100)
     other_race = FactoryBot.create(:race, name: "Race In Progress Other #{short}", people_per_team: 3, max_teams: 100)
+    # No team here yet: creating the first one must not flash the dialog.
+    empty_race = FactoryBot.create(:race, name: "Race In Progress Empty #{short}", people_per_team: 3, max_teams: 100)
     owner = FactoryBot.create(:user,
       first_name: "Owner",
       last_name: "InProgress",
@@ -785,6 +787,7 @@ namespace :test_seeds do
       owner_password: "password123",
       race_id: race.id,
       other_race_id: other_race.id,
+      empty_race_id: empty_race.id,
       team_names: [first.name, second.name],
       team_ids: [first.id, second.id],
       other_team_name: elsewhere.name
