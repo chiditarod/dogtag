@@ -5,7 +5,7 @@ import { teamsQueryKey } from '@/features/teams/api/use-teams';
 import { apiFetch } from '@/lib/api-client';
 import type { Checklist } from '@/types/api';
 
-interface QuestionsResponse {
+export interface QuestionsResponse {
   jsonform: Jsonform | null;
   answers: Answers;
   /** null until the team answers the same-route question. */
@@ -15,7 +15,8 @@ interface QuestionsResponse {
 }
 
 export interface SaveAnswersInput {
-  answers: Answers;
+  /** Absent leaves the saved answers as they are (the same-route autosave omits it). */
+  answers?: Answers;
   collaborating: boolean;
   buddy_team_ids: number[];
   other_buddies: string;

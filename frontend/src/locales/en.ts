@@ -680,6 +680,10 @@ export const en = {
   'questions.saved': 'Answers saved',
   'questions.closed': 'Registration is closed, so answers can no longer be changed.',
   'questions.fixErrors': 'Please fix the highlighted answers.',
+  'questions.autosave.hint': 'This answer and your team picks save as you go.',
+  'questions.autosave.saving': 'Saving…',
+  'questions.autosave.saved': 'Saved.',
+  'questions.autosave.failed': 'Not saved. Try again, or press Save.',
   'questions.collaborating.label':
     'Does your team want to be on the same route as another person or team?',
   'questions.collaborating.yes': 'Yes',

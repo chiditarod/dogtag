@@ -93,6 +93,56 @@ describe "API v1 questions", type: :request do
       expect(json["checklist"]).to be_a(Hash)
     end
 
+    describe "without an answers key" do
+      it "leaves saved answers unchanged" do
+        team.update_column(:jsonform, valid_answers.to_json)
+        put path, params: { collaborating: false }, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(team.reload.jsonform)).to eq(valid_answers)
+        expect(team.collaborating).to be(false)
+        expect(json["answers"]).to eq(valid_answers)
+      end
+
+      it "leaves a team with no answers unanswered, so the questions are not done" do
+        put path, params: { collaborating: true, buddy_team_ids: [], other_buddies: "" }, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(team.reload.jsonform).to be_nil
+        expect(team.collaborating).to be(true)
+        expect(json["answers"]).to eq({})
+        expect(json["checklist"]["questions"]).to include("done" => false)
+      end
+
+      it "does not finalize a team that is complete apart from its answers" do
+        captain = FactoryBot.create(:person, team: team)
+        FactoryBot.create(:person, team: team)
+        team.update_column(:captain_id, captain.id)
+        expect(team.reload.meets_finalization_requirements?).to be(false)
+
+        put path, params: { collaborating: false }, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(team.reload.finalized).to be_nil
+        expect(team.jsonform).to be_nil
+      end
+
+      it "finalizes once the answers are saved" do
+        captain = FactoryBot.create(:person, team: team)
+        FactoryBot.create(:person, team: team)
+        team.update_column(:captain_id, captain.id)
+
+        put path, params: { answers: valid_answers, collaborating: false }, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(team.reload.finalized).to be(true)
+      end
+    end
+
+    it "returns 400 for a null answers key without saving" do
+      team.update_column(:jsonform, valid_answers.to_json)
+      put path, params: { answers: nil, collaborating: false }, as: :json
+      expect(response).to have_http_status(:bad_request)
+      expect(JSON.parse(team.reload.jsonform)).to eq(valid_answers)
+      expect(team.collaborating).to be_nil
+    end
+
     it "drops unknown keys" do
       put path, params: { answers: valid_answers.merge("hacker" => "yes") }, as: :json
       expect(response).to have_http_status(:ok)

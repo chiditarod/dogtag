@@ -31,8 +31,10 @@ const valid: Record<string, string> = {
 };
 
 let puts: unknown[];
-let putResponse: (body: Record<string, unknown>) => Response;
+let putResponse: (body: Record<string, unknown>) => Response | Promise<Response>;
 const lastPut = () => puts[puts.length - 1];
+/** What the mock server holds, as the real one would after each PUT. */
+let stored: { answers: Record<string, string>; done: boolean };
 
 function serve({
   answers = {},
@@ -57,6 +59,7 @@ function serve({
     race: buildRace(race),
     checklist: buildChecklist({ questions: { required: true, done: false }, ...checklist }),
   });
+  stored = { answers, done: team.checklist.questions.done };
   server.use(
     http.get('/api/v1/teams/9', () => HttpResponse.json({ team })),
     http.get('/api/v1/teams/9/questions', () =>
@@ -79,15 +82,17 @@ function serve({
 
 beforeEach(() => {
   puts = [];
-  // Echoes what was saved, as the server does, so an autosave never changes the answers.
-  putResponse = (body) =>
-    HttpResponse.json({
-      answers: body.answers,
+  // Like the server: an absent answers key leaves the saved answers (and done) alone.
+  putResponse = (body) => {
+    if ('answers' in body) stored = { answers: body.answers as Record<string, string>, done: true };
+    return HttpResponse.json({
+      answers: stored.answers,
       collaborating: body.collaborating,
       buddy_team_ids: body.buddy_team_ids,
       other_buddies: body.other_buddies,
-      checklist: buildChecklist({ questions: { required: true, done: true } }),
+      checklist: buildChecklist({ questions: { required: true, done: stored.done } }),
     });
+  };
   server.use(
     http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
     http.get('/api/v1/me', () => HttpResponse.json({ user })),
@@ -133,8 +138,8 @@ describe('QuestionsCard', () => {
     await fillAll(c);
     await userEvent.click(c.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(puts).toHaveLength(2));
-    // The first PUT is the same-route autosave from fillAll; the saved answers were still empty.
-    expect(puts[0]).toEqual({ answers: {}, collaborating: false, buddy_team_ids: [], other_buddies: '' });
+    // The first PUT is the same-route autosave from fillAll; it sends no answers.
+    expect(puts[0]).toEqual({ collaborating: false, buddy_team_ids: [], other_buddies: '' });
     expect(lastPut()).toEqual({ answers: valid, collaborating: false, buddy_team_ids: [], other_buddies: '' });
     expect(await screen.findByText('Done')).toBeInTheDocument();
     expect(await c.findByRole('button', { name: 'Edit answers' })).toBeInTheDocument();
@@ -510,8 +515,8 @@ describe('QuestionsCard', () => {
       await user.click(c.getByRole('checkbox', { name: /Apple Cart/ }));
       // Each pick saves on its own; no Save click.
       await waitFor(() => expect(puts).toHaveLength(2));
-      expect(puts[0]).toEqual({ answers: valid, collaborating: true, buddy_team_ids: [11, 12], other_buddies: '' });
-      expect(lastPut()).toEqual({ answers: valid, collaborating: true, buddy_team_ids: [12], other_buddies: '' });
+      expect(puts[0]).toEqual({ collaborating: true, buddy_team_ids: [11, 12], other_buddies: '' });
+      expect(lastPut()).toEqual({ collaborating: true, buddy_team_ids: [12], other_buddies: '' });
     });
 
     it('saves a pick at once and the Other… text only when it loses focus', async () => {
@@ -526,7 +531,7 @@ describe('QuestionsCard', () => {
       expect(puts).toHaveLength(0);
       await user.tab();
       await waitFor(() => expect(puts).toHaveLength(1));
-      expect(lastPut()).toEqual({ answers: valid, collaborating: true, buddy_team_ids: [], other_buddies: 'Dee Team' });
+      expect(lastPut()).toEqual({ collaborating: true, buddy_team_ids: [], other_buddies: 'Dee Team' });
     });
 
     it('keeps the questions usable and offers a retry when the team list fails to load', async () => {
@@ -622,9 +627,9 @@ describe('QuestionsCard', () => {
       await user.click(await c.findByRole('button', { name: 'Edit answers' }));
       expect(await c.findByRole('checkbox', { name: /Apple Cart/ })).toBeChecked();
       await user.click(within(c.getByRole('radiogroup', { name: sameRoute })).getByRole('radio', { name: 'No' }));
-      // Choosing No saves on its own.
+      // Choosing No saves on its own, without the answers.
       await waitFor(() => expect(puts).toHaveLength(1));
-      expect(puts[0]).toEqual({ answers: valid, collaborating: false, buddy_team_ids: [], other_buddies: '' });
+      expect(puts[0]).toEqual({ collaborating: false, buddy_team_ids: [], other_buddies: '' });
       await user.click(c.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(puts).toHaveLength(2));
       expect(lastPut()).toEqual({ answers: valid, collaborating: false, buddy_team_ids: [], other_buddies: '' });
@@ -669,6 +674,157 @@ describe('QuestionsCard', () => {
       const question = c.getByRole('radiogroup', { name: sameRoute });
       await waitFor(() => expect(question).toHaveAccessibleDescription(/Answer Yes to the same-route question/));
       expect(within(c.getByRole('group', picker)).queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('autosave', () => {
+    const teams = [
+      { id: 11, name: 'Apple Cart', finalized: false },
+      { id: 12, name: 'Zebra Crossing', finalized: true },
+    ];
+    const done = { questions: { required: true, done: true } };
+    const yes = { answers: valid, checklist: done, buddyOptions: teams, collaborating: true };
+
+    /** Holds the PUT numbered `n` (1-based) until `open` is called. */
+    function holdPut(n: number) {
+      let open!: () => void;
+      const opened = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      const respond = putResponse;
+      putResponse = async (body) => {
+        if (puts.length === n) await opened;
+        return respond(body);
+      };
+      return open;
+    }
+
+    it('saves the same-route answer on a new team without touching the answers or marking them done', async () => {
+      const user = userEvent.setup();
+      serve();
+      renderApp('/teams/9');
+      const c = await card();
+      const question = await c.findByRole('radiogroup', { name: sameRoute });
+      await user.click(within(question).getByRole('radio', { name: 'No' }));
+      await waitFor(() => expect(puts).toHaveLength(1));
+      expect(puts[0]).toEqual({ collaborating: false, buddy_team_ids: [], other_buddies: '' });
+      expect(await c.findByText('Saved.')).toBeInTheDocument();
+      expect(screen.queryByText('Done')).not.toBeInTheDocument();
+      // The form stays open because the questions are still not done, with no Cancel to offer.
+      expect(c.getByRole('radiogroup', { name: /What type of team/ })).toBeInTheDocument();
+      expect(c.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    });
+
+    it('takes one Save click straight after typing Other… text, and saves it all after the text', async () => {
+      const user = userEvent.setup();
+      serve(yes);
+      const open = holdPut(1);
+      renderApp('/teams/9');
+      const c = await card();
+      await user.click(await c.findByRole('button', { name: 'Edit answers' }));
+      await user.click(await c.findByRole('checkbox', { name: 'Other…' }));
+      await user.type(c.getByRole('textbox', { name: 'Which other teams or people?' }), 'Dee Team');
+      await user.click(c.getByRole('button', { name: 'Save' }));
+      // The text saved on blur is still in flight; the click counted and waits its turn.
+      await waitFor(() => expect(puts).toHaveLength(1));
+      expect(puts[0]).toEqual({ collaborating: true, buddy_team_ids: [], other_buddies: 'Dee Team' });
+      expect(c.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-busy', 'true');
+      open();
+      await waitFor(() => expect(puts).toHaveLength(2));
+      expect(puts[1]).toEqual({ answers: valid, collaborating: true, buddy_team_ids: [], other_buddies: 'Dee Team' });
+      expect(await c.findByRole('button', { name: 'Edit answers' })).toBeInTheDocument();
+    });
+
+    it('locks the same-route controls while Save runs', async () => {
+      const user = userEvent.setup();
+      serve(yes);
+      const open = holdPut(1);
+      renderApp('/teams/9');
+      const c = await card();
+      await user.click(await c.findByRole('button', { name: 'Edit answers' }));
+      const zebra = await c.findByRole('checkbox', { name: /Zebra Crossing/ });
+      await user.click(c.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(puts).toHaveLength(1));
+      const question = c.getByRole('radiogroup', { name: sameRoute });
+      expect(within(question).getByRole('radio', { name: 'No' })).toBeDisabled();
+      expect(zebra).toBeDisabled();
+      open();
+      expect(await c.findByRole('button', { name: 'Edit answers' })).toBeInTheDocument();
+      expect(puts).toHaveLength(1);
+    });
+
+    it('sends a change back to the saved picks while an earlier pick is still saving', async () => {
+      const user = userEvent.setup();
+      serve(yes);
+      const open = holdPut(1);
+      renderApp('/teams/9');
+      const c = await card();
+      await user.click(await c.findByRole('button', { name: 'Edit answers' }));
+      const zebra = await c.findByRole('checkbox', { name: /Zebra Crossing/ });
+      await user.click(zebra);
+      await user.click(zebra);
+      open();
+      await waitFor(() => expect(puts).toHaveLength(2));
+      expect(puts[0]).toEqual({ collaborating: true, buddy_team_ids: [12], other_buddies: '' });
+      expect(puts[1]).toEqual({ collaborating: true, buddy_team_ids: [], other_buddies: '' });
+      expect(await c.findByText('Saved.')).toBeInTheDocument();
+    });
+
+    it('Cancel discards Other… text that was never left', async () => {
+      const user = userEvent.setup();
+      serve(yes);
+      renderApp('/teams/9');
+      const c = await card();
+      await user.click(await c.findByRole('button', { name: 'Edit answers' }));
+      await user.click(await c.findByRole('checkbox', { name: 'Other…' }));
+      await user.type(c.getByRole('textbox', { name: 'Which other teams or people?' }), 'Dee Team');
+      await user.click(c.getByRole('button', { name: 'Cancel' }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(puts).toHaveLength(0);
+      await user.click(c.getByRole('button', { name: 'Edit answers' }));
+      expect(await c.findByRole('checkbox', { name: 'Other…' })).not.toBeChecked();
+    });
+
+    it('shows a failed autosave beside the question, keeps focus, and clears it on the next save', async () => {
+      const user = userEvent.setup();
+      serve({ answers: valid, checklist: done, buddyOptions: teams, collaborating: false });
+      let fail = true;
+      const respond = putResponse;
+      putResponse = (body) =>
+        fail ? HttpResponse.json({ error: 'boom', errors: {} }, { status: 500 }) : respond(body);
+      renderApp('/teams/9');
+      const c = await card();
+      await user.click(await c.findByRole('button', { name: 'Edit answers' }));
+      const question = c.getByRole('radiogroup', { name: sameRoute });
+      const yesRadio = within(question).getByRole('radio', { name: 'Yes' });
+      await user.click(yesRadio);
+      expect(await c.findByText('Not saved. Try again, or press Save.')).toBeInTheDocument();
+      expect(c.queryByRole('alert')).not.toBeInTheDocument();
+      expect(yesRadio).toHaveFocus();
+
+      fail = false;
+      await user.click(await c.findByRole('checkbox', { name: /Zebra Crossing/ }));
+      expect(await c.findByText('Saved.')).toBeInTheDocument();
+      expect(c.queryByText('Not saved. Try again, or press Save.')).not.toBeInTheDocument();
+      expect(lastPut()).toEqual({ collaborating: true, buddy_team_ids: [12], other_buddies: '' });
+    });
+
+    it('shows an invalid_buddies autosave error on the picker without moving focus', async () => {
+      const user = userEvent.setup();
+      serve(yes);
+      putResponse = () =>
+        HttpResponse.json(
+          { error: 'invalid_buddies', errors: { buddy_team_ids: ['includes a team that is not in this race'] } },
+          { status: 422 },
+        );
+      renderApp('/teams/9');
+      const c = await card();
+      await user.click(await c.findByRole('button', { name: 'Edit answers' }));
+      const zebra = await c.findByRole('checkbox', { name: /Zebra Crossing/ });
+      await user.click(zebra);
+      const group = c.getByRole('group', { name: 'Teams you want to race alongside' });
+      expect(await within(group).findByRole('alert')).toHaveTextContent('includes a team that is not in this race');
+      expect(zebra).toHaveFocus();
     });
   });
 });
