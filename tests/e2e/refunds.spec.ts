@@ -129,6 +129,9 @@ test('C: staff refund one payment, then a batch of two', async ({ page, browser,
       const confirm = dialog.getByRole('button', { name: 'Refund 1 payment' });
       await expect(confirm).toBeDisabled();
       await dialog.getByLabel('Type REFUND 1 to confirm').fill('REFUND 1');
+      // The typed phrase is not enough for an operator: the dialog preselects nothing, so choose.
+      await expect(confirm).toBeDisabled();
+      await dialog.getByText('Refund only', { exact: true }).click();
       await confirm.click();
 
       await expect(results).toBeVisible();
@@ -170,6 +173,7 @@ test('C: staff refund one payment, then a batch of two', async ({ page, browser,
       await dialog.getByLabel('Type REFUND 2 to confirm').fill('REFUND 1');
       await expect(confirm).toBeDisabled();
       await dialog.getByLabel('Type REFUND 2 to confirm').fill('REFUND 2');
+      await dialog.getByText('Refund only', { exact: true }).click();
       await confirm.click();
 
       // The page polls until the job is over, so the dialog only reads "finished" once both are done.
@@ -197,8 +201,9 @@ test('C: staff refund one payment, then a batch of two', async ({ page, browser,
   await test.step('Pair shows both fees as refunded', async () => {
     await page.goto(`/register/teams/${pairId}`);
     const fee = page.getByRole('group', { name: 'Registration fee' });
-    // A refund does not change the paid total; each refunded fee gets a line.
-    await expect(fee.getByText('Paid $218 total')).toBeVisible();
+    // The server leaves refunded payments out of the paid total, and a fee whose payments are all refunded
+    // drops the total line: each refunded fee gets a line of its own instead.
+    await expect(fee.getByText(/Paid \$\d+ total/)).toHaveCount(0);
     await expect(fee.getByText('Cart Deposit: refunded')).toBeVisible();
     await expect(fee.getByText('Race Registration: refunded')).toBeVisible();
   });
