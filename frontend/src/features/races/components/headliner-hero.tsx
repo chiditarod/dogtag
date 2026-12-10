@@ -38,7 +38,7 @@ export function HeadlinerHero({ race }: { race: Race }) {
           {units.map((unit) => (
             <div key={unit.key}>
               <CountdownStar value={unit.value} pulse={'pulse' in unit} />
-              <div className="mt-1 font-semibold">{t(`races.countdown.${unit.key}`)}</div>
+              <div className="mt-1 text-[13px] font-semibold sm:text-base">{t(`races.countdown.${unit.key}`)}</div>
             </div>
           ))}
         </div>
