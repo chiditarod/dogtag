@@ -23,6 +23,8 @@ export interface Race {
   full: boolean;
   /** Server-decided group: open, waitlist, closed (registration over) or not_yet_open. */
   registration_status: RegistrationStatus;
+  /** The one race staff pinned as the headliner (shown first, with the countdown hero while not yet open). */
+  featured: boolean;
   people_per_team: number;
   experience_labels: string[];
   jsonform: Record<string, unknown> | null;
