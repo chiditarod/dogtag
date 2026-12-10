@@ -559,6 +559,15 @@ export const en = {
   'team.leftRacers_one': 'Add 1 racer',
   'team.leftRacers_other': 'Add {count} racers',
   'team.leftCaptain': 'Choose a team captain',
+  'team.captainReminderTitle': 'Pick your team captain',
+  'team.captainReminderBody':
+    'Your team has racers but no captain yet. Use Make captain next to one of them in the Racers step. The team cannot be finalized until a captain is chosen.',
+  'team.captainStaffTitle': 'This team has no captain',
+  'team.captainStaffBody':
+    'Choose one of its racers with Make captain. The team cannot be finalized until a captain is chosen.',
+  'team.captainTip': 'What is a team captain?',
+  'team.captainTipBody':
+    'The captain is the one racer the organizers contact directly about the team, so pick someone who will read email for the whole team. A team cannot be finalized without a captain.',
   'team.leftQuestions': 'Answer the team questions',
   'team.leftFee': 'Pay the registration fee',
   'team.locked': 'Finish the steps above to lock in your spot.',

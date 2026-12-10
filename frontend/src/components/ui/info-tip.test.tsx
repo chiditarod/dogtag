@@ -34,4 +34,62 @@ describe('InfoTip', () => {
     await userEvent.click(screen.getByText('Elsewhere'));
     expect(screen.queryByText('Covers permits.')).not.toBeInTheDocument();
   });
+
+  it('ignores hover unless openOnHover is set', async () => {
+    render(<InfoTip label="About the fee">Covers permits.</InfoTip>);
+    await userEvent.hover(screen.getByRole('button', { name: 'About the fee' }));
+    expect(screen.queryByText('Covers permits.')).not.toBeInTheDocument();
+  });
+
+  describe('with openOnHover', () => {
+    it('opens on hover without moving focus, and closes on leave', async () => {
+      render(
+        <div>
+          <input aria-label="Name" />
+          <InfoTip label="About the fee" openOnHover>
+            Covers permits.
+          </InfoTip>
+        </div>,
+      );
+      const input = screen.getByRole('textbox', { name: 'Name' });
+      input.focus();
+      const icon = screen.getByRole('button', { name: 'About the fee' });
+      await userEvent.hover(icon);
+      expect(await screen.findByText('Covers permits.')).toBeInTheDocument();
+      expect(input).toHaveFocus();
+      await userEvent.unhover(icon);
+      expect(screen.queryByText('Covers permits.')).not.toBeInTheDocument();
+      expect(input).toHaveFocus();
+    });
+
+    it('pins the blurb open when the hovered icon is clicked, and a second click closes it', async () => {
+      render(
+        <InfoTip label="About the fee" openOnHover>
+          Covers permits.
+        </InfoTip>,
+      );
+      const icon = screen.getByRole('button', { name: 'About the fee' });
+      await userEvent.hover(icon);
+      await userEvent.click(icon);
+      await userEvent.unhover(icon);
+      expect(screen.getByText('Covers permits.')).toBeInTheDocument();
+      await userEvent.click(icon);
+      expect(screen.queryByText('Covers permits.')).not.toBeInTheDocument();
+    });
+
+    it('keeps a keyboard-opened blurb open when the mouse passes over the icon', async () => {
+      render(
+        <InfoTip label="About the fee" openOnHover>
+          Covers permits.
+        </InfoTip>,
+      );
+      await userEvent.tab();
+      await userEvent.keyboard('{Enter}');
+      expect(await screen.findByText('Covers permits.')).toBeInTheDocument();
+      const icon = screen.getByRole('button', { name: 'About the fee' });
+      await userEvent.hover(icon);
+      await userEvent.unhover(icon);
+      expect(screen.getByText('Covers permits.')).toBeInTheDocument();
+    });
+  });
 });
