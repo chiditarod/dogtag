@@ -42,7 +42,7 @@ describe "API v1 staff races", type: :request do
       expect(first["setup_problems"]).to eq(["No fee set up"])
       expect(second["teams"]).to eq("finalized" => 0, "total" => 0)
       expect(first.keys).to match_array(%w[id name race_datetime registration_open registration_close final_edits_close
-        time_zone max_teams registration_status teams setup_problems])
+        time_zone max_teams registration_status teams setup_problems featured])
     end
   end
 
@@ -56,7 +56,7 @@ describe "API v1 staff races", type: :request do
         expect(json["race"]).to eq(
           "time_zone" => "America/Chicago", "people_per_team" => 5,
           "experience_labels_text" => Race::DEFAULT_EXPERIENCE_LABELS.join("\n"),
-          "name" => nil, "max_teams" => nil, "registration_open" => nil, "registration_close" => nil,
+          "featured" => false, "name" => nil, "max_teams" => nil, "registration_open" => nil, "registration_close" => nil,
           "final_edits_close" => nil, "race_datetime" => nil, "jsonform" => nil, "filter_field" => [],
           "classy_campaign_id" => nil, "classy_default_goal" => nil, "confirmation_text" => nil,
           "confirmation_text_max_length" => Race::CONFIRMATION_TEXT_MAX_LENGTH
@@ -300,6 +300,65 @@ describe "API v1 staff races", type: :request do
         delete "/api/v1/staff/races/#{race.id}"
         expect(response).to have_http_status(:forbidden)
         expect(Race.find(race.id).name).to eq(race.name)
+      end
+    end
+
+    describe "the headliner" do
+      let!(:race) { FactoryBot.create(:race, featured: true) }
+      let!(:other) { FactoryBot.create(:race) }
+
+      before { api_login(FactoryBot.create(:operator_user)) }
+
+      it "pins a race and unpins the previous headliner" do
+        patch "/api/v1/staff/races/#{other.id}", params: { race: { featured: true } }
+
+        expect(response).to have_http_status(:ok)
+        expect(json["race"]["featured"]).to be(true)
+        expect(other.reload.featured).to be(true)
+        expect(race.reload.featured).to be(false)
+      end
+
+      it "unpins with featured false and leaves no headliner" do
+        patch "/api/v1/staff/races/#{race.id}", params: { race: { featured: false } }
+
+        expect(response).to have_http_status(:ok)
+        expect(json["race"]["featured"]).to be(false)
+        expect(Race.where(featured: true)).to be_empty
+      end
+
+      it "does not unpin anything when featured is not sent" do
+        patch "/api/v1/staff/races/#{other.id}", params: { race: { name: "Renamed" } }
+
+        expect(race.reload.featured).to be(true)
+      end
+
+      it "creates a race as the headliner and unpins the old one" do
+        post "/api/v1/staff/races", params: { race: attrs.merge(featured: true) }
+
+        expect(response).to have_http_status(:created)
+        expect(Race.find(json["race"]["id"]).featured).to be(true)
+        expect(race.reload.featured).to be(false)
+      end
+
+      it "answers 422, not 500, when another pin lands first" do
+        allow_any_instance_of(Race).to receive(:save!).and_raise(ActiveRecord::RecordNotUnique)
+
+        patch "/api/v1/staff/races/#{other.id}", params: { race: { featured: true } }
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(json["errors"]["featured"]).to be_present
+        expect(json["error"]).to be_present
+        expect(race.reload.featured).to be(true)
+      end
+
+      it "is 403 for a refunder and changes nothing" do
+        api_login(FactoryBot.create(:refunder_user))
+
+        patch "/api/v1/staff/races/#{other.id}", params: { race: { featured: true } }
+
+        expect(response).to have_http_status(:forbidden)
+        expect(other.reload.featured).not_to be(true)
+        expect(race.reload.featured).to be(true)
       end
     end
 
