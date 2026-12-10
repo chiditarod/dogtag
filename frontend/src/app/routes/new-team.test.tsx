@@ -120,7 +120,8 @@ describe('new team page: in-progress teams dialog', () => {
     renderApp('/races/1/teams/new');
     await userEvent.click(await screen.findByRole('checkbox', { name: t('teams.inProgress.dontRemind') }));
     await userEvent.click(screen.getByRole('link', { name: /Cart Pushers/ }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByLabelText(t('teams.name'))).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog', { name: title('one') })).not.toBeInTheDocument();
     expect(localStorage.getItem(reminderKey(user.id, 1))).toBeNull();
   });
 });
