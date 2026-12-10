@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_30_162109) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_10_214735) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -77,6 +77,8 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_30_162109) do
     t.text "experience_labels", default: [], null: false, array: true
     t.text "time_zone", default: "America/Chicago", null: false
     t.text "confirmation_text"
+    t.boolean "featured"
+    t.index ["featured"], name: "index_races_on_featured_headliner", unique: true, where: "featured"
   end
 
   create_table "refund_batch_items", force: :cascade do |t|
