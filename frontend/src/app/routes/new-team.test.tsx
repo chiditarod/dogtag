@@ -1,0 +1,126 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { reminderKey, resetReminderMemory } from '@/features/teams/new-team-reminder';
+import { clearCsrfToken } from '@/lib/api-client';
+import { t } from '@/locales/en';
+import { buildChecklist, buildRace, buildTeam, user } from '@/test/fixtures';
+import { renderApp } from '@/test/render-app';
+import { server } from '@/test/server';
+import type { Team } from '@/types/api';
+
+const inRace1 = (id: number, name: string, overrides: Partial<Team> = {}) =>
+  buildTeam({ id, name, ...overrides });
+
+function mockTeams(teams: Team[] | 'error' | 'pending') {
+  server.use(
+    http.get('/api/v1/teams', async () => {
+      if (teams === 'pending') return new Promise<never>(() => {});
+      if (teams === 'error') return HttpResponse.json({ error: 'boom', errors: {} }, { status: 500 });
+      return HttpResponse.json({ teams });
+    }),
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  resetReminderMemory();
+  server.use(
+    http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+    http.get('/api/v1/me', () => HttpResponse.json({ user })),
+    http.get('/api/v1/races/1', () => HttpResponse.json({ race: buildRace() })),
+  );
+});
+afterEach(() => clearCsrfToken());
+
+const title = (n: 'one' | 'other') => t(`teams.inProgress.title_${n}`);
+
+describe('new team page: in-progress teams dialog', () => {
+  it('asks about a single unfinished team in this race', async () => {
+    mockTeams([inRace1(4, 'Cart Pushers')]);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByRole('dialog', { name: title('one') })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Cart Pushers/ })).toHaveAttribute('href', '/register/teams/4');
+  });
+
+  it('lists every unfinished team', async () => {
+    mockTeams([inRace1(4, 'Cart Pushers'), inRace1(5, 'Wheel Deal'), inRace1(6, 'Third Cart')]);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByRole('dialog', { name: title('other') })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getAllByRole('link')).toHaveLength(3);
+  });
+
+  it('ignores finalized teams', async () => {
+    mockTeams([inRace1(4, 'Done Team', { checklist: buildChecklist({ finalized: true }) })]);
+    renderApp('/races/1/teams/new');
+    await screen.findByLabelText(t('teams.name'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('ignores unfinished teams in other races', async () => {
+    mockTeams([inRace1(4, 'Other Race', { race: buildRace({ id: 2 }) })]);
+    renderApp('/races/1/teams/new');
+    await screen.findByLabelText(t('teams.name'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('stays quiet when the racer opted out for this race', async () => {
+    localStorage.setItem(reminderKey(user.id, 1), '1');
+    mockTeams([inRace1(4, 'Cart Pushers')]);
+    renderApp('/races/1/teams/new');
+    await screen.findByLabelText(t('teams.name'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not let an opt-out for another race silence this one', async () => {
+    localStorage.setItem(reminderKey(user.id, 2), '1');
+    mockTeams([inRace1(4, 'Cart Pushers')]);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByRole('dialog', { name: title('one') })).toBeInTheDocument();
+  });
+
+  it('saves the opt-out only when the box is ticked and a new team is chosen', async () => {
+    mockTeams([inRace1(4, 'Cart Pushers')]);
+    renderApp('/races/1/teams/new');
+    await userEvent.click(await screen.findByRole('checkbox', { name: t('teams.inProgress.dontRemind') }));
+    await userEvent.click(screen.getByRole('button', { name: t('teams.inProgress.startNew') }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(localStorage.getItem(reminderKey(user.id, 1))).toBe('1');
+  });
+
+  it('closes without saving anything when the box is left unticked', async () => {
+    mockTeams([inRace1(4, 'Cart Pushers')]);
+    renderApp('/races/1/teams/new');
+    await userEvent.click(await screen.findByRole('button', { name: t('teams.inProgress.startNew') }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(localStorage.getItem(reminderKey(user.id, 1))).toBeNull();
+  });
+
+  it('shows no dialog and keeps the form when the teams request fails', async () => {
+    mockTeams('error');
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows the form without a dialog while the teams are still loading', async () => {
+    mockTeams('pending');
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('follows a team link without saving an opt-out', async () => {
+    mockTeams([inRace1(4, 'Cart Pushers')]);
+    server.use(
+      http.get('/api/v1/teams/4', () => HttpResponse.json({ team: inRace1(4, 'Cart Pushers') })),
+    );
+    renderApp('/races/1/teams/new');
+    await userEvent.click(await screen.findByRole('checkbox', { name: t('teams.inProgress.dontRemind') }));
+    await userEvent.click(screen.getByRole('link', { name: /Cart Pushers/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(localStorage.getItem(reminderKey(user.id, 1))).toBeNull();
+  });
+});
