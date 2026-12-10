@@ -14,8 +14,12 @@ class Api::V1::QuestionsController < Api::V1::BaseController
     end
     return render_errors("no_questions") if @team.race.jsonform.blank?
 
-    answers = params.fetch(:answers, {})
-    return render_errors("bad_request", status: :bad_request) unless answers.is_a?(ActionController::Parameters)
+    # Like the other keys, an absent answers key leaves the saved answers alone (the SPA's
+    # same-route autosave omits it); a present one replaces them.
+    answers = params[:answers]
+    if params.key?(:answers) && !answers.is_a?(ActionController::Parameters)
+      return render_errors("bad_request", status: :bad_request)
+    end
 
     return render_errors("bad_request", status: :bad_request) unless buddy_params_wellformed? && collaborating_wellformed?
 
@@ -34,7 +38,7 @@ class Api::V1::QuestionsController < Api::V1::BaseController
       @team.collaborating = collaborating
       @team.other_buddies = params[:other_buddies] if params.key?(:other_buddies)
       @team.other_buddies = nil if collaborating == false
-      @team.jsonform = JsonForm.filter_answers(@team.race, answers).to_json
+      @team.jsonform = JsonForm.filter_answers(@team.race, answers).to_json if answers
       raise ActiveRecord::Rollback unless @team.save
 
       @team.buddy_team_ids = buddy_ids if buddy_ids

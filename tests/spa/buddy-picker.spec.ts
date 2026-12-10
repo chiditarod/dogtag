@@ -12,6 +12,9 @@ interface Credentials {
   captain_password: string;
   team_id: number;
   team_name: string;
+  /** A full team with a captain and no answers saved, in a race of its own. */
+  fresh_team_id: number;
+  fresh_team_name: string;
   race_name: string;
   teams: { name: string; finalized: boolean }[];
 }
@@ -28,15 +31,19 @@ test.describe('SPA questions: same-route question and team picker', () => {
   });
   test.afterAll(() => seeded.dispose());
 
-  async function openQuestions(page: Page, c: Credentials) {
+  async function openTeam(page: Page, c: Credentials, teamId: number, teamName: string) {
     await page.goto('/register/login');
     await page.getByLabel('Email', { exact: true }).fill(c.captain_email);
     await page.getByLabel('Password', { exact: true }).fill(c.captain_password);
     await page.getByRole('button', { name: 'Log in' }).click();
 
     await expect(page.getByRole('heading', { name: 'My teams' })).toBeVisible();
-    await page.getByRole('link', { name: `View team: ${c.team_name}` }).click();
-    await expect(page).toHaveURL(new RegExp(`/register/teams/${c.team_id}$`));
+    await page.getByRole('link', { name: `View team: ${teamName}` }).click();
+    await expect(page).toHaveURL(new RegExp(`/register/teams/${teamId}$`));
+  }
+
+  async function openQuestions(page: Page, c: Credentials) {
+    await openTeam(page, c, c.team_id, c.team_name);
     await expect(page.getByText(/\d+ of \d+ questions answered/)).toBeVisible();
   }
 
@@ -51,10 +58,11 @@ test.describe('SPA questions: same-route question and team picker', () => {
     await expect(page.getByText(/\d+ of \d+ questions answered/)).toBeVisible();
   }
 
-  async function savedQuestions(page: Page, c: Credentials) {
-    const response = await page.request.get(`/api/v1/teams/${c.team_id}/questions`);
+  async function savedQuestions(page: Page, c: Credentials, teamId = c.team_id) {
+    const response = await page.request.get(`/api/v1/teams/${teamId}/questions`);
     expect(response.ok()).toBe(true);
     return (await response.json()) as {
+      answers: Record<string, string>;
       collaborating: boolean | null;
       buddy_team_ids: number[];
       other_buddies: string | null;
@@ -216,5 +224,54 @@ test.describe('SPA questions: same-route question and team picker', () => {
       await expect(picker.getByRole('checkbox', { name: /apple cart/ })).not.toBeChecked();
       await expect(picker.getByRole('checkbox', { name: 'Other…' })).not.toBeChecked();
     });
+  });
+
+  test('a pick saves on its own, with no Save click', async ({ page }) => {
+    const c = seeded.credentials;
+    const picker = page.getByRole('group', PICKER);
+    const apple = picker.getByRole('checkbox', { name: /apple cart/ });
+
+    await openQuestions(page, c);
+    const before = await savedQuestions(page, c);
+    expect(Object.keys(before.answers).length).toBeGreaterThan(0);
+    const question = await editAnswers(page);
+    await question.getByRole('radio', { name: 'Yes' }).check();
+    await expect(apple).not.toBeChecked();
+
+    await apple.check();
+    // The pick reaches the server without any Save click, and leaves the answers as they were.
+    await expect.poll(async () => (await savedQuestions(page, c)).buddy_team_ids.length).toBe(1);
+    await expect(page.getByText('Saved.')).toBeVisible();
+    const after = await savedQuestions(page, c);
+    expect(after).toMatchObject({ collaborating: true });
+    expect(after.answers).toEqual(before.answers);
+  });
+
+  test('an autosave on a team with no answers leaves the questions to do', async ({ page }) => {
+    const c = seeded.credentials;
+    const teamApi = async () => {
+      const response = await page.request.get(`/api/v1/teams/${c.fresh_team_id}`);
+      expect(response.ok()).toBe(true);
+      return ((await response.json()) as {
+        team: { checklist: { finalized: boolean; questions: { done: boolean } } };
+      }).team.checklist;
+    };
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    await openTeam(page, c, c.fresh_team_id, c.fresh_team_name);
+    // Unanswered, so the form is open with no Edit answers button.
+    const question = page.getByRole('radiogroup', { name: SAME_ROUTE });
+    await question.getByRole('radio', { name: 'No' }).check();
+    await expect(page.getByText('Saved.')).toBeVisible();
+    // The autosave line fits at 320px.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+    expect(await savedQuestions(page, c, c.fresh_team_id)).toMatchObject({ collaborating: false, answers: {} });
+    // The roster is full and has a captain, so counting the questions done would finalize it.
+    expect(await teamApi()).toMatchObject({ finalized: false, questions: { done: false } });
+
+    await page.reload();
+    await expect(question.getByRole('radio', { name: 'No' })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Edit answers' })).toHaveCount(0);
   });
 });

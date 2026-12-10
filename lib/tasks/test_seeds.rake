@@ -7,7 +7,7 @@
 #   rails test_seeds:past_racers               (captain with a 2025 team and an empty current team)
 #   rails test_seeds:racer_details             (captain with a racer on the roster and one past racer at 7 years)
 #   rails test_seeds:reminder                  (race closing in 23h with an unfinalized team)
-#   rails test_seeds:buddy_picker              (captain's team, same-route question unanswered, plus two other teams in a race with questions)
+#   rails test_seeds:buddy_picker              (captain's team, same-route question unanswered, plus two other teams in a race with questions; a second race with the captain's full, unanswered team)
 #   rails test_seeds:show_when                 (captain's team in a race whose form has a showWhen field)
 #   rails test_seeds:race_list_order           (open, waitlist, registration-over and not-yet-open races; a captain with teams in two of them)
 #   rails test_seeds:homepage_intro            (the soonest open race, 3 racers per team, for the /register intro)
@@ -305,12 +305,28 @@ namespace :test_seeds do
       other
     end
 
+    # No answers saved, but a full roster and a captain: only the answers stand between it and
+    # finalizing, so a same-route autosave that counted as answering would finalize it. Its own
+    # race keeps it out of the first team's picker.
+    fresh_race = FactoryBot.create(:race_with_jsonform,
+      name: "Race Picker New #{unique_id[0..7]}",
+      people_per_team: 2,
+      max_teams: 100
+    )
+    fresh = FactoryBot.create(:team, name: "Test Team Picker New #{unique_id[0..7]}", race: fresh_race,
+                              user: captain, jsonform: nil, collaborating: nil)
+    FactoryBot.create(:person, team: fresh, email: captain.email)
+    FactoryBot.create_list(:person, fresh_race.people_per_team - 1, team: fresh)
+    abort "fresh team has no captain" unless fresh.reload.captain_id
+
     write_test_credentials(unique_id,
       captain_email: captain.email,
       captain_password: "password123",
       race_name: race.name,
       team_id: team.id,
       team_name: team.name,
+      fresh_team_id: fresh.id,
+      fresh_team_name: fresh.name,
       teams: other_teams.map { |t| { name: t.name, finalized: !!t.finalized } }
     )
     puts "✅ Seeded captain #{captain.email} with #{other_teams.size} other teams in #{race.name}"
