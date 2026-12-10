@@ -23,7 +23,14 @@ export function FundraisingStatus({ checklist, compact = false }: FundraisingSta
   if (!checklist.classy_expected) return null;
   return (
     <div role={compact ? undefined : 'status'} className="space-y-1 text-sm">
-      <p>{t('team.fundraisingPending')}</p>
+      <p className="flex items-center gap-2">
+        <span
+          data-testid="fundraising-spinner"
+          aria-hidden="true"
+          className="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-flag border-t-star motion-reduce:animate-none"
+        />
+        <span>{t('team.fundraisingPending')}</span>
+      </p>
       {!compact && <p className="text-navy/70">{t('team.fundraisingPendingHint')}</p>}
     </div>
   );
