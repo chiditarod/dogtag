@@ -72,6 +72,18 @@ test.describe('SPA headliner countdown', () => {
       expect(logo && stars && logo.x + logo.width <= stars.x + 1).toBe(true);
     });
 
+    await test.step('A long race name stays clear of the logo', async () => {
+      const overlaps = await card.evaluate((el) => {
+        const logo = el.querySelector('img')!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el.querySelector('h2')!);
+        return [...range.getClientRects()].some(
+          (r) => r.left < logo.right && r.right > logo.left && r.top < logo.bottom && r.bottom > logo.top,
+        );
+      });
+      expect(overlaps).toBe(false);
+    });
+
     await test.step('Other upcoming races get a small countdown', async () => {
       const later = tile(page, c.later_name);
       await expect(later.getByRole('timer')).toContainText('to go');

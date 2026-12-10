@@ -697,7 +697,8 @@ namespace :test_seeds do
     end
 
     # The short opening time lets the spec watch the page flip from the countdown to the race list.
-    headliner = upcoming.call("Headliner", 45.seconds.from_now, featured: true)
+    # A long name, so the spec can check the title stays clear of the logo.
+    headliner = upcoming.call("Headliner Hancock Holdup Special Edition", 45.seconds.from_now, featured: true)
     later = upcoming.call("Later", 1.week.from_now)
     second = upcoming.call("Second Pick", 2.weeks.from_now)
     open_race = FactoryBot.create(:race, name: "Race #{short} Open", people_per_team: 2, max_teams: 100,
