@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TIME_ZONE, formatDate, formatDeadline, formatShortDay, formatMonthYear, formatSince } from '@/lib/dates';
+import { DEFAULT_TIME_ZONE, formatDate, formatDateTime, formatDeadline, formatShortDay, formatMonthYear, formatSince } from '@/lib/dates';
 
 describe('formatDate', () => {
   it('formats in the passed zone', () => {
@@ -77,5 +77,16 @@ describe('formatMonthYear', () => {
   it('uses the zone at a month boundary and falls back to the default zone', () => {
     expect(formatMonthYear('2019-04-01T03:00:00Z', 'America/Chicago')).toBe('Mar 2019');
     expect(formatMonthYear('2019-04-01T03:00:00Z', undefined)).toBe('Mar 2019');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('shows the day, clock time and zone in the given zone', () => {
+    expect(formatDateTime('2026-12-14T15:00:00Z', 'America/Chicago')).toBe('Mon, Dec 14, 9:00 AM CST');
+    expect(formatDateTime('2026-12-14T15:00:00Z', 'America/Los_Angeles')).toBe('Mon, Dec 14, 7:00 AM PST');
+  });
+
+  it('uses plain spaces, not narrow no-break ones', () => {
+    expect(formatDateTime('2026-12-14T15:00:00Z', 'America/Chicago')).not.toMatch(/[  ]/);
   });
 });
