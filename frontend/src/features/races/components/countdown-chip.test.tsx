@@ -40,12 +40,12 @@ describe('CountdownChip', () => {
 
   it('counts down to when registration opens and ticks', () => {
     renderChip('2027-01-28T14:12:00Z');
-    expect(screen.getByRole('timer')).toHaveTextContent('Opens in 58d 2h 12m');
+    expect(screen.getByRole('timer')).toHaveTextContent('58d 2h 12m to go');
 
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
-    expect(screen.getByRole('timer')).toHaveTextContent('Opens in 58d 2h 11m');
+    expect(screen.getByRole('timer')).toHaveTextContent('58d 2h 11m to go');
   });
 
   it('asks the server again at zero and never goes negative', () => {
@@ -56,6 +56,6 @@ describe('CountdownChip', () => {
     });
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: racesQueryKey });
-    expect(screen.getByRole('timer')).toHaveTextContent('Opens in 0m 0s');
+    expect(screen.getByRole('timer')).toHaveTextContent('0m 0s to go');
   });
 });

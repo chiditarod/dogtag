@@ -463,7 +463,7 @@ export const en = {
   'races.countdown.hours': 'hours',
   'races.countdown.minutes': 'minutes',
   'races.countdown.seconds': 'seconds',
-  'races.countdown.chip': 'Opens in {time}',
+  'races.countdown.chip': '{time} to go',
   'registrations.heading': "Who's registered",
   'registrations.allRaces': 'All races',
   'registrations.raceNotFound': 'Race not found',

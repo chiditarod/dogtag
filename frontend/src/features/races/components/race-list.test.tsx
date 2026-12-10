@@ -129,6 +129,76 @@ describe('RaceList', () => {
     ).toEqual(['Third by date', 'First by date', 'Second by date']);
   });
 
+  describe('headliner', () => {
+    const upcoming = (overrides = {}) =>
+      buildRace({
+        open_for_registration: false,
+        registration_status: 'not_yet_open',
+        registration_open: '2099-01-01T15:00:00.000Z',
+        ...overrides,
+      });
+
+    it('shows the hero for a featured race that has not opened, and leaves it out of the list', async () => {
+      mockRaces(
+        buildRace({ id: 1, name: 'Open one' }),
+        upcoming({ id: 2, name: 'The Headliner', featured: true }),
+      );
+      renderApp('/');
+
+      expect(await screen.findByRole('heading', { name: 'The Headliner', level: 2 })).toBeInTheDocument();
+      expect(screen.getByRole('timer', { name: t('races.headliner.timerLabel') })).toBeInTheDocument();
+      const list = screen.getByText('Open one').closest('ul')!;
+      expect(within(list).queryByText('The Headliner')).toBeNull();
+    });
+
+    it('shows no empty message when the hero is the only race', async () => {
+      mockRaces(upcoming({ name: 'The Headliner', featured: true }));
+      renderApp('/');
+
+      await screen.findByRole('heading', { name: 'The Headliner', level: 2 });
+      expect(screen.queryByText(t('races.empty'))).toBeNull();
+    });
+
+    it('gives other not-yet-open races a countdown chip instead of a Closed badge', async () => {
+      mockRaces(upcoming({ id: 3, name: 'Later race' }));
+      renderApp('/');
+
+      const card = (await screen.findByText('Later race')).closest('li')!;
+      expect(within(card).getByRole('timer')).toHaveTextContent(/to go$/);
+      expect(within(card).getByText(/^Opens /)).toBeInTheDocument();
+      expect(within(card).queryByText(t('races.closed'))).toBeNull();
+      expect(screen.queryByRole('timer', { name: t('races.headliner.timerLabel') })).toBeNull();
+    });
+
+    it('lists an open headliner first with a Headliner badge and no hero', async () => {
+      mockRaces(
+        buildRace({ id: 2, name: 'The Headliner', featured: true }),
+        buildRace({ id: 1, name: 'Other race' }),
+      );
+      renderApp('/');
+
+      await screen.findByText('The Headliner');
+      const list = screen.getByText('The Headliner').closest('ul')!;
+      expect(within(list).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+        'The Headliner',
+        'Other race',
+      ]);
+      const card = screen.getByText('The Headliner').closest('li')!;
+      expect(within(card).getByText(t('races.headliner.badge'))).toBeInTheDocument();
+      expect(within(screen.getByText('Other race').closest('li')!).queryByText(t('races.headliner.badge'))).toBeNull();
+      expect(screen.queryByRole('timer')).toBeNull();
+    });
+
+    it('shows no hero and no badge when no race is featured', async () => {
+      mockRaces(upcoming({ name: 'Plain upcoming' }));
+      renderApp('/');
+
+      await screen.findByText('Plain upcoming');
+      expect(screen.queryByText(t('races.headliner.badge'))).toBeNull();
+      expect(screen.queryByRole('timer', { name: t('races.headliner.timerLabel') })).toBeNull();
+    });
+  });
+
   it('shows an error with a retry button', async () => {
     let calls = 0;
     server.use(

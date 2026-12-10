@@ -4,7 +4,9 @@ import { Card } from '@/components/ui/card';
 import { QueryError, QueryLoading } from '@/components/ui/query-state';
 import { useMyTeamsByRace } from '@/features/races/api/use-my-teams-by-race';
 import { useRaces } from '@/features/races/api/use-races';
+import { CountdownChip } from '@/features/races/components/countdown-chip';
 import { RaceTeams } from '@/features/races/components/race-teams';
+import { heroRace } from '@/features/races/utils';
 import { formatDate, formatDeadline } from '@/lib/dates';
 import { t } from '@/locales/en';
 import type { Race } from '@/types/api';
@@ -20,7 +22,7 @@ function RaceStatus({ race }: { race: Race }) {
     case 'not_yet_open':
       return (
         <>
-          <Badge tone="danger">{t('races.closed')}</Badge>
+          <CountdownChip race={race} />
           <span className="text-sm">
             {t('races.opens')} {formatDate(race.registration_open, race.time_zone)}
           </span>
@@ -37,15 +39,23 @@ export function RaceList() {
   if (isError) return <QueryError onRetry={() => void refetch()} />;
   if (data.length === 0) return <p>{t('races.empty')}</p>;
 
+  // The headliner's own countdown hero (above this list) stands in for its tile until it opens.
+  const hero = heroRace(data);
+  const listed = data.filter((race) => race !== hero);
+  if (listed.length === 0) return null;
+
   return (
     <ul className="space-y-4">
-      {data.map((race) => {
+      {listed.map((race) => {
         const myTeams = teamsByRace.get(race.id) ?? [];
         const hasTeam = myTeams.length > 0;
         return (
           <li key={race.id}>
             <Card className="space-y-2">
-              <h2 className="font-display text-xl font-semibold">{race.name}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-xl font-semibold">{race.name}</h2>
+                {race.featured && <Badge tone="danger">{t('races.headliner.badge')}</Badge>}
+              </div>
               <p>{formatDate(race.race_datetime, race.time_zone)}</p>
               <p className="text-sm">
                 {t('races.closes')}{' '}
