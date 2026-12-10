@@ -7,6 +7,7 @@ import {
   questionsQueryKey,
   useQuestions,
   useSaveAnswers,
+  type SaveAnswersInput,
 } from '@/features/questions/api/use-questions';
 import {
   BuddyFieldset,
@@ -18,6 +19,7 @@ import type {
   AnswerErrors,
   Answers,
   BuddySelection,
+  Jsonform,
   JsonformSchema,
 } from '@/features/questions/types';
 import {
@@ -33,6 +35,13 @@ import { t } from '@/locales/en';
 import type { Team } from '@/types/api';
 
 const isAnswered = (value: string | undefined) => !!value?.trim();
+
+const sameIds = (a: number[], b: number[]) => {
+  const sorted = (ids: number[]) => [...ids].sort((x, y) => x - y);
+  const left = sorted(a);
+  const right = sorted(b);
+  return left.length === right.length && left.every((id, i) => id === right[i]);
+};
 
 /** Only visible schema keys, trimmed, with empty values omitted. */
 function buildPayload(schema: JsonformSchema, draft: Answers, hidden: ReadonlySet<string>): Answers {
@@ -87,6 +96,9 @@ export function QuestionsCard({
   const formRef = useRef<HTMLFormElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const focusEditButton = useRef(false);
+  // Autosaves run one after another, so the last change is always the last saved.
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const pendingSaves = useRef(0);
 
   const showForm = canEdit && (editing || !checklist.questions.done);
   const jsonform = query.data?.jsonform;
@@ -111,6 +123,7 @@ export function QuestionsCard({
   if (!jsonform) return null;
 
   const { schema } = jsonform;
+  const loadedForm: Jsonform = jsonform;
   const data = query.data;
   const saved = data.answers;
   const value = draft ?? defaultAnswers(schema, saved);
@@ -159,11 +172,84 @@ export function QuestionsCard({
     setCollaboratingDraft(next);
     setCollaboratingErrors([]);
     setBuddyErrors([]);
+    // A No saves without picks but keeps them in the draft, as before; a later Yes sends them.
+    autosave(next, buddies);
   }
 
   function handleBuddyChange(next: BuddySelection) {
     setBuddyDraft(next);
     setBuddyErrors([]);
+  }
+
+  /**
+   * Saves the same-route answer and the picks on their own, leaving the rest of the
+   * form as it is. The saved JSONForm answers are sent unchanged.
+   */
+  function autosave(nextCollaborating: boolean, nextBuddies: BuddySelection) {
+    const known = buddyOptions.data && new Set(buddyOptions.data.map((option) => option.id));
+    const input: SaveAnswersInput = {
+      answers: buildPayload(schema, saved, hiddenKeys(loadedForm, saved)),
+      collaborating: nextCollaborating,
+      buddy_team_ids: !nextCollaborating
+        ? []
+        : known
+          ? nextBuddies.teamIds.filter((id) => known.has(id))
+          : nextBuddies.teamIds,
+      other_buddies:
+        nextCollaborating && nextBuddies.otherSelected ? nextBuddies.otherText.trim() : '',
+    };
+    // Nothing to send when the change matches what is saved (a blur with the same text,
+    // or Other… ticked with no text). A save already in flight could still change the
+    // server, so send then.
+    const unchanged =
+      input.collaborating === data.collaborating &&
+      sameIds(input.buddy_team_ids, data.buddy_team_ids) &&
+      input.other_buddies === (data.other_buddies ?? '');
+    if (pendingSaves.current === 0 && unchanged) return;
+
+    // Keep the form open until Save or Cancel: the response may mark the questions done
+    // and would otherwise collapse the form under unsaved JSONForm edits.
+    setEditing(true);
+    pendingSaves.current += 1;
+    saveQueue.current = saveQueue.current
+      .then(() =>
+        save.mutateAsync(input).then(
+          () => {
+            clearError();
+            setStatus(t('questions.saved'));
+          },
+          (error: unknown) => handleSaveError(error),
+        ),
+      )
+      .finally(() => {
+        pendingSaves.current -= 1;
+      });
+  }
+
+  function handleSaveError(error: unknown) {
+    if (reportError(error)) return;
+    if (error instanceof ApiError && error.error === 'invalid_answers') {
+      const messages = Object.values(error.errors).flat();
+      const { byKey, form } = mapServerErrors(messages, schema);
+      showErrors(byKey, form);
+      return;
+    }
+    if (error instanceof ApiError && error.error === 'invalid_buddies') {
+      const { collaborating: onQuestion = [], ...rest } = error.errors;
+      const messages = Object.values(rest).flat();
+      if (onQuestion.length) {
+        setCollaboratingErrors(onQuestion);
+        setFocusTick((tick) => tick + 1);
+      }
+      if (messages.length || !onQuestion.length) {
+        setBuddyErrors(messages.length ? messages : [t('common.genericError')]);
+      }
+      // Retry from fresh data in case the saved picks or the options went stale.
+      void queryClient.invalidateQueries({ queryKey: questionsQueryKey(team.id) });
+      void queryClient.invalidateQueries({ queryKey: buddyOptionsQueryKey(team.id) });
+      return;
+    }
+    setFormErrors([t('common.genericError')]);
   }
 
   function showErrors(byKey: AnswerErrors, form: string[]) {
@@ -207,31 +293,7 @@ export function QuestionsCard({
         setStatus(t('questions.saved'));
         collapse();
       },
-      onError: (error) => {
-        if (reportError(error)) return;
-        if (error instanceof ApiError && error.error === 'invalid_answers') {
-          const messages = Object.values(error.errors).flat();
-          const { byKey, form } = mapServerErrors(messages, schema);
-          showErrors(byKey, form);
-          return;
-        }
-        if (error instanceof ApiError && error.error === 'invalid_buddies') {
-          const { collaborating: onQuestion = [], ...rest } = error.errors;
-          const messages = Object.values(rest).flat();
-          if (onQuestion.length) {
-            setCollaboratingErrors(onQuestion);
-            setFocusTick((tick) => tick + 1);
-          }
-          if (messages.length || !onQuestion.length) {
-            setBuddyErrors(messages.length ? messages : [t('common.genericError')]);
-          }
-          // Retry from fresh data in case the saved picks or the options went stale.
-          void queryClient.invalidateQueries({ queryKey: questionsQueryKey(team.id) });
-          void queryClient.invalidateQueries({ queryKey: buddyOptionsQueryKey(team.id) });
-          return;
-        }
-        setFormErrors([t('common.genericError')]);
-      },
+      onError: handleSaveError,
     });
   }
 
@@ -245,7 +307,6 @@ export function QuestionsCard({
           <CollaboratingQuestion
             value={collaborating}
             onChange={handleCollaboratingChange}
-            disabled={save.isPending}
             errors={collaboratingErrors}
           />
           {!collaborating ? null : buddyOptions.isError && !buddyOptions.data ? (
@@ -261,7 +322,7 @@ export function QuestionsCard({
               options={buddyOptions.data}
               value={buddies}
               onChange={handleBuddyChange}
-              disabled={save.isPending}
+              onCommit={(next) => autosave(true, next)}
               error={buddyErrors}
             />
           )}

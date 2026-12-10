@@ -15,6 +15,8 @@ interface BuddyPickerProps {
   options: BuddyOption[];
   value: BuddySelection;
   onChange: (value: BuddySelection) => void;
+  /** A finished change: a pick, Other toggled, or the Other text left. Typing alone does not fire it. */
+  onCommit?: (value: BuddySelection) => void;
   disabled?: boolean;
   /** Server-side messages to show on the picker. */
   error?: string[];
@@ -43,7 +45,7 @@ export function BuddyFieldset({
   );
 }
 
-export function BuddyPicker({ options, value, onChange, disabled, error }: BuddyPickerProps) {
+export function BuddyPicker({ options, value, onChange, onCommit, disabled, error }: BuddyPickerProps) {
   const id = useId();
   const errorId = `${id}-error`;
   const [search, setSearch] = useState('');
@@ -53,11 +55,16 @@ export function BuddyPicker({ options, value, onChange, disabled, error }: Buddy
     : options;
   const hasError = !!error?.length;
 
+  function change(next: BuddySelection) {
+    onChange(next);
+    onCommit?.(next);
+  }
+
   function toggleTeam(teamId: number, checked: boolean) {
     const teamIds = checked
       ? [...value.teamIds, teamId]
       : value.teamIds.filter((existing) => existing !== teamId);
-    onChange({ ...value, teamIds });
+    change({ ...value, teamIds });
   }
 
   return (
@@ -116,7 +123,7 @@ export function BuddyPicker({ options, value, onChange, disabled, error }: Buddy
           className={markClass}
           checked={value.otherSelected}
           disabled={disabled}
-          onChange={(event) => onChange({ ...value, otherSelected: event.target.checked })}
+          onChange={(event) => change({ ...value, otherSelected: event.target.checked })}
         />
         {t('questions.buddies.other')}
       </label>
@@ -133,6 +140,7 @@ export function BuddyPicker({ options, value, onChange, disabled, error }: Buddy
             value={value.otherText}
             disabled={disabled}
             onChange={(event) => onChange({ ...value, otherText: event.target.value })}
+            onBlur={() => onCommit?.(value)}
           />
         </div>
       )}

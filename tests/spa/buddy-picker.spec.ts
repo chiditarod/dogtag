@@ -217,4 +217,20 @@ test.describe('SPA questions: same-route question and team picker', () => {
       await expect(picker.getByRole('checkbox', { name: 'Other…' })).not.toBeChecked();
     });
   });
+
+  test('a pick saves on its own, with no Save click', async ({ page }) => {
+    const c = seeded.credentials;
+    const picker = page.getByRole('group', PICKER);
+    const apple = picker.getByRole('checkbox', { name: /apple cart/ });
+
+    await openQuestions(page, c);
+    const question = await editAnswers(page);
+    await question.getByRole('radio', { name: 'Yes' }).check();
+    await expect(apple).not.toBeChecked();
+
+    await apple.check();
+    // The pick reaches the server without any Save click.
+    await expect.poll(async () => (await savedQuestions(page, c)).buddy_team_ids.length).toBe(1);
+    expect(await savedQuestions(page, c)).toMatchObject({ collaborating: true });
+  });
 });
