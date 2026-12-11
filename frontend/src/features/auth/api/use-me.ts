@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api-client';
+import type { BonusPassSummary } from '@/types/api';
 
 export interface User {
   id: number;
@@ -8,6 +9,8 @@ export interface User {
   email: string;
   phone: string | null;
   roles: string[];
+  /** Absent in older payloads. */
+  bonus_passes?: BonusPassSummary[];
 }
 
 export const meQueryKey = ['me'] as const;

@@ -41,6 +41,7 @@ export function buildStaffTeam(
       phone: null,
     },
     sent_emails_count: 0,
+    account_holder_bonus_passes: 0,
     payments: [],
     can: { ...noCan, ...can },
     ...overrides,

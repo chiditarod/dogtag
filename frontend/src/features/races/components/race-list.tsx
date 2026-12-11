@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { RacePass } from '@/features/bonus-passes/components/race-pass';
 import { Card } from '@/components/ui/card';
 import { QueryError, QueryLoading } from '@/components/ui/query-state';
 import { useMyTeamsByRace } from '@/features/races/api/use-my-teams-by-race';
@@ -42,6 +43,10 @@ export function RaceList() {
                 <RaceStatus race={race} />
               </div>
               {hasTeam && <RaceTeams teams={myTeams} />}
+              <RacePass
+                race={race}
+                linkClassName="inline-flex min-h-11 items-center justify-center rounded-md bg-star px-4 py-2 text-sm font-semibold text-white hover:bg-starHover"
+              />
               {race.registration_status === 'open' && (
                 <Link
                   to={`/races/${race.id}/teams/new`}

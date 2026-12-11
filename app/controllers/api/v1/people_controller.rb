@@ -5,6 +5,7 @@ class Api::V1::PeopleController < Api::V1::BaseController
   def create
     authorize!(:create, Person)
     authorize_update!(@team, @team)
+    reserve_pass_for_update!(@team)
     @person = @team.people.build(params.expect(person: person_attributes))
     @person.subscribe(PersonAuditor.new)
 
@@ -33,6 +34,8 @@ class Api::V1::PeopleController < Api::V1::BaseController
     authorize_update!(@team, @team)
     @person = @team.people.find(params[:id])
     return render_errors(I18n.t("people.destroy.team_complete")) if @team.meets_finalization_requirements?
+
+    reserve_pass_for_update!(@team)
 
     @person.subscribe(PersonAuditor.new)
     @person.destroy!

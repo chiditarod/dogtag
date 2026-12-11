@@ -9,6 +9,7 @@ import { useLeaveGuard } from '@/components/ui/use-leave-guard';
 import { ApiError } from '@/lib/api-client';
 import { DEFAULT_TIME_ZONE, formatMonthYear } from '@/lib/dates';
 import { t } from '@/locales/en';
+import { StaffBonusPassesCard } from '@/features/bonus-passes/components/staff-bonus-passes-card';
 import { useStaffUser } from '../api/use-staff-users';
 import { DeleteUser } from './delete-user';
 import { RoleTags } from './role-tags';
@@ -63,6 +64,7 @@ export function UserPage({ userId }: { userId: number }) {
         <div className="min-w-0 space-y-4">
           {user.can_edit && <UserRolesCard user={user} onDirtyChange={setRolesDirty} />}
           <UserTeamsCard teams={user.teams} canSeeEmails={canSeeEmails} />
+          <StaffBonusPassesCard userId={user.id} />
         </div>
       </div>
 

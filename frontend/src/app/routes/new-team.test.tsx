@@ -211,3 +211,104 @@ describe('new team page: a full race', () => {
     expect(screen.queryByText(t('teams.raceFull'))).not.toBeInTheDocument();
   });
 });
+
+describe('new team page: Super Bonus Pass', () => {
+  function mockRaceAndPasses(race: ReturnType<typeof buildRace>, available: number) {
+    mockTeams([]);
+    server.use(
+      http.get('/api/v1/races/1', () => HttpResponse.json({ race })),
+      http.get('/api/v1/me', () =>
+        HttpResponse.json({ user: { ...user, bonus_passes: [{ race_id: 1, available, reserved: [] }] } }),
+      ),
+    );
+  }
+  const fullRace = () => buildRace({ registration_status: 'full', open_for_registration: false, full: true });
+
+  it('shows the ticket and the form on a full race for a holder', async () => {
+    mockRaceAndPasses(fullRace(), 1);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.getByLabelText('1 Super Bonus Pass for this race')).toBeInTheDocument();
+    expect(screen.queryByText(t('teams.raceFull'))).toBeNull();
+  });
+
+  it('still says the race is full without a pass', async () => {
+    mockRaceAndPasses(fullRace(), 0);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByText(t('teams.raceFull'))).toBeInTheDocument();
+  });
+
+  it('says registration is closed for a closed race without a pass', async () => {
+    mockRaceAndPasses(buildRace({ registration_status: 'closed', open_for_registration: false }), 0);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByText(t('teams.raceClosed'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(t('teams.name'))).toBeNull();
+  });
+
+  it('shows the form on a closed race for a holder', async () => {
+    mockRaceAndPasses(buildRace({ registration_status: 'closed', open_for_registration: false }), 2);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.getByLabelText('2 Super Bonus Passes for this race')).toBeInTheDocument();
+  });
+
+  it('shows the ticket above the ordinary form on an open race', async () => {
+    mockRaceAndPasses(buildRace(), 2);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.getByLabelText('2 Super Bonus Passes for this race')).toBeInTheDocument();
+  });
+
+  it('shows the full copy again when the create is refused because the pass was taken meanwhile', async () => {
+    let passes = 1;
+    mockRaceAndPasses(fullRace(), 1);
+    server.use(
+      http.get('/api/v1/me', () =>
+        HttpResponse.json({ user: { ...user, bonus_passes: [{ race_id: 1, available: passes, reserved: [] }] } }),
+      ),
+      http.post('/api/v1/teams', () => {
+        passes = 0;
+        return HttpResponse.json(
+          { error: 'This race is full.', errors: {}, code: 'race_full' },
+          { status: 403 },
+        );
+      }),
+    );
+    renderApp('/races/1/teams/new');
+    await userEvent.type(await screen.findByLabelText(t('teams.name')), 'Pass Team');
+    await userEvent.type(screen.getByLabelText(t('teams.description')), 'Late');
+    await userEvent.selectOptions(screen.getByLabelText(t('teams.experience')), 'Raced once before');
+    await userEvent.click(screen.getByRole('button', { name: t('teams.create') }));
+    expect(await screen.findByText(t('teams.raceFull'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(t('teams.name'))).toBeNull();
+  });
+
+  it('still opens the new team when creating it uses up the last pass', async () => {
+    const created = buildTeam({ id: 7, name: 'Pass Team' });
+    let passes = 1;
+    mockRaceAndPasses(fullRace(), 1);
+    server.use(
+      http.get('/api/v1/me', () =>
+        HttpResponse.json({ user: { ...user, bonus_passes: [{ race_id: 1, available: passes, reserved: [] }] } }),
+      ),
+      http.post('/api/v1/teams', () => {
+        passes = 0;
+        return HttpResponse.json({ team: created }, { status: 201 });
+      }),
+      // The teams list answers last, so `me` (with no pass left) lands before the navigation.
+      http.get('/api/v1/teams', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return HttpResponse.json({ teams: [] });
+      }),
+      http.get('/api/v1/teams/7', () => HttpResponse.json({ team: created })),
+      http.get('/api/v1/teams/7/past_racers', () => HttpResponse.json({ past_racers: [] })),
+    );
+    renderApp('/races/1/teams/new');
+    await userEvent.type(await screen.findByLabelText(t('teams.name')), 'Pass Team');
+    await userEvent.type(screen.getByLabelText(t('teams.description')), 'Late');
+    await userEvent.selectOptions(screen.getByLabelText(t('teams.experience')), 'Raced once before');
+    await userEvent.click(screen.getByRole('button', { name: t('teams.create') }));
+    expect((await screen.findAllByText('Pass Team')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(t('teams.raceFull'))).toBeNull();
+  });
+});

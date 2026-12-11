@@ -123,6 +123,23 @@ describe('StaffTeamPanel', () => {
     );
   });
 
+  it('links to the account holder when they have Super Bonus Passes for the race', () => {
+    renderPanel({ staffTeam: operatorTeam({ account_holder_bonus_passes: 2 }) });
+    expect(
+      screen.getByRole('link', { name: 'Account holder has 2 Super Bonus Passes for this race' }),
+    ).toHaveAttribute('href', '/register/staff/users/5');
+  });
+
+  it('says "Pass" for one and shows no line for none', () => {
+    const { unmount } = renderPanel({ staffTeam: operatorTeam({ account_holder_bonus_passes: 1 }) });
+    expect(
+      screen.getByRole('link', { name: 'Account holder has 1 Super Bonus Pass for this race' }),
+    ).toBeInTheDocument();
+    unmount();
+    renderPanel({ staffTeam: operatorTeam({ account_holder_bonus_passes: 0 }) });
+    expect(screen.queryByText(/Super Bonus Pass/)).not.toBeInTheDocument();
+  });
+
   it('shows the placeholders for an empty team', () => {
     renderPanel({
       staffTeam: operatorTeam({

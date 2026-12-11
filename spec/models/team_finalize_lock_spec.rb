@@ -26,6 +26,27 @@ module FinalizeBarrier
   private :next_available_team_num
 end
 
+# Makes two threads reserving a pass reach the write together. With the race lock the second
+# cannot arrive until the first has committed, so the wait times out and only one gets the pass.
+module ReserveBarrier
+  class << self
+    attr_accessor :active, :arrivals
+
+    def wait_for_peer
+      return unless active
+
+      arrivals << true
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.5
+      sleep(0.01) while arrivals.size < 2 && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+    end
+  end
+
+  def update!(*)
+    ReserveBarrier.wait_for_peer
+    super
+  end
+end
+
 # Commits its rows (threads need their own connections), so it removes them by id afterwards.
 describe "Team#finalize under a race lock", type: :model do
   self.use_transactional_tests = false
@@ -40,6 +61,8 @@ describe "Team#finalize under a race lock", type: :model do
 
   after do
     FinalizeBarrier.active = false
+    ReserveBarrier.active = false
+    SuperBonusPass.where(race_id: @race_id).delete_all
     CompletedRequirement.where(team_id: @team_ids).delete_all
     Person.where(team_id: @team_ids).delete_all
     Team.where(id: @team_ids).delete_all
@@ -197,5 +220,49 @@ describe "Team#finalize under a race lock", type: :model do
       expect(second.let_in_by_staff?).to be(true)
       expect(Rollbar).not_to have_received(:warning)
     end
+  end
+
+  it "reserves a pass without waiting on the key-share lock a team insert takes on the race" do
+    holder = FactoryBot.create(:user)
+    @user_ids << holder.id
+    team = FactoryBot.create(:team, user: holder, race: race).tap { |t| @team_ids << t.id }
+    pass = FactoryBot.create(:super_bonus_pass, user: holder, race: race)
+    @user_ids << pass.granted_by_id
+
+    holding_race_lock("FOR KEY SHARE") do
+      reserved = with_short_lock_timeout do
+        RegistrationAccess.new(user: holder, race: Race.find(race.id), team: team).reserve_pass!(team)
+      end
+      expect(reserved).to eq(pass)
+    end
+  end
+
+  it "gives one Super Bonus Pass to exactly one of two teams reserving at once" do
+    race.update_column(:max_teams, 0) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
+    holder = FactoryBot.create(:user)
+    @user_ids << holder.id
+    teams = Array.new(2) do
+      FactoryBot.create(:team, user: holder, race: race).tap { |team| @team_ids << team.id }
+    end
+    pass = FactoryBot.create(:super_bonus_pass, user: holder, race: race)
+    @user_ids << pass.granted_by_id
+
+    SuperBonusPass.prepend(ReserveBarrier)
+    ReserveBarrier.arrivals = Queue.new
+    ReserveBarrier.active = true
+    threads = teams.map do |team|
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do
+          fresh = Team.find(team.id)
+          RegistrationAccess.new(user: User.find(holder.id), race: Race.find(race.id), team: fresh).reserve_pass!(fresh)
+        end
+      end
+    end
+    results = threads.map(&:value)
+    ReserveBarrier.active = false
+
+    expect(results.compact.size).to eq(1)
+    expect(pass.reload.team_id).to eq(results.compact.first.team_id)
+    expect(SuperBonusPass.live.where(team_id: teams.map(&:id)).count).to eq(1)
   end
 end

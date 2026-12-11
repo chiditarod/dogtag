@@ -304,6 +304,49 @@ describe "API v1 payments", type: :request do
       expect(CompletedRequirement.count).to eq(0)
     end
 
+    context "when the race is full" do
+      before { team.race.update_column(:max_teams, 0) }
+
+      it "refuses a racer with race_full and records nothing" do
+        post mock_path, params: { requirement_id: requirement.id }, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(json["code"]).to eq("race_full")
+        expect(CompletedRequirement.count).to eq(0)
+      end
+
+      it "reserves the pass of a holder before recording the payment" do
+        pass = FactoryBot.create(:super_bonus_pass, user: user, race: team.race)
+
+        post mock_path, params: { requirement_id: requirement.id }, as: :json
+
+        expect(response).to have_http_status(:created)
+        expect(pass.reload.team_id).to eq(team.id)
+        expect(CompletedRequirement.count).to eq(1)
+      end
+    end
+
+    context "when registration is closed" do
+      before { team.race.update_column(:registration_close, 1.week.ago) }
+
+      it "refuses a racer with registration_closed" do
+        post mock_path, params: { requirement_id: requirement.id }, as: :json
+
+        expect(response).to have_http_status(:forbidden)
+        expect(json["code"]).to eq("registration_closed")
+        expect(CompletedRequirement.count).to eq(0)
+      end
+
+      it "refuses when the pass was taken meanwhile" do
+        FactoryBot.create(:super_bonus_pass, :revoked, user: user, race: team.race)
+
+        post mock_path, params: { requirement_id: requirement.id }, as: :json
+
+        expect(response).to have_http_status(:forbidden)
+        expect(CompletedRequirement.count).to eq(0)
+      end
+    end
+
     context "when logged out" do
       let(:login_user) { nil }
 

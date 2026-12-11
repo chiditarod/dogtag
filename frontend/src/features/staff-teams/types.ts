@@ -52,6 +52,8 @@ export interface StaffTeam {
   /** Null when the owner's account is gone (teams.user_id has no foreign key). */
   account_holder: StaffTeamPerson | null;
   sent_emails_count: number;
+  /** The account holder's passes for this race that can still be used (available or reserved). */
+  account_holder_bonus_passes: number;
   payments: StaffTeamPayment[];
   can: StaffTeamCan;
 }

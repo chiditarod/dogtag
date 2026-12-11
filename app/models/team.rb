@@ -50,7 +50,13 @@ class Team < ApplicationRecord
   has_many :buddy_teams, through: :team_buddies
   has_many :named_by_buddies, class_name: "TeamBuddy", foreign_key: :buddy_team_id, dependent: :destroy
 
+  # The Super Bonus Pass held for this team, if any. The foreign key nulls team_id when the team is
+  # deleted; the hooks below also clear reserved_at on exactly the passes that were reserved for it.
+  has_one :reserved_bonus_pass, -> { live }, class_name: "SuperBonusPass", dependent: nil
+
   before_validation :normalize_other_buddies
+  before_destroy :remember_reserved_bonus_pass_ids, prepend: true
+  after_destroy :release_reserved_bonus_passes
 
   scope :all_finalized,   -> { where('teams.finalized = ?', true) }
   scope :all_unfinalized, -> { where('teams.finalized IS NULL') }
@@ -240,6 +246,9 @@ class Team < ApplicationRecord
     completed_requirements.includes(:user).any? { |cr| cr.user && Payments::ChargeTeam.staff_payer?(cr.user) }
   end
 
+  # True when a Super Bonus Pass was used up to let this team in.
+  def let_in_by_pass? = SuperBonusPass.used.exists?(team_id: id)
+
   private
 
   def captain_must_be_on_team
@@ -254,11 +263,28 @@ class Team < ApplicationRecord
     self.other_buddies = other_buddies.to_s.strip.presence
   end
 
-  # Super Bonus Pass teams are let in by a pass; overridden when passes exist.
-  def let_in_by_pass? = false
+  # Runs inside the race lock, before the save (lock order: race row, then pass row). A reserved
+  # pass is used only if it is still needed now: the race is full without this team, or
+  # registration has closed. Otherwise (say staff raised max_teams, or staff paid for the team) it
+  # goes back to the holder.
+  def finalize_hooks_under_lock
+    pass = SuperBonusPass.live.where(team_id: id).lock.first
+    return unless pass
 
-  # Runs inside the race lock, before the save. Filled in by the Super Bonus Pass work.
-  def finalize_hooks_under_lock; end
+    if pass_needed_to_finalize?
+      pass.update!(used_at: Time.zone.now)
+    else
+      pass.update!(team_id: nil, reserved_at: nil)
+    end
+  end
+
+  # Staff payment lets a team in on its own, so a team any staff member paid for never uses a pass,
+  # even if the holder paid another fee through it.
+  def pass_needed_to_finalize?
+    return false if let_in_by_staff?
+
+    race.registration_over? || race.finalized_teams.where.not(id: id).count >= race.max_teams
+  end
 
   def after_finalize_commit
     Workers::TeamFinalizer.perform_async({ "team_id" => id })
@@ -388,5 +414,13 @@ class Team < ApplicationRecord
       header << 'collaborating'
       header << 'racing_with'
     end
+  end
+
+  def remember_reserved_bonus_pass_ids
+    @released_bonus_pass_ids = SuperBonusPass.live.where(team_id: id).pluck(:id)
+  end
+
+  def release_reserved_bonus_passes
+    SuperBonusPass.where(id: @released_bonus_pass_ids).update_all(reserved_at: nil) if @released_bonus_pass_ids.present?
   end
 end

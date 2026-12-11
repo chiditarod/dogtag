@@ -79,6 +79,186 @@ RSpec.describe RegistrationAccess do
     end
   end
 
+  describe "a pass holder" do
+    let(:race) do
+      FactoryBot.create(:race, registration_open: opens, registration_close: closes, final_edits_close: final_edits,
+                               race_datetime: final_edits + 1.week, max_teams: 2)
+    end
+    let(:holder) { FactoryBot.create(:user) }
+    let!(:pass) { FactoryBot.create(:super_bonus_pass, user: holder, race: race, created_at: opens - 1.day) }
+    let(:team) { FactoryBot.create(:team, user: holder, race: race) }
+
+    def holder_access(on_team = team) = described_class.new(user: holder, race: race, team: on_team)
+    def create_access = described_class.new(user: holder, race: race)
+    def pass_actions(subject_access) = %i[edit_team edit_people pay].index_with { |a| subject_access.allowed?(a) }
+
+    it "may create a team and pay through the pass when the race is full" do
+      at(zone.local(2027, 1, 15)) do
+        fill_race
+        expect(create_access.allowed?(:create_team)).to be(true)
+        expect(create_access.via_pass?(:create_team)).to be(true)
+        expect(holder_access.allowed?(:pay)).to be(true)
+        expect(holder_access.via_pass?(:pay)).to be(true)
+        # A full race that is still open is editable without a pass.
+        expect(pass_actions(holder_access)).to eq(edit_team: true, edit_people: true, pay: true)
+        expect(holder_access.via_pass?(:edit_team)).to be(false)
+        expect(holder_access.via_pass?(:edit_people)).to be(false)
+      end
+    end
+
+    it "may create a team, edit it and pay through the pass after registration closes" do
+      at(closes + 1.day) do
+        expect(create_access.allowed?(:create_team)).to be(true)
+        expect(create_access.via_pass?(:create_team)).to be(true)
+        expect(pass_actions(holder_access)).to eq(edit_team: true, edit_people: true, pay: true)
+        expect(holder_access.via_pass?(:edit_team)).to be(true)
+        expect(holder_access.via_pass?(:pay)).to be(true)
+        # The final-edits window already lets racers edit people, so the pass is not what opens it.
+        expect(holder_access.via_pass?(:edit_people)).to be(false)
+        expect(holder_access.to_h).to include(edit_team: true, add_racers: true, set_captain: true, pay: true)
+      end
+    end
+
+    it "never deletes a team through the pass" do
+      at(closes + 1.day) do
+        expect(holder_access.allowed?(:delete_team)).to be(false)
+        expect(holder_access.via_pass?(:delete_team)).to be(false)
+        expect(holder_access.to_h).to include(edit_team: true, delete_team: false)
+      end
+    end
+
+    it "opens a team only to its owner, never to another viewer" do
+      refunder_viewer = FactoryBot.create(:refunder_user)
+      other_holder = FactoryBot.create(:user)
+      FactoryBot.create(:super_bonus_pass, user: other_holder, race: race)
+      at(closes + 1.day) do
+        holder_access.reserve_pass!(team)
+        [refunder_viewer, other_holder].each do |viewer|
+          viewer_access = described_class.new(user: viewer, race: race, team: team)
+          expect(viewer_access.via_pass?(:edit_team)).to be(false)
+          expect(viewer_access.allowed?(:pay)).to be(false)
+        end
+      end
+    end
+
+    it "does not open another user's unreserved team with the viewer's own pass" do
+      other_holder = FactoryBot.create(:user)
+      FactoryBot.create(:super_bonus_pass, user: other_holder, race: race)
+      at(closes + 1.day) do
+        expect(described_class.new(user: other_holder, race: race, team: team).allowed?(:edit_team)).to be(false)
+      end
+    end
+
+    it "works at exactly final_edits_close and not a second later" do
+      team
+      at(final_edits) do
+        expect(create_access.allowed?(:create_team)).to be(true)
+        expect(holder_access.allowed?(:pay)).to be(true)
+        expect(holder_access.allowed?(:edit_team)).to be(true)
+      end
+      at(final_edits + 1.second) do
+        expect(create_access.allowed?(:create_team)).to be(false)
+        expect(holder_access.allowed?(:pay)).to be(false)
+        expect(holder_access.allowed?(:edit_team)).to be(false)
+        expect(holder_access.via_pass?(:pay)).to be(false)
+      end
+    end
+
+    it "does nothing before registration opens, even for a full race" do
+      team
+      at(opens - 1.second) do
+        fill_race
+        expect(create_access.allowed?(:create_team)).to be(false)
+        expect(holder_access.allowed?(:pay)).to be(false)
+        expect(create_access.via_pass?(:create_team)).to be(false)
+      end
+    end
+
+    it "is not needed while the race is open with places free" do
+      at(zone.local(2027, 1, 15)) do
+        expect(create_access.allowed?(:create_team)).to be(true)
+        expect(holder_access.allowed?(:pay)).to be(true)
+        %i[create_team edit_team edit_people pay].each { |a| expect(holder_access.via_pass?(a)).to be(false) }
+      end
+    end
+
+    it "gives a finalized team nothing more" do
+      team.update_column(:finalized, true) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
+      at(closes + 1.day) do
+        expect(holder_access.allowed?(:edit_team)).to be(false)
+        expect(holder_access.allowed?(:pay)).to be(false)
+        expect(holder_access.via_pass?(:pay)).to be(false)
+        # It can still start another team with the available pass.
+        expect(create_access.allowed?(:create_team)).to be(true)
+      end
+    end
+
+    it "does not work for a revoked or used pass" do
+      pass.update_columns(revoked_at: Time.zone.now) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
+      at(closes + 1.day) do
+        expect(create_access.allowed?(:create_team)).to be(false)
+        expect(holder_access.allowed?(:pay)).to be(false)
+      end
+    end
+
+    it "does not give a racer without a pass anything" do
+      at(closes + 1.day) do
+        other = FactoryBot.create(:user)
+        expect(described_class.new(user: other, race: race).allowed?(:create_team)).to be(false)
+      end
+    end
+
+    describe "#reserve_pass!" do
+      it "reserves the oldest available pass for the team" do
+        newer = FactoryBot.create(:super_bonus_pass, user: holder, race: race, created_at: opens)
+        at(closes + 1.day) do
+          expect(holder_access.reserve_pass!(team)).to eq(pass)
+          expect(pass.reload.team).to eq(team)
+          expect(pass.reserved_at).to eq(Time.zone.now)
+          expect(newer.reload.state).to eq("available")
+        end
+      end
+
+      it "is a no-op when the team already holds a pass" do
+        at(closes + 1.day) do
+          first = holder_access.reserve_pass!(team)
+          FactoryBot.create(:super_bonus_pass, user: holder, race: race)
+          expect(holder_access.reserve_pass!(team)).to eq(first)
+          expect(SuperBonusPass.reserved.where(user: holder).count).to eq(1)
+        end
+      end
+
+      it "returns nil when no pass is available any more" do
+        pass.update_columns(revoked_at: Time.zone.now) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
+        at(closes + 1.day) { expect(holder_access.reserve_pass!(team)).to be_nil }
+      end
+    end
+
+    it "lets one pass take one team: the second team's payment is refused" do
+      second = FactoryBot.create(:team, user: holder, race: race)
+      at(zone.local(2027, 1, 15)) do
+        fill_race
+        expect(holder_access(team).via_pass?(:pay)).to be(true)
+        expect(holder_access(team).reserve_pass!(team)).to eq(pass)
+        expect(holder_access(team).allowed?(:pay)).to be(true)
+        expect(holder_access(second).allowed?(:pay)).to be(false)
+      end
+    end
+
+    it "lets two passes take two teams" do
+      FactoryBot.create(:super_bonus_pass, user: holder, race: race)
+      second = FactoryBot.create(:team, user: holder, race: race)
+      at(zone.local(2027, 1, 15)) do
+        fill_race
+        expect(holder_access(team).reserve_pass!(team)).to be_present
+        expect(holder_access(second).allowed?(:pay)).to be(true)
+        expect(holder_access(second).reserve_pass!(second)).to be_present
+        expect(holder_access(team).allowed?(:pay)).to be(true)
+        expect(holder_access(second).allowed?(:pay)).to be(true)
+      end
+    end
+  end
+
   describe "an admin or operator" do
     it "may create a team and pay when the race is full and closed" do
       at(closes + 1.day) do

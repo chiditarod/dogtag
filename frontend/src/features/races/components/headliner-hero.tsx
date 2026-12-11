@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import holdupLogo from '@/assets/hancock-holdup.png';
+import { RacePass } from '@/features/bonus-passes/components/race-pass';
 import { CountdownStar } from '@/features/races/components/countdown-star';
 import { RaceTeams } from '@/features/races/components/race-teams';
 import { useOpeningCountdown } from '@/features/races/hooks/use-opening-countdown';
@@ -57,6 +58,10 @@ export function HeadlinerHero({ race, teams = [] }: { race: Race; teams?: Team[]
         )}
         <div className="mx-auto mt-4 max-w-xl space-y-2 text-left">
           {teams.length > 0 && <RaceTeams teams={teams} />}
+          <RacePass
+            race={race}
+            linkClassName="inline-flex min-h-11 items-center justify-center rounded-md bg-star px-4 py-2 text-sm font-semibold text-white hover:bg-starHover"
+          />
           <Link
             to={`/races/${race.id}/registrations`}
             className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline hover:no-underline"

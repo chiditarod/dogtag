@@ -57,6 +57,7 @@ class Race < ApplicationRecord
   scope :current, -> { where("race_datetime > ?", Time.zone.now) }
 
   has_many :teams
+  has_many :super_bonus_passes, dependent: nil
   MAX_TEAMS_PER_RACE = 4096 # arbitrary number of maximum teams per race.
 
   # Each race has different registration requirements that needs

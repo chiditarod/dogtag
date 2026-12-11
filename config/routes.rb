@@ -138,7 +138,10 @@ Rails.application.routes.draw do
         resources :payments, only: [:index] do
           post :reopen, on: :member
         end
-        resources :users, only: [:index, :show, :update, :destroy]
+        resources :users, only: [:index, :show, :update, :destroy] do
+          resources :bonus_passes, only: [:index, :create]
+        end
+        resources :bonus_passes, only: [:destroy]
         resources :teams, only: [:show]
         resources :sent_emails, only: [:index]
         resources :races, only: [:index, :new, :show, :create, :update, :destroy] do

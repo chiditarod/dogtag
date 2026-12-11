@@ -32,6 +32,13 @@ export interface Race {
   payment_requirements: PaymentRequirement[];
 }
 
+/** The viewer's Super Bonus Passes for one race (available or reserved, race still taking edits). */
+export interface BonusPassSummary {
+  race_id: number;
+  available: number;
+  reserved: { team_id: number; team_name: string }[];
+}
+
 export interface Person {
   id: number;
   first_name: string;

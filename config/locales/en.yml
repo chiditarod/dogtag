@@ -182,6 +182,11 @@ en:
       invalid_buddies: Pick only other teams in this race.
       buddies_need_collaborating: Answer Yes to the same-route question before picking teams.
       person_not_on_team: Pick one of this team's racers.
+      pass_count_range: must be a whole number from 1 to 5
+      pass_race_missing: isn't a race
+      pass_race_over: is past its final edits, so a pass can't help
+      pass_already_final: That pass was already used or revoked.
+      pass_in_use_by_paid_team: That pass is held by a team that has paid, so it can't be revoked.
       current_password_incorrect: is not correct
       reset_login_failed: Your password was changed, but we could not log you in. Please log in with your new password.
 

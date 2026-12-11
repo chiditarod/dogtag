@@ -27,6 +27,7 @@
 #   rails test_seeds:staff_users_emails       (an admin, an operator and a refunder; Ada, who owns Doge Sled with a payment and three team emails, plus a notice to her old address; a lookalike address's email; Zed, a deletable racer; one other team's reminder)
 #   rails test_seeds:staff_team_panel         (an operator, a refunder and an owner; a closed race (inside final edits) with a 3-of-5 team, a payment and two emails, a buddy team with its own payment, and an open race with a 2-of-3 team and a $50 fee)
 #   rails test_seeds:legacy_redirects         (an owner with a one-racer team in an open race, a user with a fresh reset token and an admin; old racer URLs and the kept legacy staff pages)
+#   rails test_seeds:bonus_pass               (an operator; a full open race and a closed race (inside final edits), one mock fee each; a latecomer with no team; a racer with an empty team in the closed race)
 #   rails test_seeds:cleanup                   (clean up all test data)
 #
 # All tasks abort in production unless ALLOW_TEST_SEEDS_IN_PRODUCTION=true.
@@ -854,6 +855,71 @@ namespace :test_seeds do
       racers: racers.map { |r| { id: r.id, name: "#{r.first_name} #{r.last_name}" } }
     )
     puts "✅ Seeded #{race.name} (ID: #{race.id}) with #{team.name} and a visitor with no team"
+  end
+
+  desc "An operator, a full open race and a closed race, one mock fee each, a latecomer with no team and a racer with an empty team in the closed race (Super Bonus Pass)"
+  task bonus_pass: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "securerandom"
+
+    puts "🌱 Seeding Super Bonus Pass test..."
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+    short = unique_id[0..7]
+    password = "password123"
+
+    operator = FactoryBot.create(:operator_user,
+      first_name: "Operator",
+      last_name: "Pass#{short}",
+      email: "bonus-pass-operator-#{unique_id}@example.com",
+      password: password,
+      password_confirmation: password)
+    latecomer = FactoryBot.create(:user,
+      first_name: "Late#{short}",
+      last_name: "Comer",
+      email: "bonus-pass-latecomer-#{unique_id}@example.com",
+      password: password,
+      password_confirmation: password)
+    racer = FactoryBot.create(:user,
+      first_name: "Closed#{short}",
+      last_name: "Racer",
+      email: "bonus-pass-racer-#{unique_id}@example.com",
+      password: password,
+      password_confirmation: password)
+
+    # Both races are open while the people and teams are created; dates move afterwards.
+    full_race = FactoryBot.create(:race, name: "Race #{short} Pass Full", people_per_team: 2, max_teams: 1)
+    closed_race = FactoryBot.create(:race, name: "Race #{short} Pass Closed", people_per_team: 2, max_teams: 5)
+    [full_race, closed_race].each do |race|
+      fee = MockPaymentRequirement.create!(name: "Cart Deposit", race: race)
+      Tier.create!(requirement: fee, price: 5000, begin_at: 10.days.ago)
+    end
+
+    filler = FactoryBot.create(:user, email: "bonus-pass-filler-#{unique_id}@example.com")
+    filler_team = FactoryBot.create(:team, name: "Test Team Pass Filler #{short}", race: full_race, user: filler)
+    FactoryBot.create_list(:person, full_race.people_per_team, team: filler_team)
+    # Not Team#finalize: that enqueues TeamFinalizer (email, Classy) into the shared Redis.
+    filler_team.update_columns(finalized: true, notified_at: Time.zone.now, assigned_team_number: 1)
+
+    closed_team = FactoryBot.create(:team, name: "Test Team Pass Closed #{short}", race: closed_race, user: racer)
+    closed_race.update_columns(registration_close: 2.days.ago, final_edits_close: 5.days.from_now, race_datetime: 3.weeks.from_now)
+
+    write_test_credentials(unique_id,
+      short: short,
+      password: password,
+      operator_email: operator.email,
+      latecomer_email: latecomer.email,
+      latecomer_id: latecomer.id,
+      latecomer_name: "#{latecomer.first_name} #{latecomer.last_name}",
+      racer_email: racer.email,
+      racer_id: racer.id,
+      racer_name: "#{racer.first_name} #{racer.last_name}",
+      full_race_id: full_race.id,
+      full_race_name: full_race.name,
+      closed_race_id: closed_race.id,
+      closed_race_name: closed_race.name,
+      closed_team_id: closed_team.id
+    )
+    puts "✅ Seeded #{full_race.name} (full) and #{closed_race.name} (closed) with an operator, a latecomer and a racer"
   end
 
   desc "An owner with two captainless one-racer teams and an empty team in an open race (captain reminder banner)"

@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { ChicagoStar } from '@/components/ui/chicago-star';
+import { RacePass } from '@/features/bonus-passes/components/race-pass';
 import { RaceStatus } from '@/features/races/components/race-status';
 import { RaceTeams } from '@/features/races/components/race-teams';
 import { formatDate, formatDeadline } from '@/lib/dates';
@@ -58,6 +59,10 @@ export function HeadlinerBanner({ race, teams = [] }: { race: Race; teams?: Team
           )}
         </div>
       </div>
+      <RacePass
+        race={race}
+        linkClassName="inline-flex min-h-11 items-center justify-center rounded-md bg-star px-4 py-2 text-sm font-semibold text-white hover:bg-starHover"
+      />
       {hasTeam && (
         <div className="text-left">
           <RaceTeams teams={teams} />

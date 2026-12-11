@@ -83,6 +83,15 @@ function Details({ team, staffTeam }: { team: Team; staffTeam: StaffTeam }) {
           )}
         </Row>
       </dl>
+      {account_holder && staffTeam.account_holder_bonus_passes > 0 && (
+        <p className={`border-t border-flag/40 py-1.5 text-sm ${longText}`}>
+          <Link to={`/staff/users/${account_holder.id}`} className={linkClass}>
+            {t(staffTeam.account_holder_bonus_passes === 1 ? 'staff.team.bonusPassesOne' : 'staff.team.bonusPassesOther', {
+              n: staffTeam.account_holder_bonus_passes,
+            })}
+          </Link>
+        </p>
+      )}
       <ul className="mt-2 flex flex-wrap gap-x-4 border-t border-flag/40 pt-1 text-sm">
         <li className={linkItem}>
           {can.view_emails ? (

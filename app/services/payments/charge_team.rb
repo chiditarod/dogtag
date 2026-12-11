@@ -53,17 +53,21 @@ module Payments
       requirement.is_a?(PaymentRequirement) && !requirement.is_a?(MockPaymentRequirement)
     end
 
-    # Registration must be open with places left, except that admins and operators may take payment any time.
-    def pay?
-      RegistrationAccess.new(user:, race: team.race, team:).allowed?(:pay)
+    # Registration must be open with places left, except that admins and operators may take payment
+    # any time and a Super Bonus Pass holder until final_edits_close.
+    def pay? = access.allowed?(:pay)
+
+    def access = @access ||= RegistrationAccess.new(user:, race: team.race, team:)
+
+    # A payment allowed only through a Super Bonus Pass holds the pass for this team before the card
+    # is charged; false when it was taken or revoked meanwhile.
+    def pass_reserved?
+      !access.via_pass?(:pay) || access.reserve_pass!(team).present?
     end
 
-    # A full race that is still open says so; otherwise registration is closed.
     def refused_payment
-      race = team.race
-      return failure(:race_full, I18n.t("api.errors.race_full")) if race.open_for_registration? && race.full?
-
-      failure(:registration_closed, I18n.t("api.errors.registration_closed"))
+      code = access.pay_refusal
+      failure(code, I18n.t("api.errors.#{code}"))
     end
 
     # A team must name all of its racers before paying; staff may take payment regardless.
@@ -92,6 +96,7 @@ module Payments
       amount = requirement.amount_due_cents
       return failure(:no_active_tier) if amount.nil?
       return failure(:price_changed, I18n.t("charges.price_changed", amount: format_cents(amount))) if price_changed?(amount)
+      return refused_payment unless pass_reserved?
 
       customer = Customer.get(user, stripe_token, stripe_email)
       unless customer
