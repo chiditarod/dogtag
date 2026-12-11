@@ -28,8 +28,8 @@ references:
       command: dockerize -wait tcp://localhost:1025 -timeout 1m
   migrate: &migrate
     run:
-       name: Database migration
-       command: bundle exec bin/rails db:migrate
+       name: Load database schema
+       command: bundle exec bin/rails db:schema:load
   bundle: &bundle
     run:
       name: install dependencies
@@ -46,9 +46,16 @@ jobs:
       - image: "cimg/node:24.11"
     steps:
       - checkout
+      - restore_cache:
+          keys:
+            - v1_npm_frontend-{{ checksum "frontend/package-lock.json" }}
       - run:
           name: Install registration SPA dependencies
           command: npm --prefix frontend ci
+      - save_cache:
+          key: v1_npm_frontend-{{ checksum "frontend/package-lock.json" }}
+          paths:
+            - ~/.npm
       - run:
           name: Typecheck registration SPA
           command: npm --prefix frontend run typecheck
@@ -86,6 +93,7 @@ jobs:
       - checkout
       - <<: *restore
       - <<: *bundle
+      - <<: *save
       - <<: *wait_for_db
       - <<: *migrate
       # Splits specs across the 4 nodes and uploads results (store-test-results in
@@ -98,7 +106,6 @@ jobs:
       - codecov/upload:
           files: coverage/lcov.info
           flags: backend
-      - <<: *save
 
   integration:
     parameters:
@@ -154,12 +161,20 @@ jobs:
       - node/install-packages:
           pkg-manager: npm
 
-      # Install Playwright browsers
+      # Install Playwright browsers (the download is cached; --with-deps still
+      # installs the system libraries, which live outside the cache)
+      - restore_cache:
+          keys:
+            - v1_playwright-{{ checksum "package-lock.json" }}
       - run:
           name: Install Playwright browsers
           # The Chromium download has stalled with no output (build 1848); allow for a slow mirror.
           no_output_timeout: 20m
           command: npx playwright install --with-deps chromium
+      - save_cache:
+          key: v1_playwright-{{ checksum "package-lock.json" }}
+          paths:
+            - ~/.cache/ms-playwright
 
       # Wait for services
       - <<: *wait_for_db
@@ -210,11 +225,9 @@ workflows:
   # Main workflow for all pushes and PRs
   all:
     jobs:
-      # Serial, cheapest first: frontend -> rspec -> Playwright
+      # All three run at once: wall time is the slowest job, not the sum.
       - frontend
       - test:
-          requires:
-            - frontend
           matrix:
             parameters:
               ruby_version: ["3.4.13"]
@@ -224,8 +237,6 @@ workflows:
       # Uses context for Stripe credentials (not available for forked PRs)
       - integration:
           context: stripe-test-credentials
-          requires:
-            - test
           filters:
             branches:
               only:
@@ -244,13 +255,9 @@ workflows:
     jobs:
       - frontend
       - test:
-          requires:
-            - frontend
           matrix:
             parameters:
               ruby_version: ["3.4.13"]
               gemfile: ["Gemfile"]
       - integration:
           context: stripe-test-credentials
-          requires:
-            - test
