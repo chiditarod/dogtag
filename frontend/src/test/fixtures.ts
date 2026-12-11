@@ -1,4 +1,4 @@
-import type { Checklist, Person, Race, Team } from '@/types/api';
+import type { Checklist, Person, Race, Team, TeamAccess } from '@/types/api';
 
 export const user = {
   id: 1,
@@ -64,7 +64,23 @@ export function buildChecklist(overrides: Partial<Checklist> = {}): Checklist {
   };
 }
 
+/** The `access` the server would send: open all true; full, no pay; closed, only racer edits. */
+export function buildAccess(race: Race, overrides: Partial<TeamAccess> = {}): TeamAccess {
+  const open = race.open_for_registration;
+  return {
+    edit_team: open,
+    add_racers: open,
+    // Racers stay editable in the final-edits window after registration closes.
+    edit_racers: true,
+    set_captain: open,
+    edit_questions: open,
+    pay: open && !race.full && race.registration_status !== 'full',
+    ...overrides,
+  };
+}
+
 export function buildTeam(overrides: Partial<Team> = {}): Team {
+  const race = overrides.race ?? buildRace();
   return {
     id: 9,
     name: 'Cart Pushers',
@@ -72,9 +88,10 @@ export function buildTeam(overrides: Partial<Team> = {}): Team {
     experience: 1,
     deletable: true,
     captain_id: null,
-    race: buildRace(),
+    race,
     people: [],
     checklist: buildChecklist(),
+    access: buildAccess(race),
     ...overrides,
   };
 }

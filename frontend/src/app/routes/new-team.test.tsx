@@ -164,3 +164,26 @@ describe('new team page: in-progress teams dialog', () => {
     }
   });
 });
+
+describe('new team page: a full race', () => {
+  const full = buildRace({ full: true, registration_status: 'full' });
+
+  it('tells a racer the race is full and offers no form', async () => {
+    mockTeams([]);
+    server.use(http.get('/api/v1/races/1', () => HttpResponse.json({ race: full })));
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByText(t('teams.raceFull'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(t('teams.name'))).not.toBeInTheDocument();
+  });
+
+  it('still shows the form to an operator', async () => {
+    mockTeams([]);
+    server.use(
+      http.get('/api/v1/races/1', () => HttpResponse.json({ race: full })),
+      http.get('/api/v1/me', () => HttpResponse.json({ user: { ...user, roles: ['operator'] } })),
+    );
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.queryByText(t('teams.raceFull'))).not.toBeInTheDocument();
+  });
+});

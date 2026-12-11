@@ -8,6 +8,8 @@ export function RaceStatus({ race }: { race: Race }) {
   switch (race.registration_status) {
     case 'open':
       return <Badge tone="success">{t('races.open')}</Badge>;
+    case 'full':
+      return <Badge tone="danger">{t('races.full')}</Badge>;
     case 'waitlist':
       return <Badge tone="warning">{t('races.waitlist')}</Badge>;
     case 'closed':

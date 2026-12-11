@@ -138,7 +138,7 @@ export function TeamChecklist({ teamId }: { teamId: string }) {
     autoStartChecked.current = true;
     // Staff open pages to look, not to be walked through; Take the tour still works.
     if (
-      team.race.open_for_registration &&
+      team.access.edit_team &&
       !team.checklist.finalized &&
       !isStaff(me) &&
       shouldAutoStart(me.id)

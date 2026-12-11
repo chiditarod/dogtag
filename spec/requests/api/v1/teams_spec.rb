@@ -138,7 +138,25 @@ describe "API v1 teams", type: :request do
       it "keeps the racer payload to exactly these team keys" do
         get "/api/v1/teams/#{team.id}"
 
-        expect(json["team"].keys).to match_array(%w[id name description experience captain_id deletable race people checklist])
+        expect(json["team"].keys).to match_array(%w[id name description experience captain_id deletable race people checklist access])
+      end
+
+      it "carries the server's access for the viewer" do
+        get "/api/v1/teams/#{team.id}"
+        expect(json["team"]["access"]).to eq(
+          "edit_team" => true, "add_racers" => true, "edit_racers" => true,
+          "set_captain" => true, "edit_questions" => true, "pay" => true
+        )
+      end
+
+      it "says an owner cannot pay or edit in a full race" do
+        full = FactoryBot.create(:full_race)
+        full_team = FactoryBot.create(:team, user: user, race: full)
+        get "/api/v1/teams/#{full_team.id}"
+
+        expect(response).to have_http_status(:ok)
+        expect(json["team"]["race"]["registration_status"]).to eq("full")
+        expect(json["team"]["access"]).to include("pay" => false)
       end
 
       it "returns the team with race, people and checklist" do

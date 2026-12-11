@@ -29,6 +29,9 @@ export function NewTeamRoute() {
   const inProgress = race
     ? (teamsByRace.get(race.id) ?? []).filter((team) => !team.checklist.finalized)
     : [];
+  // A full race refuses racers a new team; staff may still create one.
+  const full = race?.registration_status === 'full' && 
+    !me.data?.roles?.some((role) => role === 'admin' || role === 'operator');
   const showReminder =
     race !== undefined &&
     me.data !== undefined &&
@@ -46,11 +49,17 @@ export function NewTeamRoute() {
       ) : (
         <>
           <p className="font-semibold">{race.name}</p>
-          <Card>
-            <div ref={formRef}>
-              <CreateTeamForm race={race} onCreateStart={() => setDismissedRace(race.id)} />
-            </div>
-          </Card>
+          {full ? (
+            <Card>
+              <p role="status">{t('teams.raceFull')}</p>
+            </Card>
+          ) : (
+            <Card>
+              <div ref={formRef}>
+                <CreateTeamForm race={race} onCreateStart={() => setDismissedRace(race.id)} />
+              </div>
+            </Card>
+          )}
           {showReminder && me.data ? (
             <InProgressTeamsDialog
               teams={inProgress}

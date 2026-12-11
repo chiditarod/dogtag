@@ -364,11 +364,42 @@ describe('FeeCard', () => {
     expect(fee.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('hides Pay and shows the waitlist message when the race is full', async () => {
-    serve({ race: { full: true } });
+  it('hides Pay and shows the full copy when the server says the race is full', async () => {
+    serve({ race: { full: true, registration_status: 'full' } });
     renderApp('/teams/9');
     const fee = await card();
-    expect(await fee.findByText(/on the waitlist/)).toBeInTheDocument();
+    expect(await fee.findByText('This race is full, so payment is closed.')).toBeInTheDocument();
+    expect(fee.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('switches to the full copy and shows the server message once when Pay answers race_full', async () => {
+    const message = 'This race is full, so payment is closed. Your card was not charged.';
+    let refused = false;
+    serve({
+      race: { stripe_publishable_key: null },
+      paymentResponse: () => {
+        refused = true;
+        return HttpResponse.json({ error: message, errors: {}, code: 'race_full' }, { status: 422 });
+      },
+    });
+    const full = buildRace({ full: true, registration_status: 'full', payment_requirements: [requirement] });
+    server.use(
+      http.get('/api/v1/teams/9', () => {
+        const base = buildTeam({
+          race: refused ? full : buildRace({ payment_requirements: [{ ...requirement, type: 'MockPaymentRequirement' }] }),
+          checklist: buildChecklist({
+            racers: { filled: 5, total: 5, captain: true, done: true },
+            fee: feeOf([item()]),
+          }),
+        });
+        return HttpResponse.json({ team: base });
+      }),
+    );
+    renderApp('/teams/9');
+    const fee = await card();
+    await userEvent.click(await fee.findByRole('button', { name: /Mock pay/i }));
+    expect(await fee.findByText('This race is full, so payment is closed.')).toBeInTheDocument();
+    expect(fee.getAllByText(message)).toHaveLength(1);
     expect(fee.queryByRole('button')).not.toBeInTheDocument();
   });
 
@@ -707,14 +738,14 @@ describe('FeeCard as staff', () => {
       expect(screen.queryByText(t('staff.fee.refundLink'))).not.toBeInTheDocument();
     });
 
-    it('shows the closed and waitlist messages', async () => {
+    it('shows the closed and full messages', async () => {
       serve({ race: { open_for_registration: false } });
       const first = renderApp('/teams/9');
       expect(await (await card()).findByText(t('fee.closed'))).toBeInTheDocument();
       first.unmount();
-      serve({ race: { full: true } });
+      serve({ race: { full: true, registration_status: 'full' } });
       renderApp('/teams/9');
-      expect(await (await card()).findByText(t('fee.waitlist'))).toBeInTheDocument();
+      expect(await (await card()).findByText(t('fee.full'))).toBeInTheDocument();
     });
   });
 
@@ -797,14 +828,14 @@ describe('FeeCard as staff', () => {
   });
 
   it('keeps Pay for a waitlisted team in a full race, with the over-the-limit warning above it', async () => {
-    serve({ race: { full: true } });
+    serve({ race: { full: true, registration_status: 'full' } });
     asStaff({ take_payment: true });
     renderApp('/teams/9');
     const fee = await card();
     const pay = await fee.findByRole('button', { name: 'Pay $300 as staff' });
     const warning = fee.getByText(t('staff.fee.gapWaitlist'));
     expect(warning.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(fee.queryByText(t('fee.waitlist'))).not.toBeInTheDocument();
+    expect(fee.queryByText(t('fee.full'))).not.toBeInTheDocument();
   });
 
   it('shows the ordinary Pay when there is no gap', async () => {

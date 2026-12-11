@@ -48,7 +48,7 @@ export function HeadlinerBanner({ race, teams = [] }: { race: Race; teams?: Team
           >
             {t('races.whoRegistered')}
           </Link>
-          {race.open_for_registration && (
+          {race.registration_status === 'open' && (
             <Link
               to={`/races/${race.id}/teams/new`}
               className="inline-flex min-h-12 items-center justify-center rounded-md bg-star px-6 text-base font-semibold text-white hover:bg-starHover"

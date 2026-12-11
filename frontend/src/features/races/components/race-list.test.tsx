@@ -87,11 +87,11 @@ describe('RaceList', () => {
     expect(screen.queryByText(/^Opens/)).toBeNull();
   });
 
-  it('shows the waitlist badge and a start button for a full open race', async () => {
-    mockRaces(buildRace({ full: true, registration_status: 'waitlist' }));
+  it('shows the Full badge and no start link for a full race', async () => {
+    mockRaces(buildRace({ full: true, registration_status: 'full' }));
     renderApp('/');
-    expect(await screen.findByText(t('races.waitlist'))).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: t('races.start') })).toBeInTheDocument();
+    expect(await screen.findByText(t('races.full'))).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: t('races.start') })).toBeNull();
     expect(screen.queryByText(t('races.open'))).toBeNull();
   });
 
@@ -196,6 +196,15 @@ describe('RaceList', () => {
       expect(within(card).getByText(/^Opens /)).toBeInTheDocument();
       expect(within(card).queryByText(t('races.closed'))).toBeNull();
       expect(screen.queryByRole('timer', { name: t('races.headliner.timerLabel') })).toBeNull();
+    });
+
+    it('shows a full headliner banner with the Full badge and no Start link', async () => {
+      mockRaces(buildRace({ id: 2, name: 'The Headliner', featured: true, full: true, registration_status: 'full' }));
+      renderApp('/');
+
+      const banner = await screen.findByRole('region', { name: 'The Headliner' });
+      expect(within(banner).getByText(t('races.full'))).toBeInTheDocument();
+      expect(within(banner).queryByRole('link', { name: t('races.start') })).toBeNull();
     });
 
     it('shows an open headliner as a banner above the list, with no label, no countdown and no tile', async () => {
