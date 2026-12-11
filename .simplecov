@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Loaded by `SimpleCov.start` in spec/spec_helper.rb.
 #
 # No minimum_coverage here on purpose: CircleCI runs rspec on 4 parallel nodes
