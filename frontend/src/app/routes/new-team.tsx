@@ -62,7 +62,7 @@ export function NewTeamRoute() {
       ) : (
         <>
           <p className="font-semibold">{race.name}</p>
-          {hasPass && <SuperBonusTicket available={passes.available} inUse={false} />}
+          {passes.available > 0 && <SuperBonusTicket available={passes.available} inUse={false} />}
           {full || closed ? (
             <Card>
               <p role="status">{t(full ? 'teams.raceFull' : 'teams.raceClosed')}</p>

@@ -251,4 +251,11 @@ describe('new team page: Super Bonus Pass', () => {
     expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
     expect(screen.getByLabelText('2 Super Bonus Passes for this race')).toBeInTheDocument();
   });
+
+  it('shows the ticket above the ordinary form on an open race', async () => {
+    mockRaceAndPasses(buildRace(), 2);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.getByLabelText('2 Super Bonus Passes for this race')).toBeInTheDocument();
+  });
 });

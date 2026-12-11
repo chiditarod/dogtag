@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { pastRacersQueryKey } from '@/features/roster/api/use-past-racers';
 import { setTeamChecklist, teamQueryKey } from '@/features/teams/api/use-team';
 import { teamsQueryKey } from '@/features/teams/api/use-teams';
+import { meQueryKey } from '@/features/auth/api/use-me';
 import { apiFetch } from '@/lib/api-client';
 import type { Checklist, Person, Team } from '@/types/api';
 
@@ -36,6 +37,8 @@ function usePeopleCache(teamId: number) {
     );
     setTeamChecklist(queryClient, teamId, checklist);
     void queryClient.invalidateQueries({ queryKey: teamsQueryKey });
+    // A write on a full or closed race can reserve the holder's Super Bonus Pass.
+    void queryClient.invalidateQueries({ queryKey: meQueryKey });
   };
 }
 

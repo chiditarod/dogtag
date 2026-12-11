@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Answers, Jsonform } from '@/features/questions/types';
 import { setTeamChecklist } from '@/features/teams/api/use-team';
 import { teamsQueryKey } from '@/features/teams/api/use-teams';
+import { meQueryKey } from '@/features/auth/api/use-me';
 import { apiFetch } from '@/lib/api-client';
 import type { Checklist } from '@/types/api';
 
@@ -53,6 +54,8 @@ export function useSaveAnswers(teamId: string | number) {
       );
       setTeamChecklist(queryClient, teamId, checklist);
       void queryClient.invalidateQueries({ queryKey: teamsQueryKey });
+    // A write on a full or closed race can reserve the holder's Super Bonus Pass.
+    void queryClient.invalidateQueries({ queryKey: meQueryKey });
     },
   });
 }
