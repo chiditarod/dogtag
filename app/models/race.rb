@@ -242,7 +242,7 @@ class Race < ApplicationRecord
   end
 
   # The partial unique index that keeps at most one headliner (AddFeaturedToRaces).
-  HEADLINER_INDEX = "index_races_on_featured_headliner"
+  HEADLINER_INDEX = "index_races_on_featured_headliner".freeze
 
   # Whether this race is the pinned headliner. False when the row has no `featured` attribute: a dyno
   # that booted before AddFeaturedToRaces ran keeps listing races (unpinned) instead of failing with
@@ -256,7 +256,7 @@ class Race < ApplicationRecord
   def self.clear_headliner_except(race)
     scope = where(featured: true)
     scope = scope.where.not(id: race.id) if race.persisted?
-    scope.update_all(featured: false)
+    scope.update_all(featured: false) # rubocop:disable Rails/SkipsModelValidations -- one bulk write inside the caller's transaction
   end
 
   def in_final_edits_window?
