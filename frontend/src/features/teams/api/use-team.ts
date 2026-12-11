@@ -4,6 +4,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { meQueryKey } from '@/features/auth/api/use-me';
 import { apiFetch } from '@/lib/api-client';
 import type { Checklist, Team } from '@/types/api';
 
@@ -70,4 +71,6 @@ export function setTeamChecklist(
   queryClient.setQueryData<Team>(teamQueryKey(teamId), (team) =>
     team ? { ...team, checklist } : team,
   );
+  // Finalizing is when a reserved Super Bonus Pass is used up.
+  if (checklist.finalized) void queryClient.invalidateQueries({ queryKey: meQueryKey });
 }

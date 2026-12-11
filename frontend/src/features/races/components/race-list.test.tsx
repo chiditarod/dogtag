@@ -14,6 +14,14 @@ function mockRaces(...races: ReturnType<typeof buildRace>[]) {
   );
 }
 
+function mockPasses(race_id: number, available: number, reserved: { team_id: number; team_name: string }[] = []) {
+  server.use(
+    http.get('/api/v1/me', () =>
+      HttpResponse.json({ user: { ...user, bonus_passes: [{ race_id, available, reserved }] } }),
+    ),
+  );
+}
+
 afterEach(() => vi.useRealTimers());
 
 describe('RaceList', () => {
@@ -285,5 +293,60 @@ describe('RaceList', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(t('common.genericError'));
     await userEvent.click(screen.getByRole('button', { name: t('common.retry') }));
     expect(await screen.findByText('CHIditarod 2027')).toBeInTheDocument();
+  });
+
+  describe('Super Bonus Pass', () => {
+    const full = () => buildRace({ registration_status: 'full', open_for_registration: false, full: true });
+
+    it('offers a pass holder a team on a full race', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00Z') });
+      mockRaces(full());
+      mockPasses(1, 1);
+      renderApp('/');
+      const card = (await screen.findByText('CHIditarod 2027')).closest('li')!;
+      expect(await within(card).findByLabelText('1 Super Bonus Pass for this race')).toBeInTheDocument();
+      expect(within(card).getByRole('link', { name: t('bonusPass.start') })).toHaveAttribute(
+        'href',
+        '/register/races/1/teams/new',
+      );
+    });
+
+    it('offers it on a closed race until final edits close, not after', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-25T12:00:00Z') });
+      mockRaces(buildRace({ registration_status: 'closed', open_for_registration: false, final_edits_close: '2027-02-28T05:59:00Z' }));
+      mockPasses(1, 1);
+      renderApp('/');
+      const card = (await screen.findByText('CHIditarod 2027')).closest('li')!;
+      expect(await within(card).findByRole('link', { name: t('bonusPass.start') })).toBeInTheDocument();
+    });
+
+    it('shows neither the ticket nor the link with no passes', async () => {
+      mockRaces(full());
+      mockPasses(1, 0);
+      renderApp('/');
+      const card = (await screen.findByText('CHIditarod 2027')).closest('li')!;
+      await waitFor(() => expect(within(card).queryByRole('link', { name: t('bonusPass.start') })).toBeNull());
+      expect(within(card).queryByText(/SUPER BONUS PASS/)).toBeNull();
+    });
+
+    it('keeps the ordinary start link on an open race and still shows the ticket', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00Z') });
+      mockRaces(buildRace());
+      mockPasses(1, 2);
+      renderApp('/');
+      const card = (await screen.findByText('CHIditarod 2027')).closest('li')!;
+      expect(await within(card).findByLabelText('2 Super Bonus Passes for this race')).toBeInTheDocument();
+      expect(within(card).getByRole('link', { name: t('races.start') })).toBeInTheDocument();
+      expect(within(card).queryByRole('link', { name: t('bonusPass.start') })).toBeNull();
+    });
+
+    it('shows no ticket and no error when logged out', async () => {
+      mockRaces(full());
+      server.use(http.get('/api/v1/me', () => HttpResponse.json({ error: 'x', errors: {} }, { status: 401 })));
+      renderApp('/');
+      const card = (await screen.findByText('CHIditarod 2027')).closest('li')!;
+      expect(within(card).queryByText(/SUPER BONUS PASS/)).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
   });
 });

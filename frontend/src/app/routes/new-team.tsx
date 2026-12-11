@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { SuperBonusTicket } from '@/features/bonus-passes/components/super-bonus-ticket';
+import { canStartWithPass, useMyBonusPasses } from '@/features/bonus-passes/use-my-bonus-passes';
 import { Card } from '@/components/ui/card';
 import { QueryError, QueryLoading } from '@/components/ui/query-state';
 import { useMe } from '@/features/auth/api/use-me';
@@ -32,14 +34,20 @@ export function NewTeamRoute() {
     : [];
   // A full race refuses racers a new team; the staff who may create one (the races roles) still can.
   // Until `me` is known we cannot tell a racer from an operator, so a full race waits.
+  const passes = useMyBonusPasses(race?.id);
+  const hasPass = race !== undefined && canStartWithPass(race, passes.available);
   const raceFull = race?.registration_status === 'full';
+  const raceClosed = race?.registration_status === 'closed';
   const rolesKnown = me.data !== undefined;
   const staffMayCreate = !!me.data?.roles?.some((role) => rolesFor('/staff/races').includes(role));
-  const full = raceFull && !staffMayCreate;
+  const full = raceFull && !staffMayCreate && !hasPass;
+  // A closed race takes no new team from a racer without a pass; the server refuses it anyway.
+  const closed = raceClosed && !staffMayCreate && !hasPass;
   const showReminder =
     race !== undefined &&
     me.data !== undefined &&
     !full &&
+    !closed &&
     inProgress.length > 0 &&
     dismissedRace !== race.id &&
     !isReminderOff(me.data.id, race.id);
@@ -47,16 +55,17 @@ export function NewTeamRoute() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-2xl font-semibold">{t('teams.newHeading')}</h1>
-      {isPending || (raceFull && !rolesKnown && !me.isError) ? (
+      {isPending || ((raceFull || raceClosed) && !rolesKnown && !me.isError) ? (
         <QueryLoading />
       ) : isError ? (
         <QueryError onRetry={() => void refetch()} />
       ) : (
         <>
           <p className="font-semibold">{race.name}</p>
-          {full ? (
+          {hasPass && <SuperBonusTicket available={passes.available} inUse={false} />}
+          {full || closed ? (
             <Card>
-              <p role="status">{t('teams.raceFull')}</p>
+              <p role="status">{t(full ? 'teams.raceFull' : 'teams.raceClosed')}</p>
             </Card>
           ) : (
             <Card>

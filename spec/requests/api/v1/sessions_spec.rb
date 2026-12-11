@@ -3,6 +3,35 @@ require "spec_helper"
 describe "API v1 sessions", type: :request do
   let!(:user) { FactoryBot.create(:user) }
 
+  describe "GET /api/v1/me bonus_passes" do
+    it "lists only the caller's available and reserved passes for races still taking edits" do
+      race = FactoryBot.create(:race)
+      other_race = FactoryBot.create(:race)
+      ended = FactoryBot.create(:race)
+      ended.update_columns(final_edits_close: 1.day.ago)
+      FactoryBot.create_list(:super_bonus_pass, 2, user:, race:)
+      reserved = FactoryBot.create(:super_bonus_pass, :reserved, user:, race:)
+      FactoryBot.create(:super_bonus_pass, :used, user:, race: other_race)
+      FactoryBot.create(:super_bonus_pass, user:, race: other_race, revoked_at: Time.zone.now)
+      FactoryBot.create(:super_bonus_pass, user:, race: ended)
+      FactoryBot.create(:super_bonus_pass, race:)
+
+      api_login(user)
+      get "/api/v1/me"
+
+      expect(json["user"]["bonus_passes"]).to eq([
+        { "race_id" => race.id, "available" => 2,
+          "reserved" => [{ "team_id" => reserved.team_id, "team_name" => reserved.team.name }] }
+      ])
+    end
+
+    it "is empty for a user with no passes" do
+      api_login(user)
+      get "/api/v1/me"
+      expect(json["user"]["bonus_passes"]).to eq([])
+    end
+  end
+
   describe "POST /api/v1/session" do
     it "logs in with valid credentials" do
       post "/api/v1/session", params: { email: user.email, password: "12345678", remember_me: true }, as: :json
@@ -71,7 +100,7 @@ describe "API v1 sessions", type: :request do
       api_login(user)
       get "/api/v1/me"
       expect(response).to have_http_status(:ok)
-      expect(json["user"].keys).to match_array(%w[id first_name last_name email phone roles])
+      expect(json["user"].keys).to match_array(%w[id first_name last_name email phone roles bonus_passes])
       expect(json["user"]["roles"]).to eq([])
       expect(json["user"]["id"]).to eq(user.id)
     end

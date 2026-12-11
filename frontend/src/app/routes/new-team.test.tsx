@@ -211,3 +211,44 @@ describe('new team page: a full race', () => {
     expect(screen.queryByText(t('teams.raceFull'))).not.toBeInTheDocument();
   });
 });
+
+describe('new team page: Super Bonus Pass', () => {
+  function mockRaceAndPasses(race: ReturnType<typeof buildRace>, available: number) {
+    mockTeams([]);
+    server.use(
+      http.get('/api/v1/races/1', () => HttpResponse.json({ race })),
+      http.get('/api/v1/me', () =>
+        HttpResponse.json({ user: { ...user, bonus_passes: [{ race_id: 1, available, reserved: [] }] } }),
+      ),
+    );
+  }
+  const fullRace = () => buildRace({ registration_status: 'full', open_for_registration: false, full: true });
+
+  it('shows the ticket and the form on a full race for a holder', async () => {
+    mockRaceAndPasses(fullRace(), 1);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.getByLabelText('1 Super Bonus Pass for this race')).toBeInTheDocument();
+    expect(screen.queryByText(t('teams.raceFull'))).toBeNull();
+  });
+
+  it('still says the race is full without a pass', async () => {
+    mockRaceAndPasses(fullRace(), 0);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByText(t('teams.raceFull'))).toBeInTheDocument();
+  });
+
+  it('says registration is closed for a closed race without a pass', async () => {
+    mockRaceAndPasses(buildRace({ registration_status: 'closed', open_for_registration: false }), 0);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByText(t('teams.raceClosed'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(t('teams.name'))).toBeNull();
+  });
+
+  it('shows the form on a closed race for a holder', async () => {
+    mockRaceAndPasses(buildRace({ registration_status: 'closed', open_for_registration: false }), 2);
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.getByLabelText('2 Super Bonus Passes for this race')).toBeInTheDocument();
+  });
+});

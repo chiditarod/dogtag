@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { setTeamChecklist } from '@/features/teams/api/use-team';
 import { teamsQueryKey } from '@/features/teams/api/use-teams';
+import { meQueryKey } from '@/features/auth/api/use-me';
 import { apiFetch } from '@/lib/api-client';
 import type { Checklist } from '@/types/api';
 
@@ -40,6 +41,8 @@ export function usePay(teamId: number) {
     onSuccess: ({ checklist }) => {
       setTeamChecklist(queryClient, teamId, checklist);
       void queryClient.invalidateQueries({ queryKey: teamsQueryKey });
+      // Finalizing on payment can use the team's pass.
+      void queryClient.invalidateQueries({ queryKey: meQueryKey });
     },
   });
 }
