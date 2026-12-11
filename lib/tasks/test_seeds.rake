@@ -18,6 +18,7 @@
 #   rails test_seeds:payments_partial_failure (a refunder and three mock Cart Deposit payments, the second fails its first refund)
 #   rails test_seeds:reopen_payment           (an operator, a refunder and four finalized teams with mock Cart Deposit payments, one already refunded)
 #   rails test_seeds:team_captain             (captain's team with two racers and no team captain chosen)
+#   rails test_seeds:full_race                (a full open race (one finalized team); an owner with an unfinished team that paid one mock fee of two and has two racers; a racer with no team)
 #   rails test_seeds:captain_reminder         (an owner with two one-racer teams and no captain, plus an empty team, in an open race)
 #   rails test_seeds:new_team_in_progress     (an owner with two unfinished teams in one open race, one in another and none in a third; the new-team page asks about them)
 #   rails test_seeds:staff_races              (an operator, an admin and a refunder; a Busy race with a fee, a finalized team with a payment and an unfinalized team; an Empty race)
@@ -793,6 +794,66 @@ namespace :test_seeds do
       racers: racers.map { |r| { id: r.id, name: "#{r.first_name} #{r.last_name}" } }
     )
     puts "✅ Seeded #{owner.email} with a team of #{racers.size} racers and no captain in #{race.name}"
+  end
+
+  desc "A full open race, an owner's unfinished team with one of two fees paid, and a racer with no team (full means closed)"
+  task full_race: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "json"
+    require "securerandom"
+
+    puts "🌱 Seeding full race test..."
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+    short = unique_id[0..7]
+
+    # The race is open when the owner's team and racers are created, then the finalized team fills it.
+    race = FactoryBot.create(:race, name: "Race #{short} Full", people_per_team: 3, max_teams: 1)
+    deposit = MockPaymentRequirement.create!(name: "Cart Deposit", race: race)
+    Tier.create!(requirement: deposit, price: 5000, begin_at: 10.days.ago)
+    registration = MockPaymentRequirement.create!(name: "Registration", race: race)
+    Tier.create!(requirement: registration, price: 7500, begin_at: 10.days.ago)
+
+    owner = FactoryBot.create(:user,
+      first_name: "Owner",
+      last_name: "FullRace",
+      email: "full-race-owner-#{unique_id}@example.com",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+    team = FactoryBot.create(:team, name: "Test Team Full Race #{short}", race: race, user: owner)
+    # The racers' emails differ from the owner's, so neither becomes captain on create.
+    racers = [["Ada", "Racer"], ["Bo", "Pilot"]].map.with_index do |(first, last), index|
+      FactoryBot.create(:person, team: team, first_name: first, last_name: last,
+                                 email: "full-race-racer#{index + 1}-#{unique_id}@example.com")
+    end
+    team.update_columns(captain_id: racers.first.id)
+    deposit.complete(team.id, owner, { "charge_id" => "mock_ch_#{short}_full", "amount" => 5000 }) || raise("payment not saved")
+
+    filler = FactoryBot.create(:user, email: "full-race-filler-#{unique_id}@example.com")
+    filler_team = FactoryBot.create(:team, name: "Test Team Full Race Filler #{short}", race: race, user: filler)
+    FactoryBot.create_list(:person, race.people_per_team, team: filler_team)
+    # Not Team#finalize: that enqueues TeamFinalizer (email, Classy) into the shared Redis.
+    filler_team.update_columns(finalized: true, notified_at: Time.zone.now, assigned_team_number: 1)
+
+    visitor = FactoryBot.create(:user,
+      first_name: "Visitor",
+      last_name: "FullRace",
+      email: "full-race-visitor-#{unique_id}@example.com",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+
+    write_test_credentials(unique_id,
+      race_id: race.id,
+      race_name: race.name,
+      owner_email: owner.email,
+      visitor_email: visitor.email,
+      password: "password123",
+      team_id: team.id,
+      team_name: team.name,
+      racers: racers.map { |r| { id: r.id, name: "#{r.first_name} #{r.last_name}" } }
+    )
+    puts "✅ Seeded #{race.name} (ID: #{race.id}) with #{team.name} and a visitor with no team"
   end
 
   desc "An owner with two captainless one-racer teams and an empty team in an open race (captain reminder banner)"
