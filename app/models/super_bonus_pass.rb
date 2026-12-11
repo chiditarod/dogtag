@@ -29,10 +29,13 @@ class SuperBonusPass < ApplicationRecord
   # Returns :ok, :already_final (used or revoked) or :pass_in_use_by_paid_team (the reserved team has
   # paid, so revoking would leave it stuck).
   def revoke!(by:)
-    return :already_final if used_at || revoked_at
-    return :pass_in_use_by_paid_team if team&.completed_requirements&.exists?
+    # Locks only this pass row, never the race: finalize takes the race lock first and then pass rows.
+    with_lock do
+      next :already_final if used_at || revoked_at
+      next :pass_in_use_by_paid_team if team&.completed_requirements&.exists?
 
-    update!(revoked_at: Time.zone.now, revoked_by: by)
-    :ok
+      update!(revoked_at: Time.zone.now, revoked_by: by)
+      :ok
+    end
   end
 end

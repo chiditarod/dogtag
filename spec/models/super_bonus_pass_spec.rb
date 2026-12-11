@@ -47,6 +47,15 @@ describe SuperBonusPass do
       expect(FactoryBot.create(:super_bonus_pass, :revoked).revoke!(by: staff)).to eq(:already_final)
     end
 
+    it "refuses a stale copy of a pass that was used meanwhile" do
+      pass = FactoryBot.create(:super_bonus_pass, :reserved)
+      stale = described_class.find(pass.id)
+      pass.update_columns(used_at: Time.zone.now)
+
+      expect(stale.revoke!(by: staff)).to eq(:already_final)
+      expect(pass.reload).to have_attributes(revoked_at: nil, revoked_by_id: nil, state: "used")
+    end
+
     it "refuses a reserved pass whose team has an active payment" do
       pass = FactoryBot.create(:super_bonus_pass, :reserved)
       FactoryBot.create(:completed_requirement, team: pass.team, user: pass.user)
