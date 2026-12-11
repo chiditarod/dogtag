@@ -2,7 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Palette as RGB channels (see tailwind.config.js). Light is the Chicago flag
+ * by day; dark is the flag at night: lake-navy ground, the blue stripes dimmed
+ * to steel, the red stars kept at full strength.
+ */
 @layer base {
+  :root {
+    --color-page: 244 248 251; /* #f4f8fb */
+    --color-card: 255 255 255; /* #ffffff */
+    --color-navy: 18 32 47; /* #12202f, body text */
+    --color-flag: 179 221 242; /* #b3ddf2 */
+    --color-star: 228 0 43; /* #e4002b */
+    --color-star-text: 196 0 31; /* #c4001f */
+    --color-link: 47 90 174; /* #2f5aae */
+    color-scheme: light;
+  }
+
+  :root.dark {
+    --color-page: 13 25 37; /* #0d1925 */
+    --color-card: 21 38 58; /* #15263a */
+    --color-navy: 231 238 245; /* #e7eef5 */
+    --color-flag: 52 90 120; /* #345a78 */
+    --color-star: 228 0 43; /* #e4002b */
+    --color-star-text: 255 125 143; /* #ff7d8f */
+    --color-link: 142 182 255; /* #8eb6ff */
+    color-scheme: dark;
+  }
+
   html {
     @apply bg-page font-sans text-navy;
   }

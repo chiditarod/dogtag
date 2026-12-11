@@ -109,7 +109,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
                 autoFocus
                 ref={textareaRef}
                 onChange={(event) => setDraft(event.target.value)}
-                className="block w-full rounded-md border border-flag bg-white px-3 py-2 text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
+                className="block w-full rounded-md border border-flag bg-card px-3 py-2 text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
               />
               {feedback.isError && (
                 <p role="alert" className="text-sm text-starText">

@@ -182,9 +182,9 @@ export function PriceRowForm({ initial, suggested, others, race, onSave, onCance
         />
         <Messages id={beginErrorId} messages={beginMessages} />
         {payLine}
-        {checks.warning && <p className="mt-1 text-sm text-amber-900">{checks.warning}</p>}
+        {checks.warning && <p className="mt-1 text-sm text-amber-900 dark:text-amber-200">{checks.warning}</p>}
         {gap && (
-          <p role="note" className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p role="note" className="mt-2 rounded-md border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
             {gap}
           </p>
         )}

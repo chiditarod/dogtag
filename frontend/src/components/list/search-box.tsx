@@ -51,7 +51,7 @@ export function SearchBox({ value, onSearch, label, placeholder, id, className =
       <input
         id={inputId}
         type="search"
-        className="min-h-11 w-full rounded-md border border-flag bg-white px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60"
+        className="min-h-11 w-full rounded-md border border-flag bg-card px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60"
         placeholder={placeholder}
         value={text}
         onChange={(event) => setText(event.target.value)}

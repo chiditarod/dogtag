@@ -8,7 +8,7 @@ import type { PaymentFilterValues, PaymentsFilterOptions } from '../types';
 import { raceNotFound, raceStatusLabel } from '../utils';
 
 const control =
-  'min-h-11 w-full rounded-md border border-flag bg-white px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60';
+  'min-h-11 w-full rounded-md border border-flag bg-card px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60';
 
 type SetFilter = <K extends keyof PaymentFilterValues>(key: K, value: PaymentFilterValues[K]) => void;
 
@@ -87,7 +87,7 @@ function FilterControls({ values, options, setFilter, statusLocked, idPrefix }: 
           {statuses.map(([value, label]) => (
             <label
               key={value}
-              className="flex min-h-11 flex-1 cursor-pointer items-center justify-center bg-white px-3 text-sm font-semibold text-navy has-[:checked]:bg-flag/60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link"
+              className="flex min-h-11 flex-1 cursor-pointer items-center justify-center bg-card px-3 text-sm font-semibold text-navy has-[:checked]:bg-flag/60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link"
             >
               <input
                 type="radio"

@@ -12,6 +12,7 @@
 #   rails test_seeds:race_list_order           (open, waitlist, registration-over and not-yet-open races; a captain with teams in two of them)
 #   rails test_seeds:headliner                 (a pinned race opening in 75 seconds, a later upcoming race, a race to pin, an open race and an operator)
 #   rails test_seeds:homepage_intro            (the soonest open race, 3 racers per team, for the /register intro)
+#   rails test_seeds:theme                     (an open race and a racer account, for the light/dark theme menu)
 #   rails test_seeds:staff_shell              (a racer and a refunder with a long first name, for the staff shell)
 #   rails test_seeds:payments_admin            (a refunder and a race with 7 mock Cart Deposit payments, one refunded, plus 1 Registration payment)
 #   rails test_seeds:payments_partial_failure (a refunder and three mock Cart Deposit payments, the second fails its first refund)
@@ -733,6 +734,29 @@ namespace :test_seeds do
       registration_close: 20.hours.from_now, final_edits_close: 22.hours.from_now, race_datetime: 1.day.from_now)
 
     write_test_credentials(unique_id, race_name: race.name)
+    puts "✅ Seeded #{race.name}"
+  end
+
+  desc "An open race and a racer account for the light/dark theme menu"
+  task theme: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "json"
+    require "securerandom"
+
+    puts "🌱 Seeding theme test..."
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+
+    race = FactoryBot.create(:race, name: "Race Theme #{unique_id[0..7]}", max_teams: 100)
+    # A long first name so the 320px header wraps the user menu under the theme button.
+    user = FactoryBot.create(:user,
+      first_name: "Bartholomew",
+      last_name: "Theme",
+      email: "theme-#{unique_id}@example.com",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+
+    write_test_credentials(unique_id, race_name: race.name, email: user.email, password: "password123")
     puts "✅ Seeded #{race.name}"
   end
 

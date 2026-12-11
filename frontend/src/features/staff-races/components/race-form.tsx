@@ -30,7 +30,7 @@ interface RaceFormProps {
 
 const link = 'font-semibold text-link hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-link';
 const textarea =
-  'block w-full min-w-0 rounded-md border border-flag bg-white px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
+  'block w-full min-w-0 rounded-md border border-flag bg-card px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
 
 /** Server errors that have a field on this page; anything else is listed in the Save bar. */
 const SHOWN_ERRORS = new Set<string>([
@@ -282,7 +282,7 @@ export function RaceForm({ initial: initialProp, raceId, raceName, timeZones, co
         />
       </Section>
 
-      <div className="sticky bottom-0 z-20 -mx-4 space-y-2 border-t border-flag bg-white px-4 py-3">
+      <div className="sticky bottom-0 z-20 -mx-4 space-y-2 border-t border-flag bg-card px-4 py-3">
         {mutation.isError && (
           <div role="alert" className="space-y-1 text-sm font-semibold text-starText">
             <p>{failureText}</p>

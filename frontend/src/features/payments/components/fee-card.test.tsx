@@ -734,7 +734,7 @@ describe('FeeCard as staff', () => {
     expect(fee.queryByText(t('fee.rosterFirst'))).not.toBeInTheDocument();
     expect(fee.queryByText(t('fee.closed'))).not.toBeInTheDocument();
     expect(fee.getAllByRole('button')).toHaveLength(1);
-    expect(pay.className).toContain('bg-white'); // secondary variant
+    expect(pay.className).toContain('bg-card'); // secondary variant
 
     await click.click(pay);
     await waitFor(() => expect(posts).toHaveLength(1));
@@ -813,7 +813,7 @@ describe('FeeCard as staff', () => {
     renderApp('/teams/9');
     const fee = await card();
     const pay = await fee.findByRole('button', { name: 'Pay $300' });
-    expect(pay.className).not.toContain('bg-white');
+    expect(pay.className).not.toContain('bg-card');
     expect(fee.queryByText(/staff can take payment anyway/)).not.toBeInTheDocument();
     expect(fee.queryByText(/over its team limit/)).not.toBeInTheDocument();
   });

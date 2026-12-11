@@ -7,7 +7,7 @@ import { t } from '@/locales/en';
 export const OTHER_BUDDIES_MAX_LENGTH = 1000;
 
 const controlClass =
-  'block min-h-11 w-full rounded-md border border-flag bg-white px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
+  'block min-h-11 w-full rounded-md border border-flag bg-card px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
 const choiceClass = 'flex min-h-11 items-center gap-3 rounded-md px-1 text-base text-navy';
 const markClass = 'size-5 shrink-0 accent-link focus:outline-none focus-visible:ring-2 focus-visible:ring-link';
 

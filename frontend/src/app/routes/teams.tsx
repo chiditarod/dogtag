@@ -23,7 +23,7 @@ export function TeamsRoute() {
       {notice === 'passwordChanged' && (
         <div
           role="status"
-          className="rounded-md border border-[#6cbf8a] bg-[#e9f7ef] p-3 text-sm text-navy"
+          className="rounded-md border border-[#6cbf8a] bg-[#e9f7ef] dark:border-green-700 dark:bg-green-900/30 p-3 text-sm text-navy"
         >
           {t('teams.passwordChanged')}
         </div>

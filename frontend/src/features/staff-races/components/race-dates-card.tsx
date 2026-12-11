@@ -24,7 +24,7 @@ interface RaceDatesCardProps {
 }
 
 const select =
-  'block min-h-11 w-full rounded-md border border-flag bg-white px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
+  'block min-h-11 w-full rounded-md border border-flag bg-card px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
 
 const DEADLINES: readonly DateField[] = ['registration_close', 'final_edits_close'];
 
@@ -130,7 +130,7 @@ export function RaceDatesCard({
                     onBlur={() => setTouched((current) => new Set(current).add(name))}
                   />
                   {iso !== null && !problem && (
-                    <p className="text-sm text-green-800">
+                    <p className="text-sm text-green-800 dark:text-green-300">
                       {t('staff.races.dates.racersSee', { text: racersSee(name, wall, iso, timeZone) })}
                     </p>
                   )}
@@ -142,7 +142,7 @@ export function RaceDatesCard({
                       })}
                     </p>
                   )}
-                  {warning && <p className="text-sm text-amber-900">{warning}</p>}
+                  {warning && <p className="text-sm text-amber-900 dark:text-amber-200">{warning}</p>}
                 </>
               )}
             </Field>

@@ -26,7 +26,7 @@ function ExpiredLink() {
         <p>{t('resetPassword.expiredBody')}</p>
         <Link
           to="/forgot-password"
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-star px-4 py-2 font-sans text-sm font-semibold text-white transition-colors hover:bg-starText focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-star px-4 py-2 font-sans text-sm font-semibold text-white transition-colors hover:bg-starHover focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
         >
           {t('resetPassword.newLink')}
         </Link>
@@ -83,7 +83,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           {otherError && (
             <div
               role="alert"
-              className="rounded-md border border-star bg-white p-3 text-sm text-starText"
+              className="rounded-md border border-star bg-card p-3 text-sm text-starText"
             >
               {baseError ?? t('common.genericError')}
             </div>

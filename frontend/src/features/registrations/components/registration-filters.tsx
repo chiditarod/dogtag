@@ -6,7 +6,7 @@ import { DialogSheet } from '@/components/ui/dialog-sheet';
 import { t } from '@/locales/en';
 
 const control =
-  'min-h-11 w-full rounded-md border border-flag bg-white px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link';
+  'min-h-11 w-full rounded-md border border-flag bg-card px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link';
 
 interface FieldFilters {
   fields: { key: string; label: string }[];

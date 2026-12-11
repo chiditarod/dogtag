@@ -70,7 +70,7 @@ export function InfoTip({ label, openOnHover = false, children }: InfoTipProps) 
           onCloseAutoFocus={(event) => {
             if (hoverOpened.current) event.preventDefault();
           }}
-          className="z-50 max-w-[min(20rem,calc(100vw-1.5rem))] rounded-md border border-flag bg-white p-3 font-sans text-sm text-navy shadow-md focus:outline-none"
+          className="z-50 max-w-[min(20rem,calc(100vw-1.5rem))] rounded-md border border-flag bg-card p-3 font-sans text-sm text-navy shadow-md focus:outline-none"
         >
           {children}
         </Popover.Content>

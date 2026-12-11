@@ -124,8 +124,8 @@ export function CrewPickList({
                   <span
                     className={`grid h-6 w-6 shrink-0 place-items-center rounded-[5px] border-2 ${
                       on
-                        ? 'border-navy bg-navy text-white'
-                        : 'border-flag bg-white'
+                        ? 'border-navy bg-navy text-page'
+                        : 'border-flag bg-card'
                     }`}
                   >
                     {on && <TickIcon />}

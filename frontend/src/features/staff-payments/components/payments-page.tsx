@@ -109,7 +109,7 @@ export function PaymentsPage() {
         )}
       </div>
       {refundMode && (
-        <div className="flex flex-col gap-2 rounded-lg border border-star bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 rounded-lg border border-star bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm font-semibold text-starText">
             {t('staff.payments.refundMode.banner', { limit })}
           </p>
@@ -158,7 +158,7 @@ export function PaymentsPage() {
             </p>
           )}
           {data.payments.length === 0 ? (
-            <p className="rounded-lg bg-white p-4 text-navy">
+            <p className="rounded-lg bg-card p-4 text-navy">
               {data.filters.races.length === 0
                 ? t('staff.payments.noRaces')
                 : raceNotFound(values, data.filters)

@@ -72,7 +72,7 @@ export function RaceList() {
                   className={`inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-sm font-semibold ${
                     hasTeam
                       ? 'border border-link text-link hover:bg-flag/20'
-                      : 'bg-star text-white hover:bg-starText'
+                      : 'bg-star text-white hover:bg-starHover'
                   }`}
                 >
                   {hasTeam ? t('races.startAnother') : t('races.start')}

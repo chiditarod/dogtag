@@ -78,7 +78,7 @@ export function TeamErrorBanner() {
   return (
     <div
       role="alert"
-      className="flex items-start justify-between gap-3 rounded-md border border-star bg-white p-3 text-sm text-starText"
+      className="flex items-start justify-between gap-3 rounded-md border border-star bg-card p-3 text-sm text-starText"
     >
       <p>{message}</p>
       <button

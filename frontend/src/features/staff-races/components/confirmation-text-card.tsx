@@ -13,7 +13,7 @@ interface ConfirmationTextCardProps {
 }
 
 const textarea =
-  'block w-full min-w-0 resize-y rounded-md border border-flag bg-white px-3 py-2 font-mono text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
+  'block w-full min-w-0 resize-y rounded-md border border-flag bg-card px-3 py-2 font-mono text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
 
 /** The Markdown text with its character count and the server's rendering of it. */
 export function ConfirmationTextCard({ value, onChange, maxLength, error = [] }: ConfirmationTextCardProps) {

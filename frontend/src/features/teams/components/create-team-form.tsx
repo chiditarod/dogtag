@@ -9,7 +9,7 @@ import { t } from '@/locales/en';
 import type { Race } from '@/types/api';
 
 const controlClass =
-  'block w-full rounded-md border border-flag bg-white px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
+  'block w-full rounded-md border border-flag bg-card px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
 
 interface CreateTeamFormProps {
   race: Race;
@@ -59,7 +59,7 @@ export function CreateTeamForm({ race, onCreateStart }: CreateTeamFormProps) {
       {message && (
         <div
           role="alert"
-          className="rounded-md border border-star bg-white p-3 text-sm text-starText"
+          className="rounded-md border border-star bg-card p-3 text-sm text-starText"
         >
           {message}
         </div>

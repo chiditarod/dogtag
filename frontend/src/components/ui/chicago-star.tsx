@@ -27,7 +27,7 @@ export function ChicagoStar({ filled, className = '', style }: ChicagoStarProps)
       aria-hidden="true"
       style={style}
       data-filled={filled}
-      className={`${className} ${filled ? 'fill-star stroke-star' : 'fill-white stroke-star'}`.trim()}
+      className={`${className} ${filled ? 'fill-star stroke-star' : 'fill-card stroke-star'}`.trim()}
     >
       <polygon
         points={POINTS}

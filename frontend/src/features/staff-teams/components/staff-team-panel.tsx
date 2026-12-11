@@ -141,7 +141,7 @@ export function StaffTeamPanel({ team, staffTeam, query }: StaffTeamPanelProps) 
       <>
         <h2 className="hidden items-center justify-between gap-2 font-display text-lg font-medium lg:flex">
           {t('staff.team.heading')}
-          <Badge className="bg-navy text-white">{t('staff.team.badge')}</Badge>
+          <Badge className="bg-navy text-page">{t('staff.team.badge')}</Badge>
         </h2>
         <button
           type="button"
@@ -154,7 +154,7 @@ export function StaffTeamPanel({ team, staffTeam, query }: StaffTeamPanelProps) 
             <span aria-hidden="true">{open ? '▾ ' : '▸ '}</span>
             {t('staff.team.details')}
           </span>
-          <Badge className="bg-navy text-white">{t('staff.team.badge')}</Badge>
+          <Badge className="bg-navy text-page">{t('staff.team.badge')}</Badge>
         </button>
         {!open && (
           <p className={`text-sm text-navy/70 lg:hidden ${longText}`}>{summaryLine(staffTeam)}</p>
@@ -176,7 +176,7 @@ export function StaffTeamPanel({ team, staffTeam, query }: StaffTeamPanelProps) 
   return (
     <section
       aria-label={t('staff.team.heading')}
-      className="mt-4 rounded-lg border-2 border-navy bg-white p-3"
+      className="mt-4 rounded-lg border-2 border-navy bg-card p-3"
     >
       {content}
     </section>

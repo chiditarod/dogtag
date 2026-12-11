@@ -86,7 +86,7 @@ export function RacesList() {
               key={race.id}
               role="row"
               data-race-id={race.id}
-              className="grid grid-cols-[minmax(0,1fr)] rounded-lg border border-flag bg-white py-2 sm:table-row sm:rounded-none sm:border-0 sm:border-t sm:py-0"
+              className="grid grid-cols-[minmax(0,1fr)] rounded-lg border border-flag bg-card py-2 sm:table-row sm:rounded-none sm:border-0 sm:border-t sm:py-0"
             >
               <div role="cell" className={`${cell} break-words font-semibold`}>
                 <Link to={`/staff/races/${race.id}`} className="text-link hover:underline">

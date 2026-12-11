@@ -19,7 +19,7 @@ export function UsersTable({ users }: { users: StaffUserRow[] }) {
       columns={COLUMNS.map((column) => ({ key: column, label: t(`staff.users.col.${column}`) }))}
     >
       {users.map((user) => (
-        <ListRow key={user.id} data-user-id={user.id} className="bg-white">
+        <ListRow key={user.id} data-user-id={user.id} className="bg-card">
           <ListCell className="break-words font-semibold">
             <Link to={`/staff/users/${user.id}`} className="text-link underline">
               {userName(user)}

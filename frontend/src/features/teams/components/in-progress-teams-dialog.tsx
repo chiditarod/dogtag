@@ -41,7 +41,7 @@ export function InProgressTeamsDialog({ teams, onStartNew }: InProgressTeamsDial
               <li key={team.id}>
                 <Link
                   to={`/teams/${team.id}`}
-                  className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-flag bg-white px-3 py-1.5 hover:bg-flag/20"
+                  className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-flag bg-card px-3 py-1.5 hover:bg-flag/20"
                 >
                   <span className="font-semibold [overflow-wrap:anywhere]">{team.name}</span>
                   <Badge tone={chip.tone} className="shrink-0">

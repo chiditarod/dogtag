@@ -77,7 +77,7 @@ export function FilledSlot({
                   <span data-testid="captain-star" className="flex shrink-0">
                     <ChicagoStar filled className="h-5 w-5" />
                   </span>
-                  <span className="rounded-full bg-navy px-2 py-0.5 text-xs font-semibold text-white">
+                  <span className="rounded-full bg-navy px-2 py-0.5 text-xs font-semibold text-page">
                     {t('roster.captain')}
                   </span>
                 </>

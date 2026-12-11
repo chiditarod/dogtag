@@ -58,7 +58,7 @@ export function DialogSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-navy/50 sm:items-center sm:p-4"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-navy/50 dark:bg-black/60 sm:items-center sm:p-4"
       onPointerDown={
         closeOnBackdrop
           ? (event) => {
@@ -82,7 +82,7 @@ export function DialogSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className={`flex max-h-[90dvh] w-full flex-col rounded-t-2xl bg-white shadow-lg sm:max-w-lg sm:rounded-xl ${className}`.trim()}
+        className={`flex max-h-[90dvh] w-full flex-col rounded-t-2xl bg-card shadow-lg sm:max-w-lg sm:rounded-xl ${className}`.trim()}
       >
         {children}
       </div>

@@ -8,7 +8,7 @@ import type { EmailFilterValues, EmailStatusFilter } from '../api/types';
 import { kindLabel } from '../kinds';
 
 const control =
-  'min-h-11 w-full rounded-md border border-flag bg-white px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link';
+  'min-h-11 w-full rounded-md border border-flag bg-card px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link';
 
 const STATUSES: EmailStatusFilter[] = ['any', 'sent', 'queued', 'failed'];
 
