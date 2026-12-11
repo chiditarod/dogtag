@@ -4,6 +4,7 @@ Research notes, 2026-12-10. Read-only: nothing was scaled, no config was changed
 
 ## 0. Summary
 
+- **Tier changes need anti-flap rules (section 7.5a).** Each Basic↔Standard move restarts every dyno, so the scaler moves up early and once, moves down only late at night with no window in the next 24 hours, and freezes on Standard after two tier changes in a day.
 - **Production cannot scale out today.** `dogtag` runs one **Basic** web dyno and one **Basic** worker dyno. Basic allows only one dyno per process type, and an app on the Basic tier must use the same dyno type for every process. So any scale-out means moving **both** `web` and `worker` to Standard (or Performance) for the window, then back. Each type change restarts those dynos.
 - **The database and Redis plans run out before the web dynos do.** Postgres `essential-0` allows **20 connections** and Redis `mini` allows **20 connections** (both measured on both apps today). Each Unicorn process holds one Postgres connection and, once it queues a job, one Redis connection. Sidekiq holds up to 5 of each, plus Sidekiq's own internal Redis connections. That limits the web tier to about **12 Unicorn processes (4 dynos × 3)** before something refuses connections. Anything bigger needs a plan change made ahead of time. Those changes are slow and manual, and cost little per month, so they belong on the owner's checklist, not in automation.
 - **The headliner countdown (PR #398) creates a synchronized spike.** At zero, every open tab refetches `GET /api/v1/races` in the same second, with no jitter, then again after 5, 10 and 20 s and every 30 s after that (the backoff from the PR #398 review fixes) until the server reports the race open. With 2,000 tabs that's about 80 Unicorn-seconds of work arriving at once. Today's 3 processes would need roughly 27 s to clear it, close to the router's 30 s H12 limit. Adding jitter and caching that one response would cut the load more cheaply than any number of dynos.
@@ -408,6 +409,8 @@ module Scaling
 
       with_lock do
         desired = Guards.apply!(plan.desired, config)          # caps, sizes, connection budget, all-or-nothing tier
+        desired = TierPolicy.new(config:, events:, windows: plan.windows).constrain(current: adapter.current_formation, desired:)
+                                                               # tier crosses Basic/Standard only under 7.5a's rules
         current = adapter.current_formation
         changes = Formations.diff(current, desired)
         next audit(:noop) if changes.empty?
@@ -435,6 +438,69 @@ Runners. Each is independent and runs the **same idempotent call**:
 
 Use the advisory lock (session-level, on a direct connection) so two runners never PATCH at the same time. If the lock is busy, skip.
 
+### 7.5a Tier changes: no flip-flopping between Basic and Standard
+
+A change of **quantity** within Standard adds or stops dynos and leaves the running ones alone. A change of **tier** (Basic to Standard or back) is different: Basic can't mix with other types, so both `web` and `worker` change type in the same call, and every dyno restarts. Basic also has no preboot, so each tier change is a short outage for everyone on the site. A scaler that crossed the tier line back and forth would restart the app again and again. That could happen with two races opening a few hours apart, a staff member moving an opening time, a run that fails halfway, or two controllers disagreeing. So the tier gets its own, stricter rules, and quantity changes never cross it.
+
+**Rules (enforced by a `Scaling::TierPolicy` that the reconciler consults before any change that crosses the line):**
+
+1. **Up is early, cheap to allow, and happens once.** Move to Standard at `T − SCALING_TIER_LEAD_MINUTES` (for example 90), before the quantity scale-up at `T − SCALING_LEAD_MINUTES` (45). The restart then happens well before anyone is waiting on the countdown. A tier-up is never blocked for cost reasons; erring toward Standard is the safe side.
+2. **Down is late, slow and rare.** The reconciler moves back to Basic only when **all** of these hold:
+   - no window is active, and none starts within `SCALING_TIER_QUIET_HOURS` (for example 24). This merges nearby windows, so two races opening on the same day or a day apart keep the app on Standard in between, instead of down and up again.
+   - at least `SCALING_TIER_MIN_DWELL_HOURS` (for example 6) have passed since the last tier change.
+   - the formation has sat at the Standard baseline (quantity already back to 1) for at least 60 minutes, so a quantity change and a tier change never happen in the same hour.
+   - it is inside `SCALING_TIER_DOWN_HOURS` in the race's time zone (for example 03:00–06:00), because the move down restarts everything.
+3. **A hard budget on tier changes.** At most `SCALING_MAX_TIER_CHANGES_PER_DAY` (2: one up, one down) in any rolling 24 hours, counted from applied `tier_up`/`tier_down` rows in `scaling_events` (the database, not Redis). If a third would be needed, the scaler **freezes on Standard**, does nothing else to the tier, and alerts Rollbar at `critical`. Only a person releases it (`rake scaling:release_tier`). Being stuck on Standard costs about $1.20 a day, which is far cheaper than a restart loop.
+4. **Moved openings don't cause flapping.** Windows are recomputed from `registration_open` on every run, but the down rules only look forward. If staff move an opening later while the app is already on Standard, the quiet-hours rule normally keeps it there. If they move it far enough away for every down rule to pass, it goes down once and comes back up once, inside the budget.
+5. **A half-applied change is not a new change.** The tier move is one batch formation call. If Heroku rejects it or the job dies mid-call, the next run sees the same desired state and retries. Only a change confirmed by reading the formation back is recorded as `tier_up` or `tier_down`, so retries don't use up the budget, and an unconfirmed attempt is never counted as done.
+6. **One controller owns the tier.** If Judoscale (or Heroku autoscaling) is added later, it may change only `web` **quantity**, within Standard, between a min and max. During a window the reconciler treats its desired quantity as a **minimum**: if the autoscaler has added dynos, the reconciler doesn't remove them. Outside windows the reconciler sets the autoscaler's limits back to the baseline instead of fighting it dyno by dyno. Neither may ever move the tier, so two controllers can't take turns undoing each other.
+7. **A season floor for registration season.** `rake scaling:floor[standard,until]` writes a `floor` row (no config change, so no restart). While it's active the scaler never goes below Standard. This suits weeks with several openings, and it's what the owner would choose after deciding (7.7 item 2) that Standard is worth +$36 a month for the season.
+
+```ruby
+# app/services/scaling/tier_policy.rb (sketch)
+module Scaling
+  class TierPolicy
+    def initialize(config:, events:, windows:, now: Time.current)
+      @config, @events, @windows, @now = config, events, windows, now
+    end
+
+    # Returns the formation to apply: `desired` as is, or `desired` moved back onto the current tier
+    # (Standard quantities collapse to 1 each on Basic) when the tier may not change yet.
+    def constrain(current:, desired:)
+      tier = decide(current_tier: Formations.tier(current), desired_tier: Formations.tier(desired))
+      Formations.on_tier(desired, tier)
+    end
+
+    # current_tier / desired_tier are :basic or :standard. Returns the tier to apply.
+    def decide(current_tier:, desired_tier:)
+      return current_tier if current_tier == desired_tier
+      return current_tier if frozen?                 # budget spent: stay put, already alerted
+      return budget_exhausted!(current_tier) if changes_in_last_day >= @config.max_tier_changes_per_day
+
+      desired_tier == :standard ? :standard : (may_go_down? ? :basic : current_tier)
+    end
+
+    private
+
+    def may_go_down?
+      @windows.none? { |w| w.active?(@now) || w.starts_within?(@now, @config.tier_quiet_hours.hours) } &&
+        hours_since_last_tier_change >= @config.tier_min_dwell_hours &&
+        @events.at_standard_baseline_since?(@now - 60.minutes) &&
+        @config.tier_down_hours.cover?(@now.in_time_zone(@config.time_zone).hour) &&
+        !@events.floor_active?(@now)
+    end
+
+    def budget_exhausted!(tier)
+      @events.record!(:tier_frozen, tier:)
+      Rollbar.critical("Scaling tier change budget exhausted; holding #{tier}")
+      tier
+    end
+  end
+end
+```
+
+Specs for the policy are plain unit tests over a list of windows and events, with Timecop, covering: two openings 3 hours apart (one up, no down between), an opening moved by 30 minutes, an opening moved by a week, a failed batch call retried for 10 runs (one recorded change), a third change in 24 hours (frozen on Standard plus a critical alert), a down request at 14:00 (waits for 03:00), and an active floor.
+
 ### 7.6 Configuration
 
 Set config vars **days before** the launch. Each change creates a release and restarts every dyno, which is also why the pause switch doesn't live in an env var.
@@ -454,6 +520,11 @@ Set config vars **days before** the launch. Each change creates a release and re
 | `SCALING_ALLOWED_SIZES` | `basic,standard-1x,standard-2x` | adding `performance-m` is a deliberate owner action |
 | `SCALING_MAX_WINDOW_HOURS` | `6` | longer than this is a bug: return to baseline and alert |
 | `SCALING_DB_CONNECTION_LIMIT` / `SCALING_REDIS_CONNECTION_LIMIT` | `20` / `20` | connection budget guard (update when the plans change) |
+| `SCALING_TIER_LEAD_MINUTES` | `90` | move to Standard this long before the opening (before the quantity lead) |
+| `SCALING_TIER_QUIET_HOURS` | `24` | stay on Standard if another window starts within this many hours |
+| `SCALING_TIER_MIN_DWELL_HOURS` | `6` | minimum time on a tier before changing it again |
+| `SCALING_TIER_DOWN_HOURS` | `3-6` | local hours (race time zone) when moving down to Basic is allowed |
+| `SCALING_MAX_TIER_CHANGES_PER_DAY` | `2` | rolling 24 h budget; past it the scaler freezes on Standard and alerts |
 
 **Pause or hold without a restart:** `rake scaling:pause[minutes]` and `rake scaling:hold[minutes]` write a row to `scaling_events` (`action: "pause"` or `"hold"`, `until`). The reconciler reads the latest row. Use the database, not Redis: Mini has no persistence. Both are capped (for example 12 h), and both alert when they expire.
 
