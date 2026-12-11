@@ -22,6 +22,9 @@ export function NewTeamRoute() {
   const [dismissedRace, setDismissedRace] = useState<number | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const focusNameNext = useRef(false);
+  // Creating a team on a full or closed race reserves the pass, so `me` refetches with one pass fewer
+  // before the navigation runs; the form must stay mounted or its onSuccess never fires.
+  const [creating, setCreating] = useState(false);
   // Runs after the dialog's own cleanup has returned focus, so this wins.
   useEffect(() => {
     if (!focusNameNext.current) return;
@@ -40,9 +43,9 @@ export function NewTeamRoute() {
   const raceClosed = race?.registration_status === 'closed';
   const rolesKnown = me.data !== undefined;
   const staffMayCreate = !!me.data?.roles?.some((role) => rolesFor('/staff/races').includes(role));
-  const full = raceFull && !staffMayCreate && !hasPass;
+  const full = raceFull && !staffMayCreate && !hasPass && !creating;
   // A closed race takes no new team from a racer without a pass; the server refuses it anyway.
-  const closed = raceClosed && !staffMayCreate && !hasPass;
+  const closed = raceClosed && !staffMayCreate && !hasPass && !creating;
   const showReminder =
     race !== undefined &&
     me.data !== undefined &&
@@ -70,7 +73,10 @@ export function NewTeamRoute() {
           ) : (
             <Card>
               <div ref={formRef}>
-                <CreateTeamForm race={race} onCreateStart={() => setDismissedRace(race.id)} />
+                <CreateTeamForm race={race} onCreateStart={() => {
+                    setDismissedRace(race.id);
+                    setCreating(true);
+                  }} />
               </div>
             </Card>
           )}

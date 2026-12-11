@@ -258,4 +258,33 @@ describe('new team page: Super Bonus Pass', () => {
     expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
     expect(screen.getByLabelText('2 Super Bonus Passes for this race')).toBeInTheDocument();
   });
+
+  it('still opens the new team when creating it uses up the last pass', async () => {
+    const created = buildTeam({ id: 7, name: 'Pass Team' });
+    let passes = 1;
+    mockRaceAndPasses(fullRace(), 1);
+    server.use(
+      http.get('/api/v1/me', () =>
+        HttpResponse.json({ user: { ...user, bonus_passes: [{ race_id: 1, available: passes, reserved: [] }] } }),
+      ),
+      http.post('/api/v1/teams', () => {
+        passes = 0;
+        return HttpResponse.json({ team: created }, { status: 201 });
+      }),
+      // The teams list answers last, so `me` (with no pass left) lands before the navigation.
+      http.get('/api/v1/teams', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return HttpResponse.json({ teams: [] });
+      }),
+      http.get('/api/v1/teams/7', () => HttpResponse.json({ team: created })),
+      http.get('/api/v1/teams/7/past_racers', () => HttpResponse.json({ past_racers: [] })),
+    );
+    renderApp('/races/1/teams/new');
+    await userEvent.type(await screen.findByLabelText(t('teams.name')), 'Pass Team');
+    await userEvent.type(screen.getByLabelText(t('teams.description')), 'Late');
+    await userEvent.selectOptions(screen.getByLabelText(t('teams.experience')), 'Raced once before');
+    await userEvent.click(screen.getByRole('button', { name: t('teams.create') }));
+    expect((await screen.findAllByText('Pass Team')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(t('teams.raceFull'))).toBeNull();
+  });
 });
