@@ -16,15 +16,18 @@ class Api::V1::Staff::BonusPassesController < Api::V1::Staff::BaseController
     attrs = params.expect(bonus_pass: [:race_id, :count, :note])
     race = Race.find_by(id: attrs[:race_id])
     count = Integer(attrs[:count].to_s, exception: false)
+    note = attrs[:note].presence
 
     errors = {}
     errors[:count] = [t_error("pass_count_range")] unless count&.between?(1, MAX_GRANT)
     errors[:race_id] = [t_error(race ? "pass_race_over" : "pass_race_missing")] if race.nil? || race.final_edits_close <= Time.zone.now
+    note_errors = SuperBonusPass.new(note:).tap(&:validate).errors[:note]
+    errors[:note] = note_errors if note_errors.any?
     return render_failure("invalid", errors) if errors.any?
 
     SuperBonusPass.transaction do
       count.times do
-        SuperBonusPass.create!(user: @user, race: race, note: attrs[:note].presence, granted_by: current_user)
+        SuperBonusPass.create!(user: @user, race: race, note:, granted_by: current_user)
       end
     end
     load_races

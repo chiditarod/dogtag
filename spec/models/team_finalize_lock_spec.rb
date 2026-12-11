@@ -222,6 +222,21 @@ describe "Team#finalize under a race lock", type: :model do
     end
   end
 
+  it "reserves a pass without waiting on the key-share lock a team insert takes on the race" do
+    holder = FactoryBot.create(:user)
+    @user_ids << holder.id
+    team = FactoryBot.create(:team, user: holder, race: race).tap { |t| @team_ids << t.id }
+    pass = FactoryBot.create(:super_bonus_pass, user: holder, race: race)
+    @user_ids << pass.granted_by_id
+
+    holding_race_lock("FOR KEY SHARE") do
+      reserved = with_short_lock_timeout do
+        RegistrationAccess.new(user: holder, race: Race.find(race.id), team: team).reserve_pass!(team)
+      end
+      expect(reserved).to eq(pass)
+    end
+  end
+
   it "gives one Super Bonus Pass to exactly one of two teams reserving at once" do
     race.update_column(:max_teams, 0) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
     holder = FactoryBot.create(:user)

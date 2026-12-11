@@ -10,6 +10,12 @@ describe SuperBonusPass do
     end
   end
 
+  it "is invalid with a note over 500 characters" do
+    pass = FactoryBot.build(:super_bonus_pass, note: "x" * 501)
+    expect(pass).not_to be_valid
+    expect(pass.errors[:note]).to be_present
+  end
+
   describe "scopes and available_count" do
     it "separates the states and counts one user's available passes for one race" do
       pass = FactoryBot.create(:super_bonus_pass)

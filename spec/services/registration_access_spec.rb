@@ -123,6 +123,29 @@ RSpec.describe RegistrationAccess do
       at(closes + 1.day) do
         expect(holder_access.allowed?(:delete_team)).to be(false)
         expect(holder_access.via_pass?(:delete_team)).to be(false)
+        expect(holder_access.to_h).to include(edit_team: true, delete_team: false)
+      end
+    end
+
+    it "opens a team only to its owner, never to another viewer" do
+      refunder_viewer = FactoryBot.create(:refunder_user)
+      other_holder = FactoryBot.create(:user)
+      FactoryBot.create(:super_bonus_pass, user: other_holder, race: race)
+      at(closes + 1.day) do
+        holder_access.reserve_pass!(team)
+        [refunder_viewer, other_holder].each do |viewer|
+          viewer_access = described_class.new(user: viewer, race: race, team: team)
+          expect(viewer_access.via_pass?(:edit_team)).to be(false)
+          expect(viewer_access.allowed?(:pay)).to be(false)
+        end
+      end
+    end
+
+    it "does not open another user's unreserved team with the viewer's own pass" do
+      other_holder = FactoryBot.create(:user)
+      FactoryBot.create(:super_bonus_pass, user: other_holder, race: race)
+      at(closes + 1.day) do
+        expect(described_class.new(user: other_holder, race: race, team: team).allowed?(:edit_team)).to be(false)
       end
     end
 

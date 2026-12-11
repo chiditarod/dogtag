@@ -31,15 +31,16 @@ class RegistrationAccess
     pass_opens?
   end
 
-  # Holds the user's oldest available pass for the team, under the race row lock so two requests
-  # cannot take one pass (lock order: race row, then pass rows). Returns the team's live pass (a
-  # no-op if it already holds one), or nil when none is available any more (revoked, used or taken
-  # meanwhile). Joins an open transaction, so team create can reserve with the new team.
+  # Holds the user's oldest available pass for the team, under the race row lock (FOR NO KEY UPDATE,
+  # as in Team#finalize) so two requests cannot take one pass (lock order: race row, then pass rows).
+  # Returns the team's live pass (a no-op if it already holds one), or nil when none is available any
+  # more (revoked, used or taken meanwhile). Joins an open transaction, so team create can reserve
+  # with the new team.
   def reserve_pass!(team)
     remove_instance_variable(:@available_pass) if defined?(@available_pass)
     remove_instance_variable(:@team_reservation) if defined?(@team_reservation)
     SuperBonusPass.transaction do
-      race.lock!
+      race.lock!("FOR NO KEY UPDATE")
       held = SuperBonusPass.live.where(team_id: team.id).lock.first
       next held if held
 
@@ -79,11 +80,12 @@ class RegistrationAccess
 
   # A pass is needed only when the race is full or registration has closed, and works only from
   # registration_open to final_edits_close (both inclusive). For a team it must be unfinalized and
-  # hold a live reservation, or have none while the user has an available pass.
+  # hold a live reservation, or have none while the user has an available pass. A pass opens only
+  # its holder's own teams: anyone else viewing the team (staff aside) gets nothing through it.
   def pass_opens?
     return false unless user && pass_window? && (race.full? || race.registration_over?)
     return available_pass? if team.nil?
-    return false if team.finalized
+    return false if team.finalized || team.user_id != user.id
 
     team_reservation.present? || available_pass?
   end

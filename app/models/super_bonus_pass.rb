@@ -9,6 +9,9 @@ class SuperBonusPass < ApplicationRecord
   belongs_to :revoked_by, class_name: "User", optional: true
   belongs_to :team, optional: true
 
+  NOTE_MAX_LENGTH = 500
+  validates :note, length: { maximum: NOTE_MAX_LENGTH }
+
   scope :live, -> { where(used_at: nil, revoked_at: nil) }
   scope :available, -> { live.where(team_id: nil) }
   scope :reserved, -> { live.where.not(team_id: nil) }

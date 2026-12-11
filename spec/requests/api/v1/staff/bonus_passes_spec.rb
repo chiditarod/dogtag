@@ -131,6 +131,14 @@ describe "API v1 staff bonus passes", type: :request do
       expect(SuperBonusPass.count).to eq(0)
     end
 
+    it "refuses a note over 500 characters" do
+      post path, params: { bonus_pass: { race_id: race.id, count: 1, note: "x" * 501 } }, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json["errors"]["note"]).to be_present
+      expect(SuperBonusPass.count).to eq(0)
+    end
+
     it "refuses an unknown race" do
       post path, params: { bonus_pass: { race_id: 0, count: 1 } }, as: :json
 
