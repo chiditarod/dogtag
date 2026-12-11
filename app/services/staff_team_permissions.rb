@@ -7,7 +7,7 @@ class StaffTeamPermissions
 
   # Racers answer the questions while registration is open; admins and operators any time.
   def self.questions_open?(team, user)
-    team.race.open_for_registration? || user.is_any_of?(:admin, :operator)
+    RegistrationAccess.new(user:, race: team.race, team:).allowed?(:edit_team)
   end
 
   def initialize(team, user)
@@ -39,5 +39,5 @@ class StaffTeamPermissions
 
   def update_team? = ability.can?(:update, team)
 
-  def people_window? = race.open_for_registration? || race.in_final_edits_window?
+  def people_window? = RegistrationAccess.new(user:, race:, team:).allowed?(:edit_people)
 end

@@ -17,7 +17,7 @@ class RegistrationAccess
     send(:"#{action}?")
   end
 
-  def staff? = Payments::ChargeTeam.staff_payer?(user)
+  def staff? = user.present? && user.is_any_of?(:admin, :operator)
 
   # Whether an action is allowed only because of a Super Bonus Pass (added in a later PR).
   def via_pass?(_action) = false

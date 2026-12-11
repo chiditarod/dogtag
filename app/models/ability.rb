@@ -34,18 +34,18 @@ class Ability
     can [:index, :create], Team
     can [:index, :show, :edit], Team, user_id: user.id
     can [:update], Team do |team|
-      team.user_id == user.id && team.race.open_for_registration?
+      team.user_id == user.id && RegistrationAccess.new(user:, race: team.race, team:).allowed?(:edit_team)
     end
 
     can [:destroy], Team do |team|
-      team.user_id == user.id && team.deletable? && team.race.open_for_registration?
+      team.user_id == user.id && team.deletable? && RegistrationAccess.new(user:, race: team.race, team:).allowed?(:delete_team)
     end
 
     can [:registrations], Race
 
     can [:create], Person
     can [:show, :edit, :update], Person do |person|
-      user.team_ids.include?(person.team.id) && (person.team.race.open_for_registration? || person.team.race.in_final_edits_window?)
+      user.team_ids.include?(person.team.id) && RegistrationAccess.new(user:, race: person.team.race, team: person.team).allowed?(:edit_people)
     end
 
     # Requirement

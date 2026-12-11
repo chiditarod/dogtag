@@ -1,8 +1,8 @@
 # Charges a team's card for a payment requirement and records the completed requirement.
 # Shared by the JSON API payment endpoints so every caller enforces the same rules:
 # the amount always comes from the requirement's active tier (never from the client), a
-# requirement must belong to the team's race, a paid requirement is never charged twice, a waitlisted
-# team in a full race cannot pay, and a client that shows a price passes it as expected_amount_cents so
+# requirement must belong to the team's race, a paid requirement is never charged twice, a racer in a
+# full race cannot pay, and a client that shows a price passes it as expected_amount_cents so
 # the card is never charged more (or less) than the payer was shown.
 module Payments
   class ChargeTeam
@@ -10,7 +10,7 @@ module Payments
 
     def self.call(**) = new(**).call
 
-    # Admins and operators may take payment when a racer could not (closed, waitlisted, short roster).
+    # Admins and operators may take payment when a racer could not (closed, full, short roster).
     def self.staff_payer?(user) = user.is_any_of?(:admin, :operator)
 
     def initialize(user:, team:, requirement:, stripe_token:, stripe_email:, expected_amount_cents: nil)
@@ -25,8 +25,7 @@ module Payments
     def call
       return failure(:wrong_race) if requirement.race_id != team.race_id
       return failure(:not_payable) unless chargeable?
-      return failure(:registration_closed, I18n.t("api.errors.registration_closed")) unless payable_now?
-      return failure(:race_full) if waitlisted?
+      return refused_payment unless pay?
       return failure(:roster_incomplete) if roster_incomplete?
 
       with_advisory_lock { charge_and_record }
@@ -54,14 +53,17 @@ module Payments
       requirement.is_a?(PaymentRequirement) && !requirement.is_a?(MockPaymentRequirement)
     end
 
-    # Registration must be open, except that admins and operators may take payment after it closes.
-    def payable_now?
-      team.race.open_for_registration? || staff?
+    # Registration must be open with places left, except that admins and operators may take payment any time.
+    def pay?
+      RegistrationAccess.new(user:, race: team.race, team:).allowed?(:pay)
     end
 
-    # When the race is full, unfinalized teams are on the waitlist and cannot pay, except through staff.
-    def waitlisted?
-      team.race.full? && !staff?
+    # A full race that is still open says so; otherwise registration is closed.
+    def refused_payment
+      race = team.race
+      return failure(:race_full, I18n.t("api.errors.race_full")) if race.open_for_registration? && race.full?
+
+      failure(:registration_closed, I18n.t("api.errors.registration_closed"))
     end
 
     # A team must name all of its racers before paying; staff may take payment regardless.

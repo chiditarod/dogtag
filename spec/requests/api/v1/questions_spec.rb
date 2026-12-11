@@ -165,6 +165,16 @@ describe "API v1 questions", type: :request do
       expect(other.reload.jsonform).to be_nil
     end
 
+    it "saves answers on an unfinished team in a full race that is still open" do
+      race.update_column(:max_teams, 0)
+      expect(race.reload).to be_full
+
+      put path, params: { answers: valid_answers }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(team.reload.jsonform)).to eq(valid_answers)
+    end
+
     it "returns 403 with a readable error once registration has closed" do
       closed_race = FactoryBot.create(:race_with_jsonform, :registration_closed)
       closed_team = FactoryBot.create(:team, user: user, race: closed_race)

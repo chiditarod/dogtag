@@ -62,7 +62,19 @@ describe "API v1 teams", type: :request do
         expect(response).to have_http_status(:forbidden)
       end
 
-      it "allows joining a full race that is open (waitlist)" do
+      it "refuses a racer a new team in a full race that is still open" do
+        full = FactoryBot.create(:full_race)
+
+        expect do
+          post "/api/v1/teams", params: { race_id: full.id, team: team_params }, as: :json
+        end.not_to change(Team, :count)
+
+        expect(response).to have_http_status(:forbidden)
+        expect(json["error"]).to eq(I18n.t("api.errors.registration_closed"))
+      end
+
+      it "lets an operator create a team in a full race" do
+        api_login(FactoryBot.create(:operator_user))
         full = FactoryBot.create(:full_race)
         post "/api/v1/teams", params: { race_id: full.id, team: team_params }, as: :json
         expect(response).to have_http_status(:created)

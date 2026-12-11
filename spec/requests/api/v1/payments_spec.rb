@@ -92,13 +92,14 @@ describe "API v1 payments", type: :request do
     context "when the race is full" do
       before { team.race.update_column(:max_teams, 0) }
 
-      it "returns 409 without calling Stripe" do
+      it "returns 422 race_full without calling Stripe" do
         expect(Stripe::Charge).not_to receive(:create)
 
         post path, params: params, as: :json
 
-        expect(response).to have_http_status(:conflict)
-        expect(json["error"]).to eq(I18n.t("charges.race_full"))
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(json["code"]).to eq("race_full")
+        expect(json["error"]).to eq("This race is full, so payment is closed. Your card was not charged.")
         expect(CompletedRequirement.count).to eq(0)
       end
 
