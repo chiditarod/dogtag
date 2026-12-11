@@ -87,6 +87,6 @@ describe('formatDateTime', () => {
   });
 
   it('uses plain spaces, not narrow no-break ones', () => {
-    expect(formatDateTime('2026-12-14T15:00:00Z', 'America/Chicago')).not.toMatch(/[  ]/);
+    expect(formatDateTime('2026-12-14T15:00:00Z', 'America/Chicago')).not.toMatch(/[\u202f\u00a0]/);
   });
 });
