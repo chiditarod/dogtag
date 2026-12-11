@@ -25,7 +25,8 @@ namespace :db do
       puts "No duplicate team numbers."
     else
       duplicates.each do |row|
-        puts "race #{row[:race_id]}: team number #{row[:assigned_team_number]} used by teams #{row[:team_ids].join(", ")}"
+        ids = row[:team_ids].join(", ")
+        puts "race #{row[:race_id]}: team number #{row[:assigned_team_number]} used by teams #{ids}"
       end
       exit 1
     end
