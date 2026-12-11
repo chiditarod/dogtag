@@ -706,16 +706,71 @@ describe Race do
       sooner = FactoryBot.build(:race, id: 5, race_datetime: 4.weeks.from_now)
       later = FactoryBot.build(:race, id: 6, race_datetime: 8.weeks.from_now)
 
-      expect(sooner.registration_sort_key[1]).to eq(sooner.race_datetime)
+      expect(sooner.registration_sort_key[2]).to eq(sooner.race_datetime)
       expect([later, sooner].sort_by(&:registration_sort_key)).to eq([sooner, later])
     end
 
     it "uses registration_open for a not_yet_open race" do
-      expect(not_yet_open_race.registration_sort_key[1]).to eq(not_yet_open_race.registration_open)
+      expect(not_yet_open_race.registration_sort_key[2]).to eq(not_yet_open_race.registration_open)
     end
 
     it "ends with the id" do
       expect(open_race.registration_sort_key.last).to eq(1)
+    end
+
+    it "sorts the featured race first, whatever its status" do
+      not_yet_open_race.featured = true
+
+      expect([open_race, not_yet_open_race].sort_by(&:registration_sort_key)).to eq([not_yet_open_race, open_race])
+    end
+  end
+
+  describe "#headliner?" do
+    it "is true only for a featured race" do
+      expect(FactoryBot.build(:race, featured: true).headliner?).to be(true)
+      expect(FactoryBot.build(:race, featured: false).headliner?).to be(false)
+      expect(FactoryBot.build(:race, featured: nil).headliner?).to be(false)
+    end
+
+    it "is false, not an error, for a row read without the featured column" do
+      race = FactoryBot.create(:race, featured: true)
+
+      expect(Race.select(:id, :name).find(race.id).headliner?).to be(false)
+    end
+  end
+
+  describe ".clear_headliner_except" do
+    it "unfeatures the other featured race and leaves the given one alone" do
+      kept = FactoryBot.create(:race, featured: false)
+      other = FactoryBot.create(:race, featured: true)
+
+      Race.clear_headliner_except(kept)
+
+      expect(other.reload.featured).to be(false)
+      expect(kept.reload.featured).to be(false)
+    end
+
+    it "does not touch the given race when it is the featured one" do
+      kept = FactoryBot.create(:race, featured: true)
+
+      Race.clear_headliner_except(kept)
+
+      expect(kept.reload.featured).to be(true)
+    end
+
+    it "unfeatures every race when given an unsaved race" do
+      featured = FactoryBot.create(:race, featured: true)
+
+      Race.clear_headliner_except(Race.new)
+
+      expect(featured.reload.featured).to be(false)
+    end
+
+    it "is backed by an index that refuses a second featured race" do
+      FactoryBot.create(:race, featured: true)
+      second = FactoryBot.create(:race)
+
+      expect { second.update_columns(featured: true) }.to raise_error(ActiveRecord::RecordNotUnique)
     end
   end
 

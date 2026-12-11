@@ -20,6 +20,59 @@
   }
 }
 
+/* Headliner hero. It measures its own width (not the screen's), because the page is
+   narrow below lg and wide from lg: the logo stands beside the stars only when there is room. */
+@keyframes tick-pop {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.headliner {
+  container-type: inline-size;
+}
+
+.headliner-card {
+  --gutter: 0px;
+}
+
+.headliner-logo {
+  display: block;
+  width: 6.5rem;
+  height: auto;
+  margin: 0 auto 0.5rem;
+}
+
+@container (min-width: 40rem) {
+  .headliner-card {
+    --gutter: clamp(10rem, 20cqw, 13rem);
+    padding-left: var(--gutter);
+  }
+
+  /* The logo stands on the card's bottom edge, in the left gutter. */
+  .headliner-logo {
+    position: absolute;
+    left: clamp(0.75rem, 2.5cqw, 2rem);
+    bottom: 0;
+    width: clamp(6rem, 13cqw, 9rem);
+    margin: 0;
+  }
+
+  /* Cancel the gutter so the name and date center on the whole card, not on the stars. */
+  .headliner-head {
+    margin-left: calc(var(--gutter) * -1 + 1rem);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tick-pulse {
+    animation: tick-pop 300ms ease-out;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .star-land,
   .flag-salute svg {

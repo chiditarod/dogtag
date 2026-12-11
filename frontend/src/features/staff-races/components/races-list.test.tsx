@@ -48,6 +48,19 @@ describe('staff races list', () => {
     expect(screen.getByText(t('staff.races.caption'))).toBeInTheDocument();
   });
 
+  it('marks the headliner and only the headliner', async () => {
+    serve([
+      staffRaceSummary({ id: 7, name: 'CHIditarod 2027', featured: true }),
+      staffRaceSummary({ id: 3, name: 'CHIditarod 2026' }),
+    ]);
+    renderApp('/staff/races');
+    await screen.findByRole('table', { name: t('staff.races.list') });
+    const [, first, second] = rows();
+
+    expect(within(first).getByText(t('races.headliner.badge'))).toBeInTheDocument();
+    expect(within(second).queryByText(t('races.headliner.badge'))).not.toBeInTheDocument();
+  });
+
   it('shows the race day, status with its deadline, and the team counts', async () => {
     serve([
       staffRaceSummary({ id: 1, teams: { finalized: 40, total: 52 } }),

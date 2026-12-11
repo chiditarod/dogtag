@@ -62,7 +62,9 @@ test.describe('SPA race list', () => {
       await expect(closed.getByRole('link', { name: /Start/ })).toHaveCount(0);
 
       const notYetOpen = tile(page, names.not_yet_open);
-      await expect(notYetOpen.getByText('Closed', { exact: true })).toBeVisible();
+      // A race that has not opened shows its countdown instead of a Closed badge.
+      await expect(notYetOpen.getByRole('timer')).toContainText('to go');
+      await expect(notYetOpen.getByText('Closed', { exact: true })).toHaveCount(0);
       await expect(notYetOpen.getByText(/^Opens /)).toBeVisible();
       await expect(notYetOpen.getByRole('link', { name: /Start/ })).toHaveCount(0);
     });

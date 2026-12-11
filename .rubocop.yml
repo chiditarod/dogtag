@@ -1,9 +1,34 @@
-require: rubocop-rails
-Rails:
-  Enabled: true
-AllCops:
-   TargetRubyVersion: 2.4
-   TargetRailsVersion: 5.0
+# Lint gate for the Ruby side. Run `bundle exec rubocop` (or `bin/check lint`).
+# Existing offenses are parked in .rubocop_todo.yml; shrink it, never grow it.
+inherit_from: .rubocop_todo.yml
+
+plugins:
+  - rubocop-rails
 
 AllCops:
-  DisabledByDefault: true
+  TargetRubyVersion: 3.4
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - "db/schema.rb"
+    - "bin/**/*"
+    - "frontend/**/*"
+    - "node_modules/**/*"
+    - "public/**/*"
+    - "tmp/**/*"
+    - "vendor/**/*"
+    - "docs/**/*"
+    - "examples/**/*"
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
+# Size cops are noisy on a mature codebase; complexity is watched in review.
+Metrics:
+  Enabled: false
+
+Style/Documentation:
+  Enabled: false

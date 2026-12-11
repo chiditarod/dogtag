@@ -21,6 +21,7 @@ export function buildRace(overrides: Partial<Race> = {}): Race {
     open_for_registration: true,
     full: false,
     registration_status: 'open',
+    featured: false,
     people_per_team: 5,
     experience_labels: ['This is our first', 'Raced once before', 'Twice'],
     jsonform: null,

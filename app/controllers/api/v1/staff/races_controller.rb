@@ -4,7 +4,7 @@ class Api::V1::Staff::RacesController < Api::V1::Staff::BaseController
   include RaceTimeZone
 
   RACE_FIELDS = %i[name time_zone max_teams people_per_team jsonform experience_labels_text classy_campaign_id
-    classy_default_goal confirmation_text].freeze
+    classy_default_goal confirmation_text featured].freeze
   TIME_ZONE_NEEDS_DATES = "send every date when you change the time zone".freeze
 
   before_action { authorize!(:update, Race) }
@@ -108,8 +108,25 @@ class Api::V1::Staff::RacesController < Api::V1::Staff::BaseController
     end
     return render_errors(@race) if @race.errors.any?
 
-    @race.save!
+    return unless persist_race
+
     yield
+  end
+
+  # Pinning a race as the headliner unpins the others in the same transaction. The unique
+  # index is the backstop when two staff pin different races at once.
+  def persist_race
+    Race.transaction do
+      Race.clear_headliner_except(@race) if @race.headliner? && @race.featured_changed?
+      @race.save!
+    end
+    true
+  rescue ActiveRecord::RecordNotUnique => e
+    raise unless e.message.include?(Race::HEADLINER_INDEX)
+
+    @race.errors.add(:featured, "was just taken by another race; try again")
+    render_errors(@race)
+    false
   end
 
   def race_params

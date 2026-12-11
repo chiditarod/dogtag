@@ -17,6 +17,17 @@ describe "API v1 races", type: :request do
       expect(json["races"].map { |r| r["id"] }).to eq([race.id, later.id])
     end
 
+    it "lists the featured race first and marks it featured" do
+      headliner = FactoryBot.create(:race, featured: true, registration_open: 2.days.from_now,
+        registration_close: 1.week.from_now, final_edits_close: 10.days.from_now, race_datetime: 11.days.from_now)
+
+      get "/api/v1/races"
+
+      expect(json["races"].map { |r| r["id"] }).to eq([headliner.id, race.id])
+      expect(json["races"].map { |r| r["featured"] }).to eq([true, false])
+      expect(json["races"].first["registration_status"]).to eq("not_yet_open")
+    end
+
     describe "ordering by registration status" do
       # Race dates run opposite to the expected order, so date order alone cannot pass.
       let!(:waitlist) { FactoryBot.create(:full_race, race_datetime: 3.5.weeks.from_now) }
