@@ -71,15 +71,21 @@ class Team < ApplicationRecord
     ! finalized
   end
 
-  # Sets the finalization bits and triggers follow-up actions. The race row is locked first, so two
-  # teams finalizing at once cannot read the same free team number; the team is reloaded under the
-  # lock so a concurrent finalize is noticed. Returns true when it finalized, nil if the team is not
-  # a candidate; raises if the save fails.
+  # Sets the finalization bits and triggers follow-up actions. Auditors call this after every team,
+  # racer and answer write, so a team that is not a candidate returns before taking any lock. A
+  # candidate locks the race row first, so two teams finalizing at once cannot read the same free
+  # team number, and is re-checked under the lock so a concurrent finalize is noticed. The lock is
+  # FOR NO KEY UPDATE so it does not block the key-share lock that inserting a team takes on the
+  # race. Returns true when it finalized, nil if the team is not a candidate; raises if the save
+  # fails.
   def finalize
+    reload
+    return nil if finalized || !ready_to_finalize?
+
     finalized_now = false
 
     Team.transaction do
-      race.lock!
+      race.lock!("FOR NO KEY UPDATE")
       reload
       next if finalized || !ready_to_finalize?
 
@@ -260,11 +266,14 @@ class Team < ApplicationRecord
     warn_if_over_limit
   end
 
+  # Runs after the commit, so a failure here must not turn the caller's saved write into an error.
   def warn_if_over_limit
     over = Race.find(race_id).over_limit_by
     return unless over.positive? && !let_in_by_staff? && !let_in_by_pass?
 
     Rollbar.warning("Race #{race_id} is over its team limit by #{over} after team #{id} finalized")
+  rescue StandardError => e
+    Rails.logger.error("Over-limit check failed for team #{id}: #{e.class}: #{e.message}")
   end
 
   def next_available_team_num

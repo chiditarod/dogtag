@@ -74,6 +74,52 @@ describe "Team#finalize under a race lock", type: :model do
     expect(numbers.compact.uniq.size).to eq(2)
   end
 
+  # Holds a row lock on the race from a second connection until the block returns.
+  def holding_race_lock(mode)
+    locked = Queue.new
+    release = Queue.new
+    holder = Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        Race.transaction do
+          Race.lock(mode).find(@race_id)
+          locked << true
+          release.pop
+        end
+      end
+    end
+    locked.pop
+    yield
+  ensure
+    release << true
+    holder.join
+  end
+
+  # Runs the block with a short lock timeout, so waiting on a held lock raises instead of hanging.
+  def with_short_lock_timeout(&)
+    Team.transaction do
+      Team.connection.execute("SET LOCAL lock_timeout = '300ms'")
+      yield
+    end
+  end
+
+  it "takes no race lock for a team that cannot finalize" do
+    incomplete = FactoryBot.create(:team, race: race)
+    @team_ids << incomplete.id
+    @user_ids << incomplete.user_id
+
+    holding_race_lock("FOR UPDATE") do
+      expect(with_short_lock_timeout { incomplete.finalize }).to be_nil
+    end
+  end
+
+  it "does not wait on the key-share lock a team insert takes on the race" do
+    team = ready_team
+
+    holding_race_lock("FOR KEY SHARE") do
+      expect(with_short_lock_timeout { team.finalize }).to be(true)
+    end
+  end
+
   it "keeps its number when re-finalized" do
     team = ready_team
     expect(team.finalize).to be(true)
@@ -124,6 +170,18 @@ describe "Team#finalize under a race lock", type: :model do
       expect(Rollbar).to have_received(:warning).once.with(
         a_string_including("Race #{race.id}", "team #{second.id}", "limit by 1")
       )
+    end
+
+    it "logs instead of raising when the alert itself fails" do
+      allow(Rollbar).to receive(:warning).and_raise(StandardError, "rollbar down")
+      allow(Rails.logger).to receive(:error)
+      expect(ready_team.finalize).to be(true)
+      second = ready_team
+      pay(second, FactoryBot.create(:user))
+
+      expect(second.finalize).to be(true)
+      expect(second.reload.finalized).to be(true)
+      expect(Rails.logger).to have_received(:error).with(a_string_including("team #{second.id}", "rollbar down"))
     end
 
     it "stays quiet at the limit" do
