@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_10_214735) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_11_074115) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -173,6 +173,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_10_214735) do
     t.bigint "captain_id"
     t.boolean "captain_inferred"
     t.index ["captain_id"], name: "index_teams_on_captain_id"
+    t.index ["race_id", "assigned_team_number"], name: "index_teams_on_race_and_team_number", unique: true, where: "(assigned_team_number IS NOT NULL)"
     t.index ["race_id"], name: "index_teams_on_race_id"
     t.index ["user_id"], name: "index_teams_on_user_id"
   end
