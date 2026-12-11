@@ -1,9 +1,7 @@
 # https://circleci.com/docs/2.0/language-ruby/
 version: 2.1
 orbs:
-  ruby: circleci/ruby@2.6.0
   node: circleci/node@6.3.0
-  browser-tools: circleci/browser-tools@1.4.8
   codecov: codecov/codecov@5
 
 references:
