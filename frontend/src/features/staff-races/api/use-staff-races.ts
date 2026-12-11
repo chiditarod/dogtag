@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { racesQueryKey } from '@/features/races/api/use-races';
 import { apiFetch } from '@/lib/api-client';
 import type { NewStaffRaceResponse, RacePayload, StaffRaceResponse, StaffRaceSummary } from './types';
 
@@ -31,10 +32,17 @@ export function useNewStaffRace() {
   });
 }
 
-/** Writes refresh the list and every open race, since both show the same counts and problems. */
+/**
+ * Writes refresh the list and every open race, since both show the same counts and problems, and
+ * the public race list, which shows the headliner and each race's dates.
+ */
 function useInvalidateRaces() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: staffRacesKey });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: staffRacesKey }),
+      queryClient.invalidateQueries({ queryKey: racesQueryKey }),
+    ]);
 }
 
 export function useCreateRace() {

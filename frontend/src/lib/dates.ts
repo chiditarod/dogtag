@@ -28,12 +28,29 @@ const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   year: 'numeric',
 };
 
+const DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+};
+
 const CLOCK_OPTIONS: Intl.DateTimeFormatOptions = {
   hour: 'numeric',
   minute: 'numeric',
   second: 'numeric',
   hourCycle: 'h23',
 };
+
+/** e.g. "Mon, Dec 14, 9:00 AM CST", in the race's time zone. Use for the exact moment something opens. */
+export function formatDateTime(iso: string, timeZone: TimeZone): string {
+  // Newer ICU puts a narrow no-break space before AM/PM; plain spaces read and match better.
+  return formatter('datetime', DATE_TIME_OPTIONS, timeZone)
+    .format(new Date(iso))
+    .replace(/[  ]/g, ' ');
+}
 
 /** e.g. "Sat, Mar 6, 2027", in the race's time zone. Use for openings and start times. */
 export function formatDate(iso: string, timeZone: TimeZone): string {

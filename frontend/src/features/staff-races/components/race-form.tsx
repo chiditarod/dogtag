@@ -44,6 +44,7 @@ const SHOWN_ERRORS = new Set<string>([
   'classy_campaign_id',
   'classy_default_goal',
   'confirmation_text',
+  'featured',
   ...DATE_FIELDS,
 ]);
 
@@ -70,6 +71,7 @@ export function RaceForm({ initial: initialProp, raceId, raceName, timeZones, co
   const [focusRequest, setFocusRequest] = useState(0);
   const [saved, setSaved] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const featuredHelpId = useId();
   const navigate = useNavigate();
   const create = useCreateRace();
   const update = useUpdateRace(raceId ?? '');
@@ -174,6 +176,26 @@ export function RaceForm({ initial: initialProp, raceId, raceName, timeZones, co
               onChange={(e) => set('people_per_team', e.target.value)}
             />
           </Field>
+        </div>
+        <div className="space-y-1">
+          <label className="flex min-h-11 items-center gap-3 font-semibold">
+            <input
+              type="checkbox"
+              checked={values.featured}
+              onChange={(e) => set('featured', e.target.checked)}
+              aria-describedby={featuredHelpId}
+              className="h-5 w-5 accent-star focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
+            />
+            {t('staff.races.form.featured')}
+          </label>
+          <p id={featuredHelpId} className="text-sm text-navy/70">
+            {t('staff.races.form.featuredHelp')}
+          </p>
+          {error('featured').map((message) => (
+            <p key={message} role="alert" className="text-sm font-semibold text-starText">
+              {message}
+            </p>
+          ))}
         </div>
       </Section>
 

@@ -233,12 +233,30 @@ class Race < ApplicationRecord
     full? ? :waitlist : :open
   end
 
-  # Sort key for the race list: status rank, then soonest race (soonest opening for
-  # not-yet-open races), then id. The rank comes first, so times from different
-  # groups are never compared.
+  # Sort key for the race list: the headliner first, then status rank, then soonest race
+  # (soonest opening for not-yet-open races), then id. The rank comes before the time, so
+  # times from different groups are never compared.
   def registration_sort_key
     status = registration_status
-    [REGISTRATION_STATUS_RANKS.fetch(status), status == :not_yet_open ? registration_open : race_datetime, id]
+    [headliner? ? 0 : 1, REGISTRATION_STATUS_RANKS.fetch(status), status == :not_yet_open ? registration_open : race_datetime, id]
+  end
+
+  # The partial unique index that keeps at most one headliner (AddFeaturedToRaces).
+  HEADLINER_INDEX = "index_races_on_featured_headliner"
+
+  # Whether this race is the pinned headliner. False when the row has no `featured` attribute: a dyno
+  # that booted before AddFeaturedToRaces ran keeps listing races (unpinned) instead of failing with
+  # NoMethodError between the push and the migration.
+  def headliner?
+    has_attribute?(:featured) && self[:featured] == true
+  end
+
+  # Only one race is the headliner: unfeature every other race. Call it in the same
+  # transaction that saves the newly featured one (a new record has no id to exclude).
+  def self.clear_headliner_except(race)
+    scope = where(featured: true)
+    scope = scope.where.not(id: race.id) if race.persisted?
+    scope.update_all(featured: false)
   end
 
   def in_final_edits_window?

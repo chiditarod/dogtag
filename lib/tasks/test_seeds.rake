@@ -10,6 +10,7 @@
 #   rails test_seeds:buddy_picker              (captain's team, same-route question unanswered, plus two other teams in a race with questions; a second race with the captain's full, unanswered team)
 #   rails test_seeds:show_when                 (captain's team in a race whose form has a showWhen field)
 #   rails test_seeds:race_list_order           (open, waitlist, registration-over and not-yet-open races; a captain with teams in two of them)
+#   rails test_seeds:headliner                 (a pinned race opening in 75 seconds, a later upcoming race, a race to pin, an open race and an operator)
 #   rails test_seeds:homepage_intro            (the soonest open race, 3 racers per team, for the /register intro)
 #   rails test_seeds:staff_shell              (a racer and a refunder with a long first name, for the staff shell)
 #   rails test_seeds:payments_admin            (a refunder and a race with 7 mock Cart Deposit payments, one refunded, plus 1 Registration payment)
@@ -665,6 +666,57 @@ namespace :test_seeds do
       closed_team_name: closed_team.name
     )
     puts "✅ Seeded four races for #{short} and captain #{captain.email}"
+  end
+
+  desc "A pinned race opening in 45 seconds, another upcoming race, an open race, a race to pin and an operator"
+  task headliner: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "json"
+    require "securerandom"
+
+    puts "🌱 Seeding headliner test..."
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+    short = unique_id[0..7]
+
+    # Only one race can be the headliner. Unpin a test race a crashed run left pinned; a real race
+    # that is pinned is left alone, so creating the headliner below fails loudly instead.
+    Race.where(featured: true).where("name LIKE ?", "Race %").update_all(featured: false)
+
+    operator = FactoryBot.create(:user,
+      first_name: "Operator",
+      last_name: "Headliner",
+      email: "headliner-operator-#{unique_id}@example.com",
+      password: "password123",
+      password_confirmation: "password123",
+      roles: [:operator]
+    )
+
+    upcoming = lambda do |name, opens_at, **attrs|
+      FactoryBot.create(:race, name: "Race #{short} #{name}", people_per_team: 2, max_teams: 100,
+        registration_open: opens_at, registration_close: opens_at + 2.weeks,
+        final_edits_close: opens_at + 3.weeks, race_datetime: opens_at + 4.weeks, **attrs)
+    end
+
+    # The short opening time lets the spec watch the page flip from the countdown to the race list.
+    # A long name, so the spec can check the title stays clear of the logo.
+    # 75 seconds leaves the spec's first two tests room on a slow runner before the hero goes away.
+    headliner = upcoming.call("Headliner Hancock Holdup Special Edition", 75.seconds.from_now, featured: true)
+    later = upcoming.call("Later", 1.week.from_now)
+    second = upcoming.call("Second Pick", 2.weeks.from_now)
+    open_race = FactoryBot.create(:race, name: "Race #{short} Open", people_per_team: 2, max_teams: 100,
+      race_datetime: 8.weeks.from_now)
+
+    write_test_credentials(unique_id,
+      short_id: short,
+      operator_email: operator.email,
+      password: "password123",
+      headliner_name: headliner.name,
+      later_name: later.name,
+      second_name: second.name,
+      second_id: second.id,
+      open_name: open_race.name
+    )
+    puts "✅ Seeded headliner #{headliner.name} (opens in 75 seconds) for #{short}"
   end
 
   desc "The soonest open race (3 racers per team), for the /register intro"

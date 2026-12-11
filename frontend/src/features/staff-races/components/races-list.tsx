@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Badge } from '@/components/ui/badge';
 import { QueryError, QueryLoading } from '@/components/ui/query-state';
 import { formatDate, formatDeadline } from '@/lib/dates';
 import { t } from '@/locales/en';
@@ -91,6 +92,11 @@ export function RacesList() {
                 <Link to={`/staff/races/${race.id}`} className="text-link hover:underline">
                   {race.name}
                 </Link>
+                {race.featured && (
+                  <Badge tone="danger" className="ml-2 align-middle">
+                    {t('races.headliner.badge')}
+                  </Badge>
+                )}
               </div>
               <div role="cell" className={`${cell} text-sm`}>
                 <Label>{t('staff.races.col.raceDay')}</Label>
