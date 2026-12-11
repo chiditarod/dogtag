@@ -146,20 +146,6 @@ describe UserMailer do
     end
   end
 
-  describe '#team_waitlisted_email' do
-    let(:team) { FactoryBot.create(:team) }
-    let(:user) { team.user }
-    before do
-      UserMailer.team_waitlisted_email(user, team).deliver_now
-    end
-
-    it 'sets the subject' do
-      expect(deliveries.first.subject).to eq(team.race.name + ': Registration Waitlisted for ' + team.name)
-    end
-    include_examples "common tests"
-  end
-
-
   describe '#password_reset_instructions' do
     let(:user) { FactoryBot.create(:user) }
     before do
@@ -255,15 +241,12 @@ describe UserMailer do
         expect(mail.subject).to eq("#{race.name}: Registration price changes January 1, 2027 at 12:00 AM PST")
       end
 
-      it "shows the close date in the finalized and waitlisted emails using the deadline rule" do
-        finalized = UserMailer.team_finalized_email(team.user, team)
-        waitlisted = UserMailer.team_waitlisted_email(team.user, team)
+      it "shows the close date in the finalized email using the deadline rule" do
+        mail = UserMailer.team_finalized_email(team.user, team)
 
-        [finalized, waitlisted].each do |mail|
-          expect(mail.html_part.body.decoded).to include("February 14, 2027")
-          expect(mail.text_part.body.decoded).to include("February 14, 2027")
-          expect(mail.text_part.body.decoded).not_to include("February 15, 2027")
-        end
+        expect(mail.html_part.body.decoded).to include("February 14, 2027")
+        expect(mail.text_part.body.decoded).to include("February 14, 2027")
+        expect(mail.text_part.body.decoded).not_to include("February 15, 2027")
       end
     end
 

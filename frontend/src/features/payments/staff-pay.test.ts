@@ -23,7 +23,7 @@ describe('staffPayGaps', () => {
     expect(
       staffPayGaps(team({ filled: 5, total: 5 }, { open_for_registration: false, registration_status: 'closed' })),
     ).toEqual([{ kind: 'closed' }]);
-    expect(staffPayGaps(team({ filled: 5, total: 5 }, { full: true }))).toEqual([{ kind: 'waitlist' }]);
+    expect(staffPayGaps(team({ filled: 5, total: 5 }, { full: true }))).toEqual([{ kind: 'full' }]);
   });
 
   it('names a race that has not opened yet as not yet open, not closed', () => {
@@ -39,6 +39,6 @@ describe('staffPayGaps', () => {
       staffPayGaps(
         team({ filled: 1, total: 5 }, { open_for_registration: false, registration_status: 'closed', full: true }),
       ),
-    ).toEqual([{ kind: 'roster', filled: 1, total: 5 }, { kind: 'closed' }, { kind: 'waitlist' }]);
+    ).toEqual([{ kind: 'roster', filled: 1, total: 5 }, { kind: 'closed' }, { kind: 'full' }]);
   });
 });

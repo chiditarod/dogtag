@@ -2,21 +2,20 @@ import { Link } from 'react-router-dom';
 import { ListCell, ListRow, ListTable } from '@/components/list/list-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatShortDay, formatSince } from '@/lib/dates';
+import { formatSince } from '@/lib/dates';
 import { t } from '@/locales/en';
 import type { RegistrationRow, RegistrationsTab } from '../types';
 
 interface RegistrationsListProps {
   rows: RegistrationRow[];
   tab: RegistrationsTab;
-  kind: 'registering' | 'waitlist';
   fields: { key: string; label: string }[];
   staff: boolean;
   timeZone: string;
   onDelete: (row: RegistrationRow) => void;
 }
 
-function TeamCell({ row, waitlist, timeZone }: { row: RegistrationRow; waitlist: boolean; timeZone: string }) {
+function TeamCell({ row }: { row: RegistrationRow }) {
   return (
     <ListCell className="[overflow-wrap:anywhere]">
       <div>
@@ -34,11 +33,6 @@ function TeamCell({ row, waitlist, timeZone }: { row: RegistrationRow; waitlist:
         )}
       </div>
       {row.description && <p className="text-sm text-navy/70">{row.description}</p>}
-      {waitlist && (
-        <p className="text-sm text-navy/70">
-          {t('registrations.waitlistSince', { date: formatShortDay(row.created_at, timeZone) })}
-        </p>
-      )}
     </ListCell>
   );
 }
@@ -62,9 +56,8 @@ function Progress({ percent }: { percent: number }) {
 }
 
 /** One table (cards below `sm`) for the tab on screen. Staff get the number, payments and new-team columns. */
-export function RegistrationsList({ rows, tab, kind, fields, staff, timeZone, onDelete }: RegistrationsListProps) {
+export function RegistrationsList({ rows, tab, fields, staff, timeZone, onDelete }: RegistrationsListProps) {
   const registered = tab === 'registered';
-  const waitlist = !registered && kind === 'waitlist';
   const deletable = rows.some((row) => row.deletable);
 
   const columns = [
@@ -78,11 +71,7 @@ export function RegistrationsList({ rows, tab, kind, fields, staff, timeZone, on
       ? staff
         ? []
         : [{ key: 'racerYears', label: t('registrations.col.racerYears') }]
-      : [
-          waitlist
-            ? { key: 'position', label: t('registrations.col.position') }
-            : { key: 'progress', label: t('registrations.col.progress') },
-        ]),
+      : [{ key: 'progress', label: t('registrations.col.progress') }]),
     ...(staff
       ? [
           { key: 'payments', label: t('registrations.col.payments') },
@@ -103,7 +92,7 @@ export function RegistrationsList({ rows, tab, kind, fields, staff, timeZone, on
               {row.staff?.assigned_team_number ?? t('registrations.noAnswer')}
             </ListCell>
           )}
-          <TeamCell row={row} waitlist={waitlist} timeZone={timeZone} />
+          <TeamCell row={row} />
           {fields.map((field) => (
             <ListCell key={field.key} label={field.label} className="text-sm [overflow-wrap:anywhere]">
               {row.answers[field.key] ?? t('registrations.noAnswer')}
@@ -127,12 +116,8 @@ export function RegistrationsList({ rows, tab, kind, fields, staff, timeZone, on
             </ListCell>
           )}
           {!registered && (
-            <ListCell label={t(waitlist ? 'registrations.col.position' : 'registrations.col.progress')}>
-              {waitlist ? (
-                <span className="font-display font-semibold text-starText">#{row.waitlist_position}</span>
-              ) : (
-                <Progress percent={row.percent_complete} />
-              )}
+            <ListCell label={t('registrations.col.progress')}>
+              <Progress percent={row.percent_complete} />
             </ListCell>
           )}
           {staff && (

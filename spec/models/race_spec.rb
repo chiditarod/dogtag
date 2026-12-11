@@ -527,62 +527,6 @@ describe Race do
     end
   end
 
-  describe '#registerable?' do
-    before do
-      @race = FactoryBot.create :race
-    end
-
-    it 'returns true if race is open and not full' do
-      allow(@race).to receive(:open_for_registration?).and_return(true)
-      allow(@race).to receive(:full?).and_return(false)
-      expect(@race.registerable?).to eq(true)
-    end
-
-    it 'returns false if race is closed and not full' do
-      allow(@race).to receive(:open_for_registration?).and_return(false)
-      allow(@race).to receive(:full?).and_return(false)
-      expect(@race.registerable?).to eq(false)
-    end
-
-    it 'returns false if race is open and full' do
-      allow(@race).to receive(:open_for_registration?).and_return(true)
-      allow(@race).to receive(:full?).and_return(true)
-      expect(@race.registerable?).to eq(false)
-    end
-
-    it 'returns false if race is closed and full' do
-      allow(@race).to receive(:open_for_registration?).and_return(false)
-      allow(@race).to receive(:full?).and_return(true)
-    end
-  end
-
-  describe '#waitlisted_teams' do
-    context 'when race is not full' do
-      let(:race) { FactoryBot.create :race }
-
-      it 'returns empty array' do
-        FactoryBot.create :team, race: race
-        expect(race.waitlisted_teams).to eq([])
-      end
-    end
-
-    context 'when race is full' do
-      let(:race) { FactoryBot.create :full_race }
-
-      it 'returns a list of team objects' do
-        waitlisted = FactoryBot.create :team, race: race
-        expect(race.waitlisted_teams).to eq([waitlisted])
-      end
-
-      it 'returns them oldest first' do
-        newer_team = FactoryBot.create :team, race: race, created_at: Time.zone.now
-        older_team = FactoryBot.create :team, race: race, created_at: 1.day.ago
-
-        expect(race.waitlisted_teams).to eq([older_team, newer_team])
-      end
-    end
-  end
-
   describe '#stats' do
 
     context 'when race has no registered teams' do
@@ -611,33 +555,6 @@ describe Race do
         FactoryBot.create :completed_requirement, :with_metadata, hash: { "amount" => "9900" }
 
         expect(race.stats).to eq({ "money_raised" => 12000 })
-      end
-    end
-  end
-
-  describe '#waitlist_count' do
-    let(:race) { FactoryBot.create :race }
-
-    it 'returns 0 if the race is not full' do
-      expect(race.waitlist_count).to eq(0)
-    end
-
-    context 'when the race is full' do
-      before do
-        race.max_teams.times { FactoryBot.create :finalized_team, race: race }
-      end
-
-      context "and total teams = max teams" do
-        it "returns 0" do
-          expect(race.waitlist_count).to eq(0)
-        end
-      end
-
-      context "and total teams > max teams" do
-        it 'returns the delta between total teams and max teams' do
-          FactoryBot.create :team, race: race
-          expect(race.waitlist_count).to eq(1)
-        end
       end
     end
   end
@@ -674,16 +591,30 @@ describe Race do
     end
   end
 
+  describe "#accepting_racers?" do
+    it "is true when open and not full" do
+      expect(FactoryBot.build(:race).accepting_racers?).to be(true)
+    end
+
+    it "is false when full, closed or not yet open" do
+      full = FactoryBot.build(:race).tap { |race| race.finalized_teams_count = race.max_teams }
+
+      expect(full.accepting_racers?).to be(false)
+      expect(FactoryBot.build(:race, :registration_closed).accepting_racers?).to be(false)
+      expect(FactoryBot.build(:race, :registration_opens_tomorrow).accepting_racers?).to be(false)
+    end
+  end
+
   describe "#registration_status" do
     it "returns :open for a race that is open and not full" do
       expect(FactoryBot.build(:race).registration_status).to eq(:open)
     end
 
-    it "returns :waitlist for an open race at capacity" do
+    it "returns :full for an open race at capacity" do
       race = FactoryBot.build(:race)
       race.finalized_teams_count = race.max_teams
 
-      expect(race.registration_status).to eq(:waitlist)
+      expect(race.registration_status).to eq(:full)
     end
 
     it "returns :not_yet_open when registration opens in the future" do
@@ -694,7 +625,7 @@ describe Race do
       expect(FactoryBot.build(:race, :registration_closed).registration_status).to eq(:closed)
     end
 
-    it "returns :closed, not :waitlist, for a full race whose registration is over" do
+    it "returns :closed, not :full, for a full race whose registration is over" do
       race = FactoryBot.build(:race, :registration_closed)
       race.finalized_teams_count = race.max_teams
 
@@ -712,16 +643,16 @@ describe Race do
 
   describe "#registration_sort_key" do
     let(:open_race) { FactoryBot.build(:race, id: 1) }
-    let(:waitlist_race) do
+    let(:full_race) do
       FactoryBot.build(:race, id: 2).tap { |race| race.finalized_teams_count = race.max_teams }
     end
     let(:closed_race) { FactoryBot.build(:race, :registration_closed, id: 3) }
     let(:not_yet_open_race) { FactoryBot.build(:race, :registration_opens_tomorrow, id: 4) }
 
-    it "ranks open before waitlist before closed before not_yet_open" do
-      races = [not_yet_open_race, closed_race, waitlist_race, open_race]
+    it "ranks open before full before closed before not_yet_open" do
+      races = [not_yet_open_race, closed_race, full_race, open_race]
 
-      expect(races.sort_by(&:registration_sort_key)).to eq([open_race, waitlist_race, closed_race, not_yet_open_race])
+      expect(races.sort_by(&:registration_sort_key)).to eq([open_race, full_race, closed_race, not_yet_open_race])
     end
 
     it "uses race_datetime within a group" do

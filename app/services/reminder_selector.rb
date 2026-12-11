@@ -1,6 +1,6 @@
 # Finds registration reminder emails that are due for unfinalized teams in
-# races that are open for registration and not full (teams in a full race are
-# waitlisted and are contacted when registration closes). A reminder is skipped once a
+# races that are open for registration and not full (a full race is closed to racers, so
+# there is nothing to remind them about). A reminder is skipped once a
 # SentEmail exists for its (team, "registration_reminder", dedupe_key) unless
 # that delivery failed or was abandoned while queued (see
 # MailTracking::STALE_QUEUED_AFTER), in which case it is retried.

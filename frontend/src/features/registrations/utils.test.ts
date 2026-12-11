@@ -14,7 +14,6 @@ function row(id: number, name: string, answers: Record<string, string | null> = 
     experience_label: 'Rookie',
     racer_years: 0,
     answers,
-    waitlist_position: null,
     created_at: '2026-11-01T00:00:00Z',
     staff: null,
   };

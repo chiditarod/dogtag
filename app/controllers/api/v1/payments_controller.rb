@@ -5,7 +5,7 @@ class Api::V1::PaymentsController < Api::V1::BaseController
     registration_closed: :forbidden,
     already_paid: :conflict,
     in_progress: :conflict,
-    race_full: :conflict,
+    race_full: :unprocessable_entity,
     roster_incomplete: :unprocessable_entity,
     price_changed: :conflict,
     duplicate_charge: :conflict,

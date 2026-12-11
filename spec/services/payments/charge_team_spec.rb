@@ -124,7 +124,7 @@ describe Payments::ChargeTeam do
     end
   end
 
-  context "when the race is full and the team is waitlisted" do
+  context "when the race is full" do
     before { requirement.race.update_column(:max_teams, 0) }
 
     it "returns :race_full without calling Stripe" do
@@ -136,8 +136,17 @@ describe Payments::ChargeTeam do
 
       expect(result.ok).to be(false)
       expect(result.error_code).to eq(:race_full)
-      expect(result.message).to eq(I18n.t("charges.race_full"))
+      expect(result.message).to eq(I18n.t("api.errors.race_full"))
       expect(CompletedRequirement.count).to eq(0)
+    end
+
+    it "answers registration_closed once registration has also closed" do
+      requirement.race.update_columns(registration_close: 2.days.ago, final_edits_close: 1.day.from_now)
+
+      result = call
+
+      expect(result.error_code).to eq(:registration_closed)
+      expect(result.message).to eq(I18n.t("api.errors.registration_closed"))
     end
 
     it "still allows an operator to take payment" do

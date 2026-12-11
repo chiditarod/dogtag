@@ -8,7 +8,7 @@ export interface PaymentRequirement {
   next_tier: { price_cents: number; begins_at: string } | null;
 }
 
-export type RegistrationStatus = 'open' | 'waitlist' | 'closed' | 'not_yet_open';
+export type RegistrationStatus = 'open' | 'full' | 'closed' | 'not_yet_open';
 
 export interface Race {
   id: number;
@@ -21,7 +21,7 @@ export interface Race {
   time_zone: string;
   open_for_registration: boolean;
   full: boolean;
-  /** Server-decided group: open, waitlist, closed (registration over) or not_yet_open. */
+  /** Server-decided group: open, full, closed (registration over) or not_yet_open. */
   registration_status: RegistrationStatus;
   /** The one race staff pinned as the headliner (shown first, with the countdown hero while not yet open). */
   featured: boolean;
@@ -90,6 +90,18 @@ export interface Checklist {
   show_confirmation: boolean;
 }
 
+/** What the server lets this viewer do on a team right now (time and capacity only; ownership is separate). */
+export interface TeamAccess {
+  edit_team: boolean;
+  add_racers: boolean;
+  edit_racers: boolean;
+  set_captain: boolean;
+  edit_questions: boolean;
+  pay: boolean;
+  /** Time and capacity allow deleting (ownership and `deletable` are separate). */
+  delete_team: boolean;
+}
+
 export interface Team {
   id: number;
   name: string;
@@ -102,4 +114,5 @@ export interface Team {
   race: Race;
   people: Person[];
   checklist: Checklist;
+  access: TeamAccess;
 }

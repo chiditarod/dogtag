@@ -36,8 +36,8 @@ function gapText(gap: StaffPayGap): string {
       return t('staff.fee.gapNotYetOpen');
     case 'closed':
       return t('staff.fee.gapClosed');
-    case 'waitlist':
-      return t('staff.fee.gapWaitlist');
+    case 'full':
+      return t('staff.fee.gapFull');
   }
 }
 
@@ -100,6 +100,8 @@ export function FeeCard({
   // The requirement being paid; only one payment at a time across the card.
   const [activeId, setActiveId] = useState<number | null>(null);
   const [message, setMessage] = useState<RowMessage | null>(null);
+  // The server's words when the race filled while the page was open; shown with the full copy.
+  const [raceFullMessage, setRaceFullMessage] = useState<string | null>(null);
   // Synchronous guard: state updates are async, so a fast double-click would
   // otherwise open two Checkout popups.
   const busy = useRef(false);
@@ -162,8 +164,20 @@ export function FeeCard({
       </div>
     );
   }
-  if (!staffPay && !race.open_for_registration) {
-    return <p className="text-base text-navy">{t('fee.closed')}</p>;
+  // A racer follows the server's `access`; staff without Pay (a refunder) still read the race.
+  const blocked = staffLinks ? !race.open_for_registration || race.full : !team.access.pay;
+  if (!staffPay && blocked) {
+    const full = race.registration_status === 'full';
+    return (
+      <div className="space-y-1">
+        {raceFullMessage && (
+          <p role="alert" className="text-base text-starText">
+            {raceFullMessage}
+          </p>
+        )}
+        <p className="text-base text-navy">{full ? t('fee.full') : t('fee.closed')}</p>
+      </div>
+    );
   }
   if (isFeeOpensLater(fee)) {
     return (
@@ -173,9 +187,6 @@ export function FeeCard({
         })}
       </p>
     );
-  }
-  if (!staffPay && race.full) {
-    return <p className="text-base text-navy">{t('fee.waitlist')}</p>;
   }
   if (fee.done || fee.items.length === 0) {
     return (
@@ -201,6 +212,12 @@ export function FeeCard({
 
   function handleError(item: FeeItem, error: unknown) {
     if (reportError(error)) return; // 403: page banner, which also refetches.
+    if (error instanceof ApiError && error.code === 'race_full') {
+      // The card was not charged. Refetching flips `access.pay`, which swaps the rows for the full copy.
+      setRaceFullMessage(error.error);
+      void queryClient.invalidateQueries({ queryKey: teamQueryKey(team.id) });
+      return;
+    }
     const card = error instanceof ApiError && error.status === 402;
     // Anything but a card decline may have been a lost success (or an
     // already-paid/in-progress conflict), so let the server's state settle.

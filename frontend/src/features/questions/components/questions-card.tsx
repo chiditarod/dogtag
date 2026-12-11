@@ -88,7 +88,7 @@ export function QuestionsCard({
   team: Team;
   permissions?: TeamPermissions;
 }) {
-  const { checklist, race } = team;
+  const { checklist } = team;
   const canEdit = permissions.editQuestions;
   const query = useQuestions(team.id);
   // Separate observers, so an autosave never shows on the Save button or replaces its callbacks.
@@ -432,7 +432,7 @@ export function QuestionsCard({
               {t('questions.edit')}
             </Button>
           ) : (
-            !race.open_for_registration && (
+            !team.access.edit_questions && (
               <p className="text-sm text-navy/80">{t('questions.closed')}</p>
             )
           )}

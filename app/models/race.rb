@@ -185,24 +185,14 @@ class Race < ApplicationRecord
     max_teams - finalized_teams.size
   end
 
-  def waitlist_count
-    return 0 if not_full?
-    teams.size - max_teams
-  end
-
-  def waitlisted_teams
-    return [] if not_full?
-    Team.all_unfinalized.where(race_id: id).order(:created_at)
-  end
-
   def over?
     race_datetime < Time.zone.now
   end
 
-  # Captains can start a team only while registration is open; admins and operators
-  # can add one at any time (e.g. a late entry). Shared by the legacy and API flows.
+  # Racers can start a team while registration is open and places remain; admins and operators
+  # can add one at any time (e.g. a late entry). Used by the API.
   def accepts_new_teams_from?(user)
-    open_for_registration? || user.is_any_of?(:admin, :operator)
+    RegistrationAccess.new(user:, race: self).allowed?(:create_team)
   end
 
   def full?
@@ -224,20 +214,25 @@ class Race < ApplicationRecord
     true
   end
 
+  # Open by the dates and with a place left: the only state in which racers may start a team or pay.
+  def accepting_racers?
+    open_for_registration? && not_full?
+  end
+
   def registration_over?
     registration_close < Time.zone.now
   end
 
   # Position of each status in the race list: races a racer can act on come first.
-  REGISTRATION_STATUS_RANKS = { open: 0, waitlist: 1, closed: 2, not_yet_open: 3 }.freeze
+  REGISTRATION_STATUS_RANKS = { open: 0, full: 1, closed: 2, not_yet_open: 3 }.freeze
 
-  # :open and :waitlist are open_for_registration?; :closed covers everything after
+  # :open and :full are open_for_registration?; :closed covers everything after
   # registration closes (race datetime still ahead for any race in Race.current).
   def registration_status
     return :not_yet_open if not_yet_open?
     return :closed unless open_for_registration?
 
-    full? ? :waitlist : :open
+    full? ? :full : :open
   end
 
   # Sort key for the race list: the headliner first, then status rank, then soonest race
@@ -271,10 +266,6 @@ class Race < ApplicationRecord
     return false if now < registration_close
     return false if now > final_edits_close
     true
-  end
-
-  def registerable?
-    not_full? && open_for_registration?
   end
 
   def days_before_close

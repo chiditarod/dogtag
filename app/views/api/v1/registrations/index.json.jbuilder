@@ -5,14 +5,12 @@ json.race do
   json.open_for_registration @race.open_for_registration?
 end
 json.filter_fields @filter_fields
-json.registering_kind @full ? "waitlist" : "registering"
 json.viewer do
   json.staff @staff
   json.can_email @can_email
 end
-positions = waitlist_positions
-json.finalized @finalized, partial: "team", as: :team, locals: { positions: positions }
-json.registering @registering, partial: "team", as: :team, locals: { positions: positions }
+json.finalized @finalized, partial: "team", as: :team
+json.registering @registering, partial: "team", as: :team
 if @can_email
   json.emails do
     json.to Api::V1::RegistrationsController::MAIL_TO

@@ -164,3 +164,50 @@ describe('new team page: in-progress teams dialog', () => {
     }
   });
 });
+
+describe('new team page: a full race', () => {
+  const full = buildRace({ full: true, registration_status: 'full' });
+
+  it('tells a racer the race is full and offers no form', async () => {
+    mockTeams([]);
+    server.use(http.get('/api/v1/races/1', () => HttpResponse.json({ race: full })));
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByText(t('teams.raceFull'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(t('teams.name'))).not.toBeInTheDocument();
+  });
+
+  it('does not open the in-progress dialog on a full race for a racer', async () => {
+    mockTeams([inRace1(4, 'Cart Pushers')]);
+    server.use(http.get('/api/v1/races/1', () => HttpResponse.json({ race: full })));
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByText(t('teams.raceFull'))).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows an operator no full message while their roles are still loading', async () => {
+    mockTeams([]);
+    server.use(
+      http.get('/api/v1/races/1', () => HttpResponse.json({ race: full })),
+      http.get('/api/v1/me', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return HttpResponse.json({ user: { ...user, roles: ['operator'] } });
+      }),
+    );
+    renderApp('/races/1/teams/new');
+    await screen.findByText('CHIditarod 2027');
+    expect(screen.queryByText(t('teams.raceFull'))).not.toBeInTheDocument();
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.queryByText(t('teams.raceFull'))).not.toBeInTheDocument();
+  });
+
+  it('still shows the form to an operator', async () => {
+    mockTeams([]);
+    server.use(
+      http.get('/api/v1/races/1', () => HttpResponse.json({ race: full })),
+      http.get('/api/v1/me', () => HttpResponse.json({ user: { ...user, roles: ['operator'] } })),
+    );
+    renderApp('/races/1/teams/new');
+    expect(await screen.findByLabelText(t('teams.name'))).toBeInTheDocument();
+    expect(screen.queryByText(t('teams.raceFull'))).not.toBeInTheDocument();
+  });
+});

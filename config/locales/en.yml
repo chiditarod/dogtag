@@ -167,7 +167,6 @@ en:
     already_paid: This requirement has already been paid for this team, so your card was not charged.
     wrong_race: This payment does not belong to this team's race, so your card was not charged.
     roster_incomplete: Your team needs all of its racers before payment unlocks.
-    race_full: This race is full. Your team is on the waitlist and can't pay yet, so your card was not charged.
     price_changed: "The registration fee has changed to %{amount}, so your card was not charged. Please review the new price and try again."
     mock_declined: Mock payment declined
     mock_not_saved: Mock payment failed to save
@@ -179,6 +178,7 @@ en:
   api:
     errors:
       registration_closed: Registration is closed for this race.
+      race_full: This race is full, so payment is closed. Your card was not charged.
       invalid_buddies: Pick only other teams in this race.
       buddies_need_collaborating: Answer Yes to the same-route question before picking teams.
       person_not_on_team: Pick one of this team's racers.

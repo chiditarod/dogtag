@@ -227,21 +227,6 @@ class Team < ApplicationRecord
     "https://www.classy.org/team/#{classy_id}?campaignId=#{race.classy_campaign_id}"
   end
 
-  def waitlist_position
-    # assume we are not on the waitlist if race is not full
-    return false if race.not_full?
-    # assume we are not on the waitlist if our requirements are met
-    return false if finalized
-
-    # find all unfinalized teams for this race, ordered by created_at
-    waitlisted_teams = Team.all_unfinalized
-                           .where(race_id: race_id)
-                           .order(:created_at)
-                           .pluck(:id)
-
-    waitlisted_teams.index(id) + 1
-  end
-
   # Names of the teams this team picked (as stored, alphabetical like the picker),
   # then the free-text other_buddies when present.
   def racing_with_names

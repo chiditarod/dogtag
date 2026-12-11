@@ -6,20 +6,17 @@ interface RegistrationTabsProps {
   tab: RegistrationsTab;
   onChange: (tab: RegistrationsTab) => void;
   counts: Record<RegistrationsTab, number>;
-  /** The second tab reads "Waitlist" once the race is full. */
-  kind: 'registering' | 'waitlist';
   children: ReactNode;
 }
 
 const ORDER: RegistrationsTab[] = ['registered', 'registering'];
 
 /** Two tabs (with counts after search and filters) and the panel that holds the list for the chosen one. */
-export function RegistrationTabs({ tab, onChange, counts, kind, children }: RegistrationTabsProps) {
+export function RegistrationTabs({ tab, onChange, counts, children }: RegistrationTabsProps) {
   const id = useId();
 
   function label(key: RegistrationsTab) {
-    const name = key === 'registering' && kind === 'waitlist' ? 'waitlist' : key;
-    return t(`registrations.tab.${name}`, { n: counts[key] });
+    return t(`registrations.tab.${key}`, { n: counts[key] });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {

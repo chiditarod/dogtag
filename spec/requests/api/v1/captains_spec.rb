@@ -62,6 +62,16 @@ describe "API v1 captain", type: :request do
     expect(questions_team.reload.finalized).to be_nil
   end
 
+  it "still works in a full race that is open" do
+    race.update_column(:max_teams, 0)
+    expect(race.reload).to be_full
+
+    choose(bo.id)
+
+    expect(response).to have_http_status(:ok)
+    expect(team.reload.captain_id).to eq(bo.id)
+  end
+
   it "is refused once registration has closed" do
     late = FactoryBot.create(:team, user: user, race: race)
     person = FactoryBot.create(:person, team: late)

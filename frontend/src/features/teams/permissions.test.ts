@@ -36,42 +36,62 @@ const fixtures: Record<string, Team> = {
   }),
 };
 
-// The gates as they were written inline before this module (roster-card.tsx,
-// questions-card.tsx, delete-team.tsx), kept here verbatim so a reviewer can compare.
-function oldInlineGates(team: Team) {
-  const { race, checklist } = team;
-  const open = race.open_for_registration;
-  const completeButCaptain =
-    checklist.racers.filled >= checklist.racers.total &&
-    checklist.questions.done &&
-    checklist.fee.done;
-  return {
-    addRacers: open,
-    canRemove: open && !checklist.finalized && !completeButCaptain,
-    questionsOpen: open,
-    showDelete: team.deletable && open,
-  };
-}
-
 describe('racerPermissions', () => {
-  it.each(Object.entries(fixtures))('matches the old inline gates for a %s team', (_name, team) => {
-    const old = oldInlineGates(team);
-    const open = team.race.open_for_registration;
+  it.each(Object.entries(fixtures))('follows the server access for a %s team', (_name, team) => {
+    const { access } = team;
+    const canRemove =
+      !team.checklist.finalized &&
+      !(
+        team.checklist.racers.filled >= team.checklist.racers.total &&
+        team.checklist.questions.done &&
+        team.checklist.fee.done
+      );
     expect(racerPermissions(team)).toEqual({
-      editTeam: true,
-      addRacers: old.addRacers,
-      editRacers: true,
-      removeRacers: old.canRemove,
-      setCaptain: open,
-      editQuestions: old.questionsOpen,
-      deleteTeam: old.showDelete,
-      pastRacers: open,
-      addYourself: open,
-      pay: true,
+      editTeam: access.edit_team,
+      addRacers: access.add_racers,
+      editRacers: access.edit_racers,
+      removeRacers: access.edit_team && canRemove,
+      setCaptain: access.set_captain,
+      editQuestions: access.edit_questions,
+      deleteTeam: team.deletable && access.delete_team,
+      pastRacers: access.add_racers,
+      addYourself: access.add_racers,
+      pay: access.pay,
       staffPay: false,
       staffLinks: false,
       closedForRacersNote: false,
     } satisfies TeamPermissions);
+  });
+
+  it('takes Delete from access.delete_team, not access.edit_team', () => {
+    const base = buildTeam().access;
+    expect(
+      racerPermissions(buildTeam({ access: { ...base, edit_team: true, delete_team: false } })).deleteTeam,
+    ).toBe(false);
+    expect(
+      racerPermissions(buildTeam({ access: { ...base, edit_team: false, delete_team: true } })).deleteTeam,
+    ).toBe(true);
+    expect(
+      racerPermissions(buildTeam({ deletable: false, access: { ...base, delete_team: true } })).deleteTeam,
+    ).toBe(false);
+  });
+
+  it('takes every gate from access, never from the race dates', () => {
+    const team = buildTeam({
+      race: closedRace,
+      access: {
+        edit_team: true,
+        add_racers: true,
+        edit_racers: true,
+        set_captain: true,
+        edit_questions: true,
+        pay: true,
+        delete_team: true,
+      },
+    });
+    expect(racerPermissions(team)).toMatchObject({ addRacers: true, setCaptain: true, pay: true });
+    const full = buildTeam({ access: { ...buildTeam().access, set_captain: false, pay: false } });
+    expect(racerPermissions(full)).toMatchObject({ setCaptain: false, pay: false, addRacers: true });
   });
 });
 
@@ -152,10 +172,10 @@ describe('staffPermissions', () => {
       race: buildRace({ open_for_registration: false, registration_status: 'not_yet_open' }),
     });
     expect(closedNote(notYetOpen, { update_team: true })).toBe(false);
-    const waitlist = buildTeam({
-      race: buildRace({ open_for_registration: false, registration_status: 'waitlist' }),
+    const full = buildTeam({
+      race: buildRace({ open_for_registration: false, registration_status: 'full' }),
     });
-    expect(closedNote(waitlist, { update_team: true })).toBe(false);
+    expect(closedNote(full, { update_team: true })).toBe(false);
   });
 });
 

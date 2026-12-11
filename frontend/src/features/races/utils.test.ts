@@ -9,7 +9,7 @@ describe('heroRace', () => {
     expect(heroRace(races)).toBe(headliner);
   });
 
-  it.each(['open', 'waitlist', 'closed'] as const)('is nothing once the featured race is %s', (status) => {
+  it.each(['open', 'full', 'closed'] as const)('is nothing once the featured race is %s', (status) => {
     expect(heroRace([buildRace({ featured: true, registration_status: status })])).toBeUndefined();
   });
 
@@ -23,7 +23,7 @@ describe('heroRace', () => {
 });
 
 describe('bannerRace', () => {
-  it.each(['open', 'waitlist', 'closed'] as const)('is the featured race once it is %s', (status) => {
+  it.each(['open', 'full', 'closed'] as const)('is the featured race once it is %s', (status) => {
     const headliner = buildRace({ id: 2, featured: true, registration_status: status });
     expect(bannerRace([buildRace({ id: 1 }), headliner])).toBe(headliner);
   });

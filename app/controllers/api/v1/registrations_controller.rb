@@ -1,5 +1,4 @@
-# Who is registered for a race: finalized teams, and the teams still registering (or waitlisted
-# once the race is full). Any logged-in racer may read it; admins, operators and refunders also
+# Who is registered for a race: finalized teams, and the teams still registering. Any logged-in racer may read it; admins, operators and refunders also
 # get per-team staff columns, and admins and operators get the bcc lists.
 class Api::V1::RegistrationsController < Api::V1::BaseController
   MAIL_TO = "dogtag@chiditarod.org"
@@ -8,7 +7,7 @@ class Api::V1::RegistrationsController < Api::V1::BaseController
 
   before_action :require_api_user!
 
-  helper_method :answers_for, :payments_paid, :waitlist_positions
+  helper_method :answers_for, :payments_paid
 
   def index
     authorize! :registrations, Race
@@ -23,20 +22,10 @@ class Api::V1::RegistrationsController < Api::V1::BaseController
     @finalized, @registering = teams.partition(&:finalized)
     @finalized.sort_by! { |team| [team.assigned_team_number ? 0 : 1, team.assigned_team_number.to_i, team.id] }
     @full = @finalized.size >= @race.max_teams
-    if @full
-      @registering.sort_by! { |team| [team.created_at, team.id] }
-    else
-      @registering.sort_by! { |team| [-team.updated_at.to_f, -team.id] }
-    end
+    @registering.sort_by! { |team| [-team.updated_at.to_f, -team.id] }
   end
 
   private
-
-  def waitlist_positions
-    return {} unless @full
-
-    @registering.each_with_index.to_h { |team, index| [team.id, index + 1] }
-  end
 
   # The team's saved answers for each filter field as display text; {} for a race without
   # filter fields, and nil answers when the stored JSON is unusable.

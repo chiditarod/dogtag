@@ -40,18 +40,19 @@ const canRemoveRacers = (team: Team) =>
 
 /** Today's rules for a racer (and for staff until the staff team has loaded, see `useTeamPermissions`). */
 export function racerPermissions(team: Team): TeamPermissions {
-  const open = team.race.open_for_registration;
+  // The server decides time and capacity (`access`); only non-time conditions stay here.
+  const { access } = team;
   return {
-    editTeam: true,
-    addRacers: open,
-    editRacers: true,
-    removeRacers: open && canRemoveRacers(team),
-    setCaptain: open,
-    editQuestions: open,
-    deleteTeam: team.deletable && open,
-    pastRacers: open,
-    addYourself: open,
-    pay: true,
+    editTeam: access.edit_team,
+    addRacers: access.add_racers,
+    editRacers: access.edit_racers,
+    removeRacers: access.edit_team && canRemoveRacers(team),
+    setCaptain: access.set_captain,
+    editQuestions: access.edit_questions,
+    deleteTeam: team.deletable && access.delete_team,
+    pastRacers: access.add_racers,
+    addYourself: access.add_racers,
+    pay: access.pay,
     staffPay: false,
     staffLinks: false,
     closedForRacersNote: false,

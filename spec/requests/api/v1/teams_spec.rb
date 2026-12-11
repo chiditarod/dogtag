@@ -62,7 +62,19 @@ describe "API v1 teams", type: :request do
         expect(response).to have_http_status(:forbidden)
       end
 
-      it "allows joining a full race that is open (waitlist)" do
+      it "refuses a racer a new team in a full race that is still open" do
+        full = FactoryBot.create(:full_race)
+
+        expect do
+          post "/api/v1/teams", params: { race_id: full.id, team: team_params }, as: :json
+        end.not_to change(Team, :count)
+
+        expect(response).to have_http_status(:forbidden)
+        expect(json["error"]).to eq(I18n.t("api.errors.registration_closed"))
+      end
+
+      it "lets an operator create a team in a full race" do
+        api_login(FactoryBot.create(:operator_user))
         full = FactoryBot.create(:full_race)
         post "/api/v1/teams", params: { race_id: full.id, team: team_params }, as: :json
         expect(response).to have_http_status(:created)
@@ -126,7 +138,25 @@ describe "API v1 teams", type: :request do
       it "keeps the racer payload to exactly these team keys" do
         get "/api/v1/teams/#{team.id}"
 
-        expect(json["team"].keys).to match_array(%w[id name description experience captain_id deletable race people checklist])
+        expect(json["team"].keys).to match_array(%w[id name description experience captain_id deletable race people checklist access])
+      end
+
+      it "carries the server's access for the viewer" do
+        get "/api/v1/teams/#{team.id}"
+        expect(json["team"]["access"]).to eq(
+          "edit_team" => true, "add_racers" => true, "edit_racers" => true,
+          "set_captain" => true, "edit_questions" => true, "pay" => true, "delete_team" => true
+        )
+      end
+
+      it "says an owner cannot pay or edit in a full race" do
+        full = FactoryBot.create(:full_race)
+        full_team = FactoryBot.create(:team, user: user, race: full)
+        get "/api/v1/teams/#{full_team.id}"
+
+        expect(response).to have_http_status(:ok)
+        expect(json["team"]["race"]["registration_status"]).to eq("full")
+        expect(json["team"]["access"]).to include("pay" => false)
       end
 
       it "returns the team with race, people and checklist" do

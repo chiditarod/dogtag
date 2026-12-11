@@ -118,21 +118,19 @@ test.describe("SPA who's registered (read-only views)", () => {
   });
   test.afterAll(() => seeded.dispose());
 
-  test('a full race shows the Waitlist tab with positions', async ({ page }) => {
+  test('a full race keeps the Still registering tab, newest update first', async ({ page }) => {
     const c = seeded.credentials;
     await login(page, c.racer_email, c.password);
     await page.goto(`/register/races/${c.full_race_id}/registrations`);
 
     await expect(registeredTab(page, 1)).toBeVisible();
-    await page.getByRole('tab', { name: 'Waitlist (2)' }).click();
-    await expect(page.getByRole('tab', { name: /^Still registering/ })).toHaveCount(0);
+    await registeringTab(page, 2).click();
+    await expect(page.getByRole('tab', { name: /Waitlist/ })).toHaveCount(0);
     const rows = page.getByRole('row').filter({ hasText: 'Test Team Who Wait' });
     await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0)).toContainText(c.first_wait_name);
-    await expect(rows.nth(0)).toContainText('#1');
-    await expect(rows.nth(1)).toContainText(c.second_wait_name);
-    await expect(rows.nth(1)).toContainText('#2');
-    await expect(rows.nth(1).getByText('Your team')).toBeVisible();
+    await expect(rows.nth(0)).toContainText(c.second_wait_name);
+    await expect(rows.nth(0).getByText('Your team')).toBeVisible();
+    await expect(rows.nth(1)).toContainText(c.first_wait_name);
   });
 
   test('an operator sees team numbers, payments and bcc links for the current tab', async ({ page }) => {

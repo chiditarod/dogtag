@@ -57,7 +57,7 @@ describe('staff race overview', () => {
     );
   });
 
-  it('shows team counts, the waitlist when full, and money with net as the headline', async () => {
+  it('shows team counts and money with net as the headline', async () => {
     await open(staffRace({ max_teams: 100 }));
     expect(within(card(t('staff.race.teams'))).getByText('40 of 100 finalized')).toBeInTheDocument();
     expect(within(card(t('staff.race.teams'))).getByText('12 still registering')).toBeInTheDocument();
@@ -67,7 +67,7 @@ describe('staff race overview', () => {
     expect(within(money).getByText('Gross $7,100 · Refunded $100')).toBeInTheDocument();
   });
 
-  it('shows the waitlist count instead when the race is full, and $0 money', async () => {
+  it('still shows the registering count when the race is full, and $0 money', async () => {
     await open(
       staffRace({
         full: true,
@@ -75,7 +75,7 @@ describe('staff race overview', () => {
         money: { gross_cents: 0, refunded_cents: 0, net_cents: 0 },
       }),
     );
-    expect(within(card(t('staff.race.teams'))).getByText('3 on waitlist')).toBeInTheDocument();
+    expect(within(card(t('staff.race.teams'))).getByText('3 still registering')).toBeInTheDocument();
     expect(within(card(t('staff.race.money'))).getByText('Gross $0 · Refunded $0')).toBeInTheDocument();
   });
 

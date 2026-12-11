@@ -22,7 +22,7 @@ class PersonValidator < ActiveModel::Validator
   def ensure_editing_is_ok(record)
     if record.team.present? && record.team.race.present?
       race = record.team.race
-      if !(race.open_for_registration? || race.in_final_edits_window?)
+      if !RegistrationAccess.new(user: nil, race:, team: record.team).allowed?(:edit_people)
         record.errors.add(:generic, "cannot edit this information after the final edit date")
       end
     end

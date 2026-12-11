@@ -2,7 +2,7 @@
 export const KIND_LABELS: Record<string, string> = {
   welcome: 'Welcome',
   team_finalized: 'Team finalized',
-  team_waitlisted: 'Waitlisted',
+  team_waitlisted: 'Waitlisted (old)',
   refund: 'Refund',
   email_changed: 'Email address changed',
   password_reset: 'Password reset',

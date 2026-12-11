@@ -70,7 +70,7 @@ describe ReminderSelector do
     expect(due(now + 10.days - 47.hours).map(&:dedupe_key)).to eq(["tier-#{upcoming.id}-#{upcoming.begin_at.to_i}"])
   end
 
-  it "sends no reminders of any kind for waitlisted teams in a full race" do
+  it "sends no reminders of any kind for teams in a full race" do
     race.update!(max_teams: 1, registration_close: now + 23.hours)
     FactoryBot.create(:finalized_team, race: race)
     expect(team.reload.finalized).to be_nil

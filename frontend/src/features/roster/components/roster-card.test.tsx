@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearCsrfToken } from '@/lib/api-client';
-import { buildChecklist, buildPerson, buildRace, buildTeam, user } from '@/test/fixtures';
+import { buildAccess, buildChecklist, buildPerson, buildRace, buildTeam, user } from '@/test/fixtures';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 import type { Checklist, Person, Race, Team } from '@/types/api';
@@ -37,15 +37,17 @@ interface Setup {
   race?: Partial<Race>;
   checklist?: Partial<Checklist>;
   captainId?: number | null;
+  access?: Partial<Team['access']>;
 }
 
 let requests: Array<{ method: string; url: string; body: unknown }>;
 
-function serve({ people = [], past = [], race = {}, checklist = {}, captainId = null }: Setup = {}) {
+function serve({ people = [], past = [], race = {}, checklist = {}, captainId = null, access = {} }: Setup = {}) {
   const team: Team = buildTeam({
     people,
     captain_id: captainId,
     race: buildRace(race),
+    access: { ...buildAccess(buildRace(race)), ...access },
     checklist: buildChecklist({
       racers: { filled: people.length, total: 5, captain: false, done: false },
       ...checklist,
@@ -243,6 +245,14 @@ describe('team captain', () => {
     await u.click(screen.getByRole('button', { name: 'Make Bo Z captain' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Registration is closed.');
     expect(within(captainRow()).getByTestId('captain-star')).toBeInTheDocument();
+  });
+
+  it('offers no Make captain when the server access says so, even in an open race', async () => {
+    serve({ people: [ada(), bo()], captainId: 1, access: { set_captain: false } });
+    renderApp('/teams/9');
+    await openRoster();
+    expect(screen.getByRole('button', { name: 'Edit Bo Z' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Make / })).toBeNull();
   });
 
   it('offers no Make captain once registration has closed, while Edit stays', async () => {
