@@ -434,6 +434,7 @@ export const en = {
   'intro.waitlist':
     "Spots are first come, first served. When the race fills up, teams that haven't finished go on the waitlist in the order they started.",
   'races.heading': 'Choose your race',
+  'races.otherHeading': 'Other races',
   'login.heading': 'Log in',
   'signup.heading': 'Create your account',
   'forgotPassword.heading': 'Reset your password',

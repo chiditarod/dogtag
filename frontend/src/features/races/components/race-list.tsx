@@ -1,35 +1,13 @@
 import { Link } from 'react-router-dom';
-import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { QueryError, QueryLoading } from '@/components/ui/query-state';
 import { useMyTeamsByRace } from '@/features/races/api/use-my-teams-by-race';
 import { useRaces } from '@/features/races/api/use-races';
-import { CountdownChip } from '@/features/races/components/countdown-chip';
+import { RaceStatus } from '@/features/races/components/race-status';
 import { RaceTeams } from '@/features/races/components/race-teams';
-import { heroRace } from '@/features/races/utils';
+import { bannerRace, heroRace } from '@/features/races/utils';
 import { formatDate, formatDeadline } from '@/lib/dates';
 import { t } from '@/locales/en';
-import type { Race } from '@/types/api';
-
-function RaceStatus({ race }: { race: Race }) {
-  switch (race.registration_status) {
-    case 'open':
-      return <Badge tone="success">{t('races.open')}</Badge>;
-    case 'waitlist':
-      return <Badge tone="warning">{t('races.waitlist')}</Badge>;
-    case 'closed':
-      return <Badge tone="danger">{t('races.closed')}</Badge>;
-    case 'not_yet_open':
-      return (
-        <>
-          <CountdownChip race={race} />
-          <span className="text-sm">
-            {t('races.opens')} {formatDate(race.registration_open, race.time_zone)}
-          </span>
-        </>
-      );
-  }
-}
 
 export function RaceList() {
   const { data, isPending, isError, refetch } = useRaces();
@@ -39,9 +17,10 @@ export function RaceList() {
   if (isError) return <QueryError onRetry={() => void refetch()} />;
   if (data.length === 0) return <p>{t('races.empty')}</p>;
 
-  // The headliner's own countdown hero (above this list) stands in for its tile until it opens,
-  // with the race's teams and "who's registered" link. The route hides the list when nothing is left.
-  const hero = heroRace(data);
+  // The headliner has its own block above this list (the countdown hero until it opens, then the
+  // banner), with the race's teams and "who's registered" link. The route hides the list when
+  // nothing is left.
+  const hero = heroRace(data) ?? bannerRace(data);
   const listed = data.filter((race) => race !== hero);
   if (listed.length === 0) return null;
 
@@ -53,10 +32,7 @@ export function RaceList() {
         return (
           <li key={race.id}>
             <Card className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-xl font-semibold">{race.name}</h2>
-                {race.featured && <Badge tone="danger">{t('races.headliner.badge')}</Badge>}
-              </div>
+              <h2 className="font-display text-xl font-semibold">{race.name}</h2>
               <p>{formatDate(race.race_datetime, race.time_zone)}</p>
               <p className="text-sm">
                 {t('races.closes')}{' '}

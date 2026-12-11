@@ -8,3 +8,11 @@ import type { Race } from '@/types/api';
 export function heroRace(races: Race[]): Race | undefined {
   return races.find((race) => race.featured && race.registration_status === 'not_yet_open');
 }
+
+/**
+ * The pinned race once it has opened (or is full or closed): it gets a full-width banner above the
+ * list in place of its tile. While it has not opened, `heroRace` shows the countdown instead.
+ */
+export function bannerRace(races: Race[]): Race | undefined {
+  return races.find((race) => race.featured && race.registration_status !== 'not_yet_open');
+}
