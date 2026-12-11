@@ -468,6 +468,7 @@ export const en = {
   'bonusPass.label_other': '{n} Super Bonus Passes for this race',
   'bonusPass.inUse': 'Super Bonus Pass in use',
   'bonusPass.start': 'Start a team with your pass',
+  'bonusPass.saveUsesPass': 'Saving changes to this team uses your Super Bonus Pass.',
   'races.start': 'Start a team',
   'races.closes': 'Registration closes',
   'races.opens': 'Opens',

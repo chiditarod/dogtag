@@ -24,5 +24,7 @@ export function useCreateTeam() {
       void queryClient.invalidateQueries({ queryKey: meQueryKey });
       return queryClient.invalidateQueries({ queryKey: teamsQueryKey });
     },
+    // A refusal may mean the pass was revoked or taken meanwhile, so the pass count is refreshed.
+    onError: () => queryClient.invalidateQueries({ queryKey: meQueryKey }),
   });
 }

@@ -340,6 +340,16 @@ describe('RaceList', () => {
       expect(within(card).queryByRole('link', { name: t('bonusPass.start') })).toBeNull();
     });
 
+    it('shows the in-use ticket when the only pass is reserved for a team, with no start link', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00Z') });
+      mockRaces(full());
+      mockPasses(1, 0, [{ team_id: 7, team_name: 'Pass Team' }]);
+      renderApp('/');
+      const card = (await screen.findByText('CHIditarod 2027')).closest('li')!;
+      expect(await within(card).findByLabelText(t('bonusPass.inUse'))).toBeInTheDocument();
+      expect(within(card).queryByRole('link', { name: t('bonusPass.start') })).toBeNull();
+    });
+
     it('shows no ticket and no error when logged out', async () => {
       mockRaces(full());
       server.use(http.get('/api/v1/me', () => HttpResponse.json({ error: 'x', errors: {} }, { status: 401 })));

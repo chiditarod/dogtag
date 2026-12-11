@@ -15,9 +15,11 @@ interface CreateTeamFormProps {
   race: Race;
   /** Called just before the team is posted, so the page can stop reacting to its own new team. */
   onCreateStart?: () => void;
+  /** Called when the create fails, so the page can show what the server now allows. */
+  onCreateError?: () => void;
 }
 
-export function CreateTeamForm({ race, onCreateStart }: CreateTeamFormProps) {
+export function CreateTeamForm({ race, onCreateStart, onCreateError }: CreateTeamFormProps) {
   const navigate = useNavigate();
   const createTeam = useCreateTeam();
   const [experience, setExperience] = useState('');
@@ -40,7 +42,7 @@ export function CreateTeamForm({ race, onCreateStart }: CreateTeamFormProps) {
         description: String(form.get('description') ?? '').trim(),
         experience: Number(experience),
       },
-      { onSuccess: ({ team }) => navigate(`/teams/${team.id}`) },
+      { onSuccess: ({ team }) => navigate(`/teams/${team.id}`), onError: () => onCreateError?.() },
     );
   }
 

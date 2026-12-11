@@ -259,6 +259,30 @@ describe('new team page: Super Bonus Pass', () => {
     expect(screen.getByLabelText('2 Super Bonus Passes for this race')).toBeInTheDocument();
   });
 
+  it('shows the full copy again when the create is refused because the pass was taken meanwhile', async () => {
+    let passes = 1;
+    mockRaceAndPasses(fullRace(), 1);
+    server.use(
+      http.get('/api/v1/me', () =>
+        HttpResponse.json({ user: { ...user, bonus_passes: [{ race_id: 1, available: passes, reserved: [] }] } }),
+      ),
+      http.post('/api/v1/teams', () => {
+        passes = 0;
+        return HttpResponse.json(
+          { error: 'This race is full.', errors: {}, code: 'race_full' },
+          { status: 403 },
+        );
+      }),
+    );
+    renderApp('/races/1/teams/new');
+    await userEvent.type(await screen.findByLabelText(t('teams.name')), 'Pass Team');
+    await userEvent.type(screen.getByLabelText(t('teams.description')), 'Late');
+    await userEvent.selectOptions(screen.getByLabelText(t('teams.experience')), 'Raced once before');
+    await userEvent.click(screen.getByRole('button', { name: t('teams.create') }));
+    expect(await screen.findByText(t('teams.raceFull'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(t('teams.name'))).toBeNull();
+  });
+
   it('still opens the new team when creating it uses up the last pass', async () => {
     const created = buildTeam({ id: 7, name: 'Pass Team' });
     let passes = 1;

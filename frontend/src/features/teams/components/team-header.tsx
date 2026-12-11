@@ -80,6 +80,14 @@ export function TeamHeader({
   const items = leftItems(team);
   const passes = useMyBonusPasses(race.id);
   const passInUse = passes.reservedTeamIds.includes(team.id);
+  // The server lets a holder edit a team after registration closes only through a pass, and the
+  // first save reserves one (RegistrationAccess#via_pass?). A full race that is still open needs none.
+  const saveUsesPass =
+    staffState === 'none' &&
+    team.access.edit_team &&
+    !race.open_for_registration &&
+    !passInUse &&
+    passes.available > 0;
   return (
     <section aria-label={t('team.summary')} className="space-y-3">
       <FlagProgress
@@ -97,6 +105,7 @@ export function TeamHeader({
             <SuperBonusTicket available={passes.available} inUse={passInUse} />
           </div>
         )}
+        {saveUsesPass && <p className="text-sm text-navy/80">{t('bonusPass.saveUsesPass')}</p>}
         <p className="text-sm">{formatDate(race.race_datetime, race.time_zone)}</p>
         <p className="text-sm text-navy/70">
           {`${t('team.closes')} ${formatDeadline(race.registration_close, race.time_zone)}`}
