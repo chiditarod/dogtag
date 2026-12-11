@@ -44,8 +44,7 @@ describe Payments::ChargeTeam do
   end
 
   it "records the charge before the payment columns migration has run (deploy window)" do
-    legacy_columns = CompletedRequirement.column_names - %w[charge_id amount_cents refunded_at stripe_refund_id refunded_by_id]
-    allow(CompletedRequirement).to receive(:column_names).and_return(legacy_columns)
+    allow(CompletedRequirement).to receive(:payment_columns?).and_return(false)
     # Assigning a missing column would raise UnknownAttributeError after the card was charged.
     expect(CompletedRequirement).to receive(:new).with(hash_excluding(:charge_id, :amount_cents)).and_call_original
 

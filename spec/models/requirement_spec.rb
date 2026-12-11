@@ -96,8 +96,7 @@ describe Requirement do
 
     context "before the payment columns migration has run (deploy window)" do
       before do
-        legacy_columns = CompletedRequirement.column_names - %w[charge_id amount_cents refunded_at stripe_refund_id refunded_by_id]
-        allow(CompletedRequirement).to receive(:column_names).and_return(legacy_columns)
+        allow(CompletedRequirement).to receive(:payment_columns?).and_return(false)
       end
 
       it "still records the payment, with the charge only in the metadata" do

@@ -34,6 +34,11 @@ class CompletedRequirement < ApplicationRecord
   # as the audit trail. Team#completed_requirements and Requirement#completed? use this.
   scope :active, -> { where(reopened_at: nil) }
 
+  # False in the deploy window before AddPaymentColumnsToCompletedRequirements has run. Specs stub this, not
+  # column_names: Rails memoizes attributes_builder from column_names, so a stubbed column list that builds it
+  # makes later partial selects report the payment columns as loaded.
+  def self.payment_columns? = column_names.include?("charge_id")
+
   # todo: use postgres native json field type, here.
   serialize :metadata, coder: JSON
 

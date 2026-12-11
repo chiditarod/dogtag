@@ -81,7 +81,7 @@ class Requirement < ApplicationRecord
     # Deploy window: from the push until AddPaymentColumnsToCompletedRequirements has run, these columns do
     # not exist and assigning them raises UnknownAttributeError after the card was charged. The metadata
     # still carries both, and the migration's backfill copies them into the columns.
-    if CompletedRequirement.column_names.include?("charge_id")
+    if CompletedRequirement.payment_columns?
       attributes.merge!(:charge_id => metadata["charge_id"], :amount_cents => metadata["amount"])
     end
     cr = CompletedRequirement.new(attributes)
