@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 export const SEARCH_DEBOUNCE_MS = 300;
 
@@ -22,7 +22,9 @@ export function SearchBox({ value, onSearch, label, placeholder, id, className =
   const inputId = id ?? generatedId;
   // A new onSearch identity must not restart the debounce.
   const onSearchRef = useRef(onSearch);
-  onSearchRef.current = onSearch;
+  useLayoutEffect(() => {
+    onSearchRef.current = onSearch;
+  });
 
   useEffect(() => {
     // The value changed from outside: follow it.

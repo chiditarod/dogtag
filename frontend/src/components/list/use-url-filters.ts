@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 export type UrlChanges = Record<string, string | undefined>;
@@ -11,7 +11,9 @@ export type UrlChanges = Record<string, string | undefined>;
 export function useUrlFilters() {
   const [params, setSearchParams] = useSearchParams();
   const setParamsRef = useRef(setSearchParams);
-  setParamsRef.current = setSearchParams;
+  useLayoutEffect(() => {
+    setParamsRef.current = setSearchParams;
+  });
 
   /** undefined or '' deletes a key. A change to any key other than `page` also deletes `page`. */
   const setParams = useCallback((changes: UrlChanges) => {

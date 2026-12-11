@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { ZonedDateTimeInput } from '@/components/inputs/zoned-datetime-input';
@@ -71,7 +71,9 @@ export function PriceRowForm({ initial, suggested, others, race, onSave, onCance
 
   // The page's leave guard reads this; a form that closes (saved or cancelled) is clean again.
   const report = useRef(onDirtyChange);
-  report.current = onDirtyChange;
+  useLayoutEffect(() => {
+    report.current = onDirtyChange;
+  });
   useEffect(() => {
     report.current(dirty);
   }, [dirty]);
