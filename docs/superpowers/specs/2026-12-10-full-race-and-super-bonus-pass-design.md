@@ -140,7 +140,7 @@ The Ability rules, `Race#accepts_new_teams_from?`, `StaffTeamPermissions.questio
 |---|---|---|
 | `user_id` | FK users, not null | the holder |
 | `race_id` | FK races, not null | |
-| `granted_by_id` | FK users, not null | |
+| `granted_by_id` | FK users, nullable (`ON DELETE SET NULL`, so deleting a staff account keeps the history) | |
 | `note` | text | optional reason, staff only |
 | `team_id` | FK teams, nullable, `ON DELETE SET NULL` | the team it is reserved for or was used by |
 | `reserved_at` | datetime | |
