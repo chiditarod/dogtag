@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateSuperBonusPasses < ActiveRecord::Migration[8.0]
   def change
     create_table :super_bonus_passes do |t|
@@ -13,8 +15,10 @@ class CreateSuperBonusPasses < ActiveRecord::Migration[8.0]
       t.timestamps
     end
 
-    add_index :super_bonus_passes, [:user_id, :race_id]
-    add_index :super_bonus_passes, :team_id, unique: true, name: "index_super_bonus_passes_one_live_per_team",
-      where: "used_at IS NULL AND revoked_at IS NULL AND team_id IS NOT NULL"
+    add_index :super_bonus_passes, %i[user_id race_id]
+    add_index :super_bonus_passes, :team_id,
+              unique: true,
+              name: "index_super_bonus_passes_one_live_per_team",
+              where: "used_at IS NULL AND revoked_at IS NULL AND team_id IS NOT NULL"
   end
 end

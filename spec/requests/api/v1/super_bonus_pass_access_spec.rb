@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "spec_helper"
 require "stripe_mock"
 
@@ -72,7 +74,8 @@ describe "API v1 with a Super Bonus Pass", type: :request do
     end
 
     it "adds a racer and reserves the pass" do
-      person = { first_name: "Ada", last_name: "Pass", email: "ada-pass@example.com", phone: "312-555-0100", experience: 1 }
+      person = { first_name: "Ada", last_name: "Pass", email: "ada-pass@example.com", phone: "312-555-0100",
+                 experience: 1 }
       post "/api/v1/teams/#{team.id}/people", params: { person: person }, as: :json
 
       expect(response).to have_http_status(:created)
@@ -90,7 +93,7 @@ describe "API v1 with a Super Bonus Pass", type: :request do
     end
 
     it "saves answers and reserves the pass" do
-      answers = JSON.parse(File.read(Rails.root.join("spec/fixtures/files/valid_team_jsonform.json")))
+      answers = JSON.parse(Rails.root.join("spec/fixtures/files/valid_team_jsonform.json").read)
       put "/api/v1/teams/#{team.id}/questions", params: { answers: answers }, as: :json
 
       expect(response).to have_http_status(:ok)
@@ -131,7 +134,9 @@ describe "API v1 with a Super Bonus Pass", type: :request do
     let(:race) { FactoryBot.create(:full_race) }
     let!(:requirement) { FactoryBot.create(:payment_requirement_with_tier, race: race) }
     let!(:team) { FactoryBot.create(:team, :with_enough_people, user: holder, race: race) }
-    let(:params) { { requirement_id: requirement.id, stripe_token: stripe_helper.generate_card_token, stripe_email: holder.email } }
+    let(:params) do
+      { requirement_id: requirement.id, stripe_token: stripe_helper.generate_card_token, stripe_email: holder.email }
+    end
 
     before do
       StripeMock.start
@@ -154,7 +159,7 @@ describe "API v1 with a Super Bonus Pass", type: :request do
     end
 
     it "pays after registration closes" do
-      race.update_columns(registration_close: 1.day.ago, max_teams: 10)
+      race.update_columns(registration_close: 1.day.ago, max_teams: 10) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
       pass = grant(race)
 
       pay
@@ -204,7 +209,7 @@ describe "API v1 with a Super Bonus Pass", type: :request do
     end
 
     it "uses no pass while the race is open with places free" do
-      race.update_column(:max_teams, 10)
+      race.update_column(:max_teams, 10) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
       pass = grant(race)
 
       pay

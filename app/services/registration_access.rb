@@ -91,8 +91,7 @@ class RegistrationAccess
   end
 
   def pass_window?
-    now = Time.zone.now
-    race.registration_open <= now && now <= race.final_edits_close
+    Time.zone.now.between?(race.registration_open, race.final_edits_close)
   end
 
   def available_pass?

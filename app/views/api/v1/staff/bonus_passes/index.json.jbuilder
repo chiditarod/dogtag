@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 json.can_edit @can_edit
 json.races @races do |race|
   json.race do

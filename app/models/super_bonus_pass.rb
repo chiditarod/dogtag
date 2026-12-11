@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # One row per pass a staff member granted a user for a race. It lets the holder register one team fully
 # even when the race is full or registration has closed (until final_edits_close).
 #

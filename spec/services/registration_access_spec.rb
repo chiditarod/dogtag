@@ -183,7 +183,7 @@ RSpec.describe RegistrationAccess do
     end
 
     it "gives a finalized team nothing more" do
-      team.update_column(:finalized, true)
+      team.update_column(:finalized, true) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
       at(closes + 1.day) do
         expect(holder_access.allowed?(:edit_team)).to be(false)
         expect(holder_access.allowed?(:pay)).to be(false)
@@ -194,7 +194,7 @@ RSpec.describe RegistrationAccess do
     end
 
     it "does not work for a revoked or used pass" do
-      pass.update_columns(revoked_at: Time.zone.now)
+      pass.update_columns(revoked_at: Time.zone.now) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
       at(closes + 1.day) do
         expect(create_access.allowed?(:create_team)).to be(false)
         expect(holder_access.allowed?(:pay)).to be(false)
@@ -229,7 +229,7 @@ RSpec.describe RegistrationAccess do
       end
 
       it "returns nil when no pass is available any more" do
-        pass.update_columns(revoked_at: Time.zone.now)
+        pass.update_columns(revoked_at: Time.zone.now) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
         at(closes + 1.day) { expect(holder_access.reserve_pass!(team)).to be_nil }
       end
     end

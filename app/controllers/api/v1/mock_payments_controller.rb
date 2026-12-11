@@ -8,6 +8,7 @@ class Api::V1::MockPaymentsController < Api::V1::BaseController
     requirement = Requirement.find(params.expect(:requirement_id))
 
     return mock_error(:wrong_race, "wrong_race", :unprocessable_entity) if requirement.race_id != team.race_id
+
     access = RegistrationAccess.new(user: current_user, race: team.race, team:)
     return refused_payment(access.pay_refusal) unless access.allowed?(:pay)
     return mock_error(:already_paid, "already_paid", :conflict) if requirement.completed?(team)

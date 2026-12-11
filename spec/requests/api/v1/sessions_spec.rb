@@ -8,7 +8,7 @@ describe "API v1 sessions", type: :request do
       race = FactoryBot.create(:race)
       other_race = FactoryBot.create(:race)
       ended = FactoryBot.create(:race)
-      ended.update_columns(final_edits_close: 1.day.ago)
+      ended.update_columns(final_edits_close: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
       FactoryBot.create_list(:super_bonus_pass, 2, user:, race:)
       reserved = FactoryBot.create(:super_bonus_pass, :reserved, user:, race:)
       FactoryBot.create(:super_bonus_pass, :used, user:, race: other_race)

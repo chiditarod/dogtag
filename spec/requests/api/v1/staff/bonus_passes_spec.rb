@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "spec_helper"
 require "stripe_mock"
 
@@ -8,12 +10,12 @@ describe "API v1 staff bonus passes", type: :request do
   let(:path) { "/api/v1/staff/users/#{holder.id}/bonus_passes" }
   let(:grant) { { bonus_pass: { race_id: race.id, count: 2, note: "Late request" } } }
 
-  def query_count
+  def query_count(&)
     count = 0
     callback = lambda do |*, payload|
       count += 1 unless payload[:cached] || %w[SCHEMA TRANSACTION].include?(payload[:name])
     end
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &)
     count
   end
 
@@ -57,7 +59,8 @@ describe "API v1 staff bonus passes", type: :request do
       old_race = FactoryBot.create(:race, name: "Old Race")
       unrelated = FactoryBot.create(:race, name: "Unrelated Old")
       [old_race, unrelated].each do |r|
-        r.update_columns(registration_close: 3.days.ago, final_edits_close: 1.day.ago, race_datetime: race.race_datetime - 1.month)
+        r.update_columns(registration_close: 3.days.ago, final_edits_close: 1.day.ago, # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
+                         race_datetime: race.race_datetime - 1.month)
       end
       later = FactoryBot.create(:race, name: "Later Race", race_datetime: race.race_datetime + 1.month)
       FactoryBot.create(:super_bonus_pass, :revoked, user: holder, race: old_race, note: "n", granted_by: operator)
@@ -73,7 +76,7 @@ describe "API v1 staff bonus passes", type: :request do
       expect(json["races"][1]["race"].keys).to match_array(%w[id name final_edits_close time_zone])
       pass = json["races"][1]["passes"].first
       expect(pass).to include("id" => mine.id, "state" => "available", "note" => "Hi", "team" => nil,
-        "granted_by" => { "id" => operator.id, "name" => "Olive Operator" }, "revoked_by" => nil)
+                              "granted_by" => { "id" => operator.id, "name" => "Olive Operator" }, "revoked_by" => nil)
       reserved = json["races"][2]["passes"].first
       expect(reserved).to include("state" => "reserved", "granted_by" => nil)
       expect(reserved["team"]).to eq("id" => other.team_id, "name" => other.team.name)
@@ -202,21 +205,23 @@ describe "API v1 staff bonus passes", type: :request do
       let!(:team) { FactoryBot.create(:team, :with_enough_people, user: holder, race: requirement.race) }
 
       before do
-        requirement.race.update_columns(registration_close: 1.day.ago, final_edits_close: 1.week.from_now)
+        requirement.race.update_columns(registration_close: 1.day.ago, final_edits_close: 1.week.from_now) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
         StripeMock.start
       end
       after { StripeMock.stop }
 
       it "revoking its reserved pass makes the racer's payment answer 403 registration_closed" do
-        pass = FactoryBot.create(:super_bonus_pass, user: holder, race: requirement.race, team: team, reserved_at: Time.zone.now)
+        pass = FactoryBot.create(:super_bonus_pass, user: holder, race: requirement.race, team: team,
+                                                    reserved_at: Time.zone.now)
         delete "/api/v1/staff/bonus_passes/#{pass.id}"
         expect(response).to have_http_status(:ok)
 
         api_login(holder)
         expect(Stripe::Charge).not_to receive(:create)
         post "/api/v1/teams/#{team.id}/payments",
-          params: { requirement_id: requirement.id, stripe_token: stripe_helper.generate_card_token, stripe_email: holder.email },
-          as: :json
+             params: { requirement_id: requirement.id, stripe_token: stripe_helper.generate_card_token,
+                       stripe_email: holder.email },
+             as: :json
 
         expect(response).to have_http_status(:forbidden)
         expect(json["error"]).to eq(I18n.t("api.errors.registration_closed"))

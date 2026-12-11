@@ -53,10 +53,10 @@ class Team < ApplicationRecord
   # The Super Bonus Pass held for this team, if any. The foreign key nulls team_id when the team is
   # deleted; the hooks below also clear reserved_at on exactly the passes that were reserved for it.
   has_one :reserved_bonus_pass, -> { live }, class_name: "SuperBonusPass", dependent: nil
-  before_destroy :remember_reserved_bonus_pass_ids, prepend: true
-  after_destroy :release_reserved_bonus_passes
 
   before_validation :normalize_other_buddies
+  before_destroy :remember_reserved_bonus_pass_ids, prepend: true
+  after_destroy :release_reserved_bonus_passes
 
   scope :all_finalized,   -> { where('teams.finalized = ?', true) }
   scope :all_unfinalized, -> { where('teams.finalized IS NULL') }

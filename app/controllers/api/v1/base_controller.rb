@@ -72,7 +72,7 @@ class Api::V1::BaseController < ActionController::Base
     return unless access.via_pass?(:edit_team)
     return if access.reserve_pass!(team)
 
-    raise CanCan::AccessDenied.new(I18n.t("api.errors.registration_closed"))
+    raise CanCan::AccessDenied, I18n.t("api.errors.registration_closed")
   end
 
   # Renders { error:, errors: } where errors maps field => [short messages]. When `code` is

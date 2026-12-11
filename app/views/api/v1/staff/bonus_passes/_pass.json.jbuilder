@@ -1,4 +1,10 @@
-person = ->(user) { { id: user.id, name: [user.first_name, user.last_name].compact_blank.join(" ").presence || user.email } if user }
+# frozen_string_literal: true
+
+person = lambda do |user|
+  next nil unless user
+
+  { id: user.id, name: [user.first_name, user.last_name].compact_blank.join(" ").presence || user.email }
+end
 
 json.id pass.id
 json.state pass.state

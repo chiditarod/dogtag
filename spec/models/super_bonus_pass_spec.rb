@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "spec_helper"
 
 describe SuperBonusPass do
@@ -21,7 +23,7 @@ describe SuperBonusPass do
       pass = FactoryBot.create(:super_bonus_pass)
       reserved = FactoryBot.create(:super_bonus_pass, :reserved, user: pass.user, race: pass.race)
       used = FactoryBot.create(:super_bonus_pass, :used, user: pass.user, race: pass.race)
-      revoked = FactoryBot.create(:super_bonus_pass, :revoked, user: pass.user, race: pass.race)
+      FactoryBot.create(:super_bonus_pass, :revoked, user: pass.user, race: pass.race)
       FactoryBot.create(:super_bonus_pass, race: pass.race)
 
       expect(described_class.available).to contain_exactly(pass, described_class.last)
@@ -56,7 +58,7 @@ describe SuperBonusPass do
     it "refuses a stale copy of a pass that was used meanwhile" do
       pass = FactoryBot.create(:super_bonus_pass, :reserved)
       stale = described_class.find(pass.id)
-      pass.update_columns(used_at: Time.zone.now)
+      pass.update_columns(used_at: Time.zone.now) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
 
       expect(stale.revoke!(by: staff)).to eq(:already_final)
       expect(pass.reload).to have_attributes(revoked_at: nil, revoked_by_id: nil, state: "used")
@@ -154,7 +156,7 @@ describe SuperBonusPass do
       team, pass = reserved_team
       Timecop.freeze(zone.local(2027, 1, 15)) do
         FactoryBot.create(:finalized_team, race: race)
-        race.update_column(:max_teams, 2)
+        race.update_column(:max_teams, 2) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
         expect(team.finalize).to be(true)
       end
 
