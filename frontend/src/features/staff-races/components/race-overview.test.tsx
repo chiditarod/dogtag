@@ -28,6 +28,15 @@ async function open(race: StaffRace, roles?: string[]) {
 const card = (name: string) => screen.getByRole('region', { name });
 
 describe('staff race overview', () => {
+  it('says how far over the team limit the race is, and nothing at the limit', async () => {
+    const { unmount } = await open(staffRace({ over_limit_by: 1 }));
+    expect(screen.getByText('Over the team limit by 1')).toBeInTheDocument();
+    unmount();
+
+    await open(staffRace({ over_limit_by: 0 }));
+    expect(screen.queryByText(/Over the team limit/)).not.toBeInTheDocument();
+  });
+
   it('shows the header with the status, race day, and the actions', async () => {
     await open(staffRace({ id: 4 }));
 

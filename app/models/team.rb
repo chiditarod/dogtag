@@ -71,25 +71,39 @@ class Team < ApplicationRecord
     ! finalized
   end
 
-  # sets the finalization bits and triggers follow-up actions
-  # return nil if the team is not a candidate for finalization
+  # Sets the finalization bits and triggers follow-up actions. Auditors call this after every team,
+  # racer and answer write, so a team that is not a candidate returns before taking any lock. A
+  # candidate locks the race row first, so two teams finalizing at once cannot read the same free
+  # team number, and is re-checked under the lock so a concurrent finalize is noticed. The lock is
+  # FOR NO KEY UPDATE so it does not block the key-share lock that inserting a team takes on the
+  # race. Returns true when it finalized, nil if the team is not a candidate; raises if the save
+  # fails.
   def finalize
-    return nil if finalized
-    return nil unless ready_to_finalize?
+    reload
+    return nil if finalized || !ready_to_finalize?
 
-    self.notified_at = Time.zone.now
-    self.assigned_team_number = self.assigned_team_number || next_available_team_num
-    self.finalized = true
+    finalized_now = false
 
-    if self.save
-      Workers::TeamFinalizer.perform_async({'team_id' => self.id})
-      Rails.logger.info "Finalized Team: #{name} (id: #{id})"
-      true
-    else
-      msg = "Failed to finalize team: #{name}"
-      Rails.logger.error(msg)
-      raise StandardError, msg
+    Team.transaction do
+      race.lock!("FOR NO KEY UPDATE")
+      reload
+      next if finalized || !ready_to_finalize?
+
+      self.notified_at = Time.zone.now
+      self.assigned_team_number ||= next_available_team_num
+      self.finalized = true
+      finalize_hooks_under_lock
+
+      unless save
+        msg = "Failed to finalize team: #{name}"
+        Rails.logger.error(msg)
+        raise StandardError, msg
+      end
+      finalized_now = true
     end
+
+    after_finalize_commit if finalized_now
+    finalized_now || nil
   end
 
   # this removes the finalization bits from the team
@@ -236,6 +250,11 @@ class Team < ApplicationRecord
     picked
   end
 
+  # True when an admin or operator took a payment for this team (two queries).
+  def let_in_by_staff?
+    completed_requirements.includes(:user).any? { |cr| cr.user && Payments::ChargeTeam.staff_payer?(cr.user) }
+  end
+
   private
 
   def captain_must_be_on_team
@@ -248,6 +267,28 @@ class Team < ApplicationRecord
 
   def normalize_other_buddies
     self.other_buddies = other_buddies.to_s.strip.presence
+  end
+
+  # Super Bonus Pass teams are let in by a pass; overridden when passes exist.
+  def let_in_by_pass? = false
+
+  # Runs inside the race lock, before the save. Filled in by the Super Bonus Pass work.
+  def finalize_hooks_under_lock; end
+
+  def after_finalize_commit
+    Workers::TeamFinalizer.perform_async({ "team_id" => id })
+    Rails.logger.info "Finalized Team: #{name} (id: #{id})"
+    warn_if_over_limit
+  end
+
+  # Runs after the commit, so a failure here must not turn the caller's saved write into an error.
+  def warn_if_over_limit
+    over = Race.find(race_id).over_limit_by
+    return unless over.positive? && !let_in_by_staff? && !let_in_by_pass?
+
+    Rollbar.warning("Race #{race_id} is over its team limit by #{over} after team #{id} finalized")
+  rescue StandardError => e
+    Rails.logger.error("Over-limit check failed for team #{id}: #{e.class}: #{e.message}")
   end
 
   def next_available_team_num

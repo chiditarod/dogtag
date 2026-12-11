@@ -15,4 +15,20 @@ namespace :db do
         team.finalized ? "finalized" : "not finalized"].join("\t")
     end
   end
+
+  # Read-only. Run against a production dump before deploying the unique index on
+  # (race_id, assigned_team_number); the migration fails while this lists anything.
+  desc "List races where two teams share a team number; exits 1 if any (read-only)"
+  task duplicate_team_numbers: :environment do
+    duplicates = DuplicateTeamNumbers.call
+    if duplicates.empty?
+      puts "No duplicate team numbers."
+    else
+      duplicates.each do |row|
+        ids = row[:team_ids].join(", ")
+        puts "race #{row[:race_id]}: team number #{row[:assigned_team_number]} used by teams #{ids}"
+      end
+      exit 1
+    end
+  end
 end

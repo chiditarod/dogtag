@@ -59,6 +59,7 @@ export const en = {
   'staff.race.finalizedOf': '{n} of {max} finalized',
   'staff.race.finalized': '{n} finalized',
   'staff.race.onWaitlist': '{n} on waitlist',
+  'staff.race.overLimit': 'Over the team limit by {n}',
   'staff.race.money': 'Money collected',
   'staff.race.moneyCaption': 'After refunds',
   'staff.race.moneyDetail': 'Gross {gross} · Refunded {refunded}',

@@ -16,6 +16,7 @@ export function staffRaceSummary(overrides: Partial<StaffRaceSummary> = {}): Sta
     registration_status: 'open',
     featured: false,
     setup_problems: [],
+    over_limit_by: 0,
     teams: { finalized: 40, total: 52 },
     ...overrides,
   };

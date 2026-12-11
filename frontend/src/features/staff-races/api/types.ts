@@ -16,6 +16,8 @@ export interface StaffRaceSummary {
   /** The one race pinned as the headliner (shown first, with the countdown hero until it opens). */
   featured: boolean;
   setup_problems: string[];
+  /** Finalized teams beyond `max_teams` (staff can let teams in past the limit). */
+  over_limit_by: number;
   /** Counts of teams (the list has no `registering`; the full race adds it). */
   teams: { finalized: number; total: number };
 }

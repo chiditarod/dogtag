@@ -65,6 +65,9 @@ function TeamsCard({ race }: { race: StaffRace }) {
           ? t('staff.race.finalized', { n: finalized })
           : t('staff.race.finalizedOf', { n: finalized, max: race.max_teams })}
       </p>
+      {race.over_limit_by > 0 && (
+        <p className="text-sm font-semibold text-starText">{t('staff.race.overLimit', { n: race.over_limit_by })}</p>
+      )}
       {registering > 0 && (
         <p className="text-sm text-navy/70">
           {race.full

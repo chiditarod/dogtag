@@ -65,6 +65,7 @@ export function raceOverview(id: number) {
     max_teams: 100,
     registration_status: 'open',
     setup_problems: [],
+    over_limit_by: 0,
     people_per_team: 5,
     jsonform: null,
     classy_campaign_id: null,

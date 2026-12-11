@@ -42,7 +42,7 @@ describe "API v1 staff races", type: :request do
       expect(first["setup_problems"]).to eq(["No fee set up"])
       expect(second["teams"]).to eq("finalized" => 0, "total" => 0)
       expect(first.keys).to match_array(%w[id name race_datetime registration_open registration_close final_edits_close
-        time_zone max_teams registration_status teams setup_problems featured])
+        time_zone max_teams registration_status teams setup_problems featured over_limit_by])
     end
   end
 

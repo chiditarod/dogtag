@@ -436,6 +436,28 @@ describe Race do
     end
   end
 
+  describe "#over_limit_by" do
+    let(:race) { FactoryBot.create(:race, max_teams: 2) }
+
+    it "is 0 at the limit and the excess beyond it" do
+      2.times { FactoryBot.create(:finalized_team, race: race) }
+      expect(race.over_limit_by).to eq(0)
+      2.times { FactoryBot.create(:finalized_team, race: race) }
+      expect(race.over_limit_by).to eq(2)
+    end
+
+    it "reads the preloaded count" do
+      4.times { FactoryBot.create(:finalized_team, race: race) }
+      described_class.preload_registration_data([race])
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        expect(race.over_limit_by).to eq(2)
+      end
+      expect(queries).to be_empty
+    end
+  end
+
   describe '#full?' do
     before do
       @race = FactoryBot.create :race
