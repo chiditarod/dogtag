@@ -98,7 +98,12 @@ GEM
       sassc (>= 2.0.0)
     bootswatch-rails (3.3.5)
       railties (>= 3.1)
+    brakeman (8.1.1)
+      racc
     builder (3.3.0)
+    bundler-audit (0.9.3)
+      bundler (>= 1.2.0)
+      thor (~> 1.0)
     byebug (13.0.0)
       reline (>= 0.6.0)
     cancancan (3.6.1)
@@ -107,8 +112,6 @@ GEM
       i18n
       rake (>= 10.0.0)
       sshkit (>= 1.9.0)
-    codeclimate-test-reporter (1.0.7)
-      simplecov
     coffee-rails (5.0.0)
       coffee-script (>= 2.2.0)
       railties (>= 5.2.0)
@@ -448,6 +451,7 @@ GEM
       simplecov-html (~> 0.11)
       simplecov_json_formatter (~> 0.1)
     simplecov-html (0.13.2)
+    simplecov-lcov (0.9.0)
     simplecov_json_formatter (0.1.4)
     sprockets (3.7.5)
       base64
@@ -528,10 +532,11 @@ DEPENDENCIES
   bootsnap
   bootstrap-sass
   bootswatch-rails
+  brakeman
+  bundler-audit
   byebug
   cancancan (~> 3.0)
   capistrano
-  codeclimate-test-reporter
   coffee-rails
   commonmarker (~> 2.0)
   csv
@@ -568,6 +573,7 @@ DEPENDENCIES
   sidekiq-failures
   sidekiq-unique-jobs
   simplecov
+  simplecov-lcov
   simplecov_json_formatter (~> 0.1.4)
   stripe (~> 1.58.0)
   stripe-ruby-mock (~> 2.4.1)

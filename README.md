@@ -3,9 +3,9 @@ dogtag
 
 *dogtag is a Ruby on Rails application that registers user and teams for the annual [CHIditarod](http://chiditarod.org) urban shopping cart race and epic mobile food drive.  The code is 100% open-source, runs on Heroku, and has processed more than $100,000.*
 
-![Build Status](https://travis-ci.org/chiditarod/dogtag.svg?branch=master)
-[![Test Coverage](https://codeclimate.com/github/chiditarod/dogtag/badges/coverage.svg)](https://codeclimate.com/github/chiditarod/dogtag/coverage)
-[![Code Climate](https://codeclimate.com/github/chiditarod/dogtag.png)](https://codeclimate.com/github/chiditarod/dogtag)
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/chiditarod/dogtag/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/chiditarod/dogtag/tree/main)
+[![Static analysis](https://github.com/chiditarod/dogtag/actions/workflows/static-analysis.yml/badge.svg?branch=main)](https://github.com/chiditarod/dogtag/actions/workflows/static-analysis.yml)
+[![codecov](https://codecov.io/gh/chiditarod/dogtag/branch/main/graph/badge.svg)](https://codecov.io/gh/chiditarod/dogtag)
 
 Integrations
 --------
@@ -172,7 +172,7 @@ The Playwright suite needs the same three services. To run the whole stack in co
     docker-compose run web bundle exec rspec   # from within the container
     bundle exec rspec                          # or from the console
 
-    bin/check                                  # quiet run of rspec, vitest, tsc and the SPA build
+    bin/check                                  # quiet run of lint (rubocop, brakeman, eslint), rspec, vitest, tsc and the SPA build
     bin/check e2e                              # Playwright (needs db, redis, mailpit running)
 
 ### Mailpit

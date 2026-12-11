@@ -1,0 +1,114 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "6c068d182037ef3c43c98a8a6667ad15cb80610246aa193a47c5239e01a943c1",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/completed_requirement.rb",
+      "line": 93,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "where(\"#{payment_status_sql} = ?\", status.to_s)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "CompletedRequirement",
+        "method": "with_payment_status"
+      },
+      "user_input": "payment_status_sql",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "Reviewed: interpolates payment_status_sql, a fixed SQL fragment built by the model; its only dynamic values go through connection.quote."
+    },
+    {
+      "warning_type": "Remote Code Execution",
+      "warning_code": 25,
+      "fingerprint": "7a913f01aed67265a7d9332226fb17e99fa54ecc4e08d6d846229baeb04db51f",
+      "check_name": "Deserialize",
+      "message": "Use of `Marshal.load` may be dangerous",
+      "file": "app/workers/workers/common.rb",
+      "line": 23,
+      "link": "https://brakemanscanner.org/docs/warning_types/unsafe_deserialization",
+      "code": "Marshal.load(Marshal.dump({}))",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Workers::Common",
+        "method": "perform"
+      },
+      "user_input": null,
+      "confidence": "Weak",
+      "cwe_id": [
+        502
+      ],
+      "note": "Reviewed: Marshal.load(Marshal.dump(job)) is an in-process deep copy, never of external input."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "a20f34d2d8a528d5ac2d5ec78ca74fcf7eb974b02f39b9c5eecddb1e57222e27",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/services/payments/queue_refund_batch.rb",
+      "line": 67,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "CompletedRequirement.joins(:requirement).select(\"completed_requirements.*\", \"#{CompletedRequirement.payment_status_sql} AS payment_status\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Payments::QueueRefundBatch",
+        "method": "self.payments_by_id"
+      },
+      "user_input": "CompletedRequirement.payment_status_sql",
+      "confidence": "High",
+      "cwe_id": [
+        89
+      ],
+      "note": "Reviewed: same fixed payment_status_sql fragment; ids are validated integers."
+    },
+    {
+      "warning_type": "Remote Code Execution",
+      "warning_code": 130,
+      "fingerprint": "b2ef9ca037e09c20a8a7b7aec14bd62b16fb830e3723adf3b6936529ed347bde",
+      "check_name": "Ruby2Shell",
+      "message": "Ruby 3.4.8 has a critical remote code execution vulnerability (CVE-2026-132825). Upgrade to Ruby 3.4.13 or later",
+      "file": ".ruby-version",
+      "line": 1,
+      "link": "https://www.ruby-lang.org/en/news/2026/11/18/multiple-vulnerabilities-in-regexp-and-string/",
+      "code": null,
+      "render_path": null,
+      "location": null,
+      "user_input": null,
+      "confidence": "High",
+      "cwe_id": [
+        122,
+        125,
+        787
+      ],
+      "note": "Deferred, not dismissed: upgrade Ruby 3.4.8 to 3.4.13 or later (CVE-2026-132825). Remove this entry when upgraded."
+    },
+    {
+      "warning_type": "Unmaintained Dependency",
+      "warning_code": 120,
+      "fingerprint": "d84924377155b41e094acae7404ec2e521629d86f97b0ff628e3d1b263f8101c",
+      "check_name": "EOLRails",
+      "message": "Support for Rails 8.0.5.2 ended on 2026-11-07",
+      "file": "Gemfile.lock",
+      "line": 303,
+      "link": "https://brakemanscanner.org/docs/warning_types/unmaintained_dependency/",
+      "code": null,
+      "render_path": null,
+      "location": null,
+      "user_input": null,
+      "confidence": "High",
+      "cwe_id": [
+        1104
+      ],
+      "note": "Deferred, not dismissed: Rails 8.0 support ended 2026-11-07; plan the Rails upgrade. Remove this entry when upgraded."
+    }
+  ],
+  "brakeman_version": "8.1.1"
+}

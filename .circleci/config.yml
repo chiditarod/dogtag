@@ -1,9 +1,8 @@
 # https://circleci.com/docs/2.0/language-ruby/
 version: 2.1
 orbs:
-  ruby: circleci/ruby@2.6.0
   node: circleci/node@6.3.0
-  browser-tools: circleci/browser-tools@1.4.8
+  codecov: codecov/codecov@6
 
 references:
   restore: &restore
@@ -52,10 +51,14 @@ jobs:
           command: npm --prefix frontend ci
       - run:
           name: Typecheck registration SPA
-          command: cd frontend && npx --no-install tsc --noEmit
+          command: npm --prefix frontend run typecheck
       - run:
-          name: Run registration SPA unit tests (Vitest)
-          command: npm --prefix frontend test -- --run
+          # Fails under the thresholds in frontend/vitest.config.ts.
+          name: Run registration SPA unit tests with coverage (Vitest)
+          command: npm --prefix frontend run test:coverage
+      - codecov/upload:
+          files: frontend/coverage/lcov.info
+          flags: frontend
 
   test:
     parallelism: 4
@@ -90,6 +93,11 @@ jobs:
       - run:
           name: Run RSpec (Smarter Testing)
           command: circleci testsuite run "rspec"
+      # Each node uploads its share (.simplecov writes coverage/lcov.info);
+      # Codecov merges the 4 parts per commit.
+      - codecov/upload:
+          files: coverage/lcov.info
+          flags: backend
       - <<: *save
 
   integration:

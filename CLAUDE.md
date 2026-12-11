@@ -31,7 +31,7 @@ bin/rails server | console | db:migrate | db:seed | db:reset
 RAILS_ENV=test bundle exec rails db:migrate
 bundle exec sidekiq -C ./config/sidekiq.yml
 bundle exec rspec [path[:line]]            # there is no bin/rspec
-bin/check [rspec|frontend|build|e2e]       # preferred: quiet summary, logs in tmp/check/
+bin/check [lint|rspec|frontend|build|e2e]  # preferred: quiet summary, logs in tmp/check/
 npm test                                   # Playwright; npx playwright test tests/spa for the SPA suite
 npm --prefix frontend run dev|build|test   # dev server :5173 proxies /api to :3000
 bundle exec rake db:normalize:emails[_check]
@@ -196,6 +196,14 @@ Optional: `FEEDBACK_EMAIL` (default `registration@chiditarod.org`), `REFUND_BATC
 - Migrations with this deploy shape so far: `people.instagram`/`tiktok`, `people.zipcode` drop (#329; until migrated every person write fails `NotNullViolation` because the column was NOT NULL), `team_buddies`/`other_buddies`/`collaborating`, `captain_id`, payment columns, `reopened_at`.
 - Payment-columns migration: until it runs, `Requirement#complete` writes only metadata (it checks `CompletedRequirement.payment_columns?`; specs stub that, never `column_names`, because Rails memoizes `attributes_builder` from `column_names` and a stubbed list leaks into later partial selects, an order-dependent failure) and `#refunded?`/`#charge_id` fall back to metadata, so payments and checklists keep working; refunds and the staff API fail. A payment recorded by a pre-migration dyno after the migration has blank columns (listed `not_refundable`): restart right after migrating, and if one slipped in, rerun the idempotent backfill: `heroku run rails runner 'require Rails.root.join("db/migrate/20261124062730_add_payment_columns_to_completed_requirements").to_s; AddPaymentColumnsToCompletedRequirements.new.backfill_payment_columns'`.
 
+## Code quality gates
+
+- Ruby lint: `bundle exec rubocop` (`.rubocop.yml`, Ruby 3.4, rubocop-rails, double quotes, `Metrics` off). Existing offenses are parked per file in `.rubocop_todo.yml`; fix a file's offenses and delete its line, never add one. Regenerate only to shrink: `rubocop --auto-gen-config --auto-gen-only-exclude --exclude-limit 10000 --no-offense-counts --no-auto-gen-timestamp`.
+- Security: `bundle exec brakeman` reads `config/brakeman.ignore`; each entry has a reviewed `note`. The Ruby 3.4.8 CVE and Rails 8.0 end-of-life entries are deferred upgrades, not dismissed: delete them when upgraded. `bundle exec bundle-audit check --update` is advisory in CI (existing advisories) until Dependabot clears them.
+- Frontend lint: `npm --prefix frontend run lint` (flat `eslint.config.js`: typescript-eslint, react-hooks, jsx-a11y) with `--max-warnings 30`. The warnings are legacy patterns (stable-identity refs, focus-on-open dialogs, backdrop clicks); lower the cap as you fix them, never raise it. No Prettier: the code was never formatted with it.
+- Coverage: `.simplecov` (branch coverage; lcov for Codecov, since Codecov cannot parse SimpleCov JSON; no minimum because rspec runs on 4 nodes). Vitest: `npm --prefix frontend run test:coverage` fails under the thresholds in `frontend/vitest.config.ts`. Codecov (`codecov.yml`: project may not drop more than 0.5%, patch 85%, flags `backend`/`frontend`) merges the uploads from CircleCI, which needs `CODECOV_TOKEN` in the project's environment variables.
+- Where it runs: lint, Brakeman, audits and CodeQL are GitHub Actions (`.github/workflows/`, free for public repos); rspec, Vitest and Playwright stay on CircleCI.
+
 ## Yearly Launch Checklist
 
 The 2026 production runbook is `docs/runbooks/2026-production-launch.md`; copy it for the next year.
@@ -231,4 +239,4 @@ The 2026 production runbook is `docs/runbooks/2026-production-launch.md`; copy i
 1. **`stripe` gem (~> 1.58.0)** is from ~2017; move to stripe-ruby v10+ (touches `lib/stripe_helper.rb` and payment code; test with `stripe-ruby-mock`).
 2. **`coffee-rails`**: migrate `app/assets/javascripts/` to ES6, then drop the gem.
 3. **`sass-rails` (~> 5.0)**: consider cssbundling-rails, Propshaft or Dart Sass.
-4. **Dependabot PRs to close, not merge:** `codeclimate-test-reporter` 1.0.9 (pins `simplecov <= 0.13`) and the `stripe` 18 / `stripe-ruby-mock` 2.5 jump (item 1). Routine bumps: `bundle update --minor --conservative <gems>` (Rails gems are pinned `~> 8.0.0` and move together).
+4. **Dependabot PRs to close, not merge:** the `stripe` 18 / `stripe-ruby-mock` 2.5 jump (item 1). Routine bumps: `bundle update --minor --conservative <gems>` (Rails gems are pinned `~> 8.0.0` and move together).

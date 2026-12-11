@@ -1,0 +1,36 @@
+# Coverage gates, enforced as GitHub status checks on pull requests.
+# Backend (rspec, 4 CircleCI nodes) and frontend (Vitest) upload separately;
+# Codecov merges the parts of each flag.
+coverage:
+  status:
+    project:
+      default:
+        target: auto      # no PR may lower overall coverage...
+        threshold: 0.5%   # ...by more than half a point
+    patch:
+      default:
+        target: 85%       # new and changed lines must be well covered
+        threshold: 5%
+
+flag_management:
+  default_rules:
+    carryforward: false
+  individual_flags:
+    - name: backend
+      paths:
+        - app/
+        - lib/
+    - name: frontend
+      paths:
+        - frontend/src/
+
+comment:
+  layout: "condensed_header, diff, flags, files"
+  require_changes: true
+
+ignore:
+  - "spec/"
+  - "tests/"
+  - "db/"
+  - "config/"
+  - "frontend/src/test/"
