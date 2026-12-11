@@ -24,3 +24,14 @@ Rails.configuration.stripe = {
 }
 
 Stripe.api_key = Rails.configuration.stripe[:secret_key]
+
+# stripe 1.58 waits 30 s to connect and 80 s to read by default, far past Unicorn's worker timeout
+# (config/unicorn.rb), so a worker waiting on a slow charge could be killed after Stripe had charged the card
+# but before anything was recorded. Fail a slow call inside that budget instead, so the app sees the error and
+# keeps the charge attempt (Payments::ChargeTeam) for the next payment to replay.
+Stripe.open_timeout = 5
+Stripe.read_timeout = 10
+
+# Retry a dropped connection or timeout once. stripe-ruby resends the same Idempotency-Key header on the retry
+# (ours for charges and refunds, a generated one for other POSTs), so a retry never charges or refunds twice.
+Stripe.max_network_retries = 1
