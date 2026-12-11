@@ -27,6 +27,7 @@ json.staff_team do
   else
     json.account_holder nil
   end
+  json.account_holder_bonus_passes @bonus_passes
   json.sent_emails_count @sent_emails_count
   json.payments @payments do |payment|
     json.id payment.id

@@ -19,6 +19,7 @@ function serve(initial: StaffUser, viewerRoles = ['admin']) {
     http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
     http.get('/api/v1/me', () => HttpResponse.json({ user: { ...me, roles: viewerRoles } })),
     http.get('/api/v1/staff/users', () => HttpResponse.json(emptyUsers)),
+    http.get(`/api/v1/staff/users/${initial.id}/bonus_passes`, () => HttpResponse.json({ can_edit: true, races: [] })),
     http.get(`/api/v1/staff/users/${initial.id}`, () =>
       deleted ? HttpResponse.json({ error: 'Not found', errors: {} }, { status: 404 }) : HttpResponse.json({ user: current }),
     ),
@@ -49,6 +50,11 @@ const back = () => screen.getByRole('link', { name: '‹ Users' });
 const dialog = () => screen.queryByRole('dialog', { name: t('staff.discard.title') });
 
 describe('staff user page', () => {
+  it('shows the Super Bonus Passes card', async () => {
+    await open(staffUser());
+    expect(await screen.findByRole('region', { name: t('staff.bonusPasses.heading') })).toBeInTheDocument();
+  });
+
   it('shows the header with the back link, email and account month', async () => {
     await open(staffUser());
     expect(back()).toHaveAttribute('href', '/register/staff/users');
@@ -260,6 +266,7 @@ describe('staff user page delete refusal', () => {
       http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
       http.get('/api/v1/me', () => HttpResponse.json({ user: { ...me, roles: ['admin'] } })),
       http.get('/api/v1/staff/users', () => HttpResponse.json(emptyUsers)),
+      http.get('/api/v1/staff/users/1/bonus_passes', () => HttpResponse.json({ can_edit: true, races: [] })),
       http.get('/api/v1/staff/users/1', () => HttpResponse.json({ user: staffUser({ delete_blocker: blocker }) })),
       http.delete('/api/v1/staff/users/1', () => {
         blocker = 'Made refunds, which are kept as a record.';

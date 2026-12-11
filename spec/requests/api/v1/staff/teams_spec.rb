@@ -58,7 +58,7 @@ describe "API v1 staff team", type: :request do
       body = json["staff_team"]
       expect(body.keys).to match_array(%w[id race_id finalized team_number new_team new_team_overridden new_team_setting
                                           computed_new_team years_raced collaborating racing_with captain captain_inferred
-                                          account_holder sent_emails_count payments can])
+                                          account_holder account_holder_bonus_passes sent_emails_count payments can])
       expect(body).to include("id" => team.id, "race_id" => race.id, "finalized" => false, "collaborating" => true,
         "sent_emails_count" => 2, "captain_inferred" => false, "new_team_overridden" => false, "new_team_setting" => "auto")
       expect(body["racing_with"]).to eq(team.reload.racing_with_names)
@@ -78,6 +78,19 @@ describe "API v1 staff team", type: :request do
       expect(body["can"].keys).to match_array(%w[update_team set_captain add_racers edit_racers remove_racers edit_questions
                                                  delete_team take_payment set_new_team view_emails view_payments])
       expect(body["can"]).to include("take_payment" => true, "set_new_team" => true, "view_emails" => true, "view_payments" => true)
+    end
+
+    it "counts the account holder's passes for the race that can still be used" do
+      other_race = FactoryBot.create(:race)
+      FactoryBot.create(:super_bonus_pass, user: owner, race: race)
+      FactoryBot.create(:super_bonus_pass, :reserved, user: owner, race: race)
+      FactoryBot.create(:super_bonus_pass, :used, user: owner, race: race)
+      FactoryBot.create(:super_bonus_pass, :revoked, user: owner, race: race)
+      FactoryBot.create(:super_bonus_pass, user: owner, race: other_race)
+      FactoryBot.create(:super_bonus_pass, race: race)
+      api_login(FactoryBot.create(:operator_user))
+      get "/api/v1/staff/teams/#{team.id}"
+      expect(json["staff_team"]["account_holder_bonus_passes"]).to eq(2)
     end
 
     it "gives a team with no captain a null captain" do
