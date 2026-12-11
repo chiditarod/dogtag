@@ -1,0 +1,65 @@
+# Staff view of one user's Super Bonus Passes: list, grant (1-5 at once) and revoke.
+class Api::V1::Staff::BonusPassesController < Api::V1::Staff::BaseController
+  MAX_GRANT = 5
+
+  before_action -> { authorize!(:read, SuperBonusPass) }, only: [:index]
+  before_action -> { authorize!(:create, SuperBonusPass) }, only: [:create]
+  before_action -> { authorize!(:destroy, SuperBonusPass) }, only: [:destroy]
+
+  def index
+    @user = User.find(params[:user_id])
+    load_races
+  end
+
+  def create
+    @user = User.find(params[:user_id])
+    attrs = params.expect(bonus_pass: [:race_id, :count, :note])
+    race = Race.find_by(id: attrs[:race_id])
+    count = Integer(attrs[:count].to_s, exception: false)
+
+    errors = {}
+    errors[:count] = [t_error("pass_count_range")] unless count&.between?(1, MAX_GRANT)
+    errors[:race_id] = [t_error(race ? "pass_race_over" : "pass_race_missing")] if race.nil? || race.final_edits_close <= Time.zone.now
+    return render_failure("invalid", errors) if errors.any?
+
+    SuperBonusPass.transaction do
+      count.times do
+        SuperBonusPass.create!(user: @user, race: race, note: attrs[:note].presence, granted_by: current_user)
+      end
+    end
+    load_races
+    render :index, status: :created
+  end
+
+  def destroy
+    pass = SuperBonusPass.find(params[:id])
+    @user = pass.user
+    result = pass.revoke!(by: current_user)
+    return render_failure(t_error(result == :already_final ? "pass_already_final" : "pass_in_use_by_paid_team"), {}, code: result) unless result == :ok
+
+    load_races
+    render :index
+  end
+
+  private
+
+  def t_error(key)
+    I18n.t("api.errors.#{key}")
+  end
+
+  def render_failure(message, errors, code: nil)
+    body = { error: message, errors: errors.transform_keys(&:to_s), can_edit: can?(:create, SuperBonusPass) }
+    body[:code] = code.to_s if code
+    render json: body, status: :unprocessable_entity
+  end
+
+  # Races still open to final edits plus any race the user has a pass for, by race date.
+  def load_races
+    passes = SuperBonusPass.where(user_id: @user.id).includes(:team, :granted_by, :revoked_by).order(:id).to_a
+    by_race = passes.group_by(&:race_id)
+    @races = Race.where("final_edits_close > ? OR id IN (?)", Time.zone.now, by_race.keys.presence || [0])
+      .order(:race_datetime, :id).to_a
+    @passes_by_race = by_race
+    @can_edit = can?(:create, SuperBonusPass)
+  end
+end
