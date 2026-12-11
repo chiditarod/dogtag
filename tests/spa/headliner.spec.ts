@@ -4,8 +4,8 @@ import { seed, type Seed } from '../helpers/seed';
 
 /**
  * Headliner: a pinned race that has not opened gets the big countdown hero above the list, other
- * upcoming races get a small countdown, the page flips to the ordinary list when the race opens
- * (no reload), and staff can pin a different race.
+ * upcoming races get a small countdown, the page flips by itself when the race opens (no reload) to a
+ * full-width banner over an "Other races" list, and staff can pin a different race.
  */
 
 interface Credentials {
@@ -114,13 +114,31 @@ test.describe('SPA headliner countdown', () => {
     await expect(hero(page, c.headliner_name)).toBeVisible();
 
     // No reload: the countdown reaches zero, asks the server, and the page changes.
-    await expect(hero(page, c.headliner_name)).toBeHidden({ timeout: 120_000 });
+    // (The banner is a region with the same name, so wait for the countdown itself to go.)
+    const countdown = hero(page, c.headliner_name).getByRole('timer', { name: 'Time until registration opens' });
+    await expect(countdown).toBeHidden({ timeout: 120_000 });
 
-    const headliner = tile(page, c.headliner_name);
-    await expect(headliner.getByText('Headliner', { exact: true })).toBeVisible();
-    await expect(headliner.getByRole('link', { name: 'Start a team' })).toBeVisible();
-    const headings = page.getByRole('heading', { level: 2 }).filter({ hasText: c.short_id });
-    expect((await headings.allTextContents())[0]).toBe(c.headliner_name);
+    // The opened headliner becomes a full-width banner, with no "Headliner" label, and the list
+    // below it is headed "Other races".
+    const banner = hero(page, c.headliner_name);
+    await expect(banner).toBeVisible();
+    await expect(banner.getByText('Headliner', { exact: true })).toHaveCount(0);
+    await expect(banner.getByRole('link', { name: 'Start a team' })).toBeVisible();
+    await expect(tile(page, c.headliner_name)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Other races' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose your race' })).toHaveCount(0);
+
+    await test.step('The banner is wider than a race tile', async () => {
+      const wide = await banner.boundingBox();
+      const other = await tile(page, c.open_name).boundingBox();
+      expect(wide && other && wide.width > other.width * 1.4).toBe(true);
+    });
+
+    await test.step('It fits a 320px screen with no sideways scroll', async () => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await expect(banner.getByRole('heading', { level: 2 })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    });
   });
 
   test('staff can pin another race, which unpins the first', async ({ page }) => {

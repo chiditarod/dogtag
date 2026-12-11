@@ -198,23 +198,50 @@ describe('RaceList', () => {
       expect(screen.queryByRole('timer', { name: t('races.headliner.timerLabel') })).toBeNull();
     });
 
-    it('lists an open headliner first with a Headliner badge and no hero', async () => {
+    it('shows an open headliner as a banner above the list, with no label, no countdown and no tile', async () => {
       mockRaces(
         buildRace({ id: 2, name: 'The Headliner', featured: true }),
         buildRace({ id: 1, name: 'Other race' }),
       );
       renderApp('/');
 
-      await screen.findByText('The Headliner');
-      const list = screen.getByText('The Headliner').closest('ul')!;
-      expect(within(list).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-        'The Headliner',
-        'Other race',
-      ]);
-      const card = screen.getByText('The Headliner').closest('li')!;
-      expect(within(card).getByText(t('races.headliner.badge'))).toBeInTheDocument();
-      expect(within(screen.getByText('Other race').closest('li')!).queryByText(t('races.headliner.badge'))).toBeNull();
+      const banner = await screen.findByRole('region', { name: 'The Headliner' });
+      expect(within(banner).getByText(t('races.open'))).toBeInTheDocument();
+      expect(within(banner).getByRole('link', { name: t('races.start') })).toHaveAttribute('href', '/register/races/2/teams/new');
+      expect(within(banner).getByRole('link', { name: t('races.whoRegistered') })).toBeInTheDocument();
+      expect(screen.queryByText(t('races.headliner.badge'))).toBeNull();
       expect(screen.queryByRole('timer')).toBeNull();
+      const list = screen.getByText('Other race').closest('ul')!;
+      expect(within(list).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Other race']);
+      expect(screen.getByRole('heading', { name: t('races.otherHeading') })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: t('races.heading') })).toBeNull();
+    });
+
+    it('shows the banner alone, with no list heading, when the headliner is the only race', async () => {
+      mockRaces(buildRace({ name: 'The Headliner', featured: true }));
+      renderApp('/');
+
+      await screen.findByRole('region', { name: 'The Headliner' });
+      expect(screen.queryByRole('heading', { name: t('races.otherHeading') })).toBeNull();
+      expect(screen.queryByRole('heading', { name: t('races.heading') })).toBeNull();
+      expect(screen.queryByText(t('races.empty'))).toBeNull();
+    });
+
+    it('keeps the banner for a closed headliner, without a start link', async () => {
+      mockRaces(
+        buildRace({
+          name: 'The Headliner',
+          featured: true,
+          open_for_registration: false,
+          registration_status: 'closed',
+        }),
+        buildRace({ id: 5, name: 'Other race' }),
+      );
+      renderApp('/');
+
+      const banner = await screen.findByRole('region', { name: 'The Headliner' });
+      expect(within(banner).getByText(t('races.closed'))).toBeInTheDocument();
+      expect(within(banner).queryByRole('link', { name: t('races.start') })).toBeNull();
     });
 
     it('shows no hero and no badge when no race is featured', async () => {
