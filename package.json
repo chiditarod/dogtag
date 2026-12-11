@@ -27,7 +27,7 @@
     "@playwright/test": "^1.40.0",
     "@types/dotenv": "^6.1.1",
     "@types/mailparser": "3.9.0",
-    "@types/node": "^20.10.0",
+    "@types/node": "^26.6.11",
     "dotenv": "^17.2.3",
     "imapflow": "2.12.1",
     "mailparser": "3.14.5",
