@@ -15,7 +15,8 @@ describe "Kept locale keys" do
       charges.already_paid charges.in_progress charges.duplicate_charge
       charges.not_payable charges.wrong_race charges.no_active_price charges.unable_to_get_customer
       teams.destroy.has_payments people.destroy.team_complete
-      api.errors.registration_closed api.errors.race_full api.errors.invalid_buddies api.errors.buddies_need_collaborating
+      api.errors.registration_closed api.errors.race_full api.errors.invalid_buddies
+      api.errors.buddies_need_collaborating
       api.errors.person_not_on_team api.errors.current_password_incorrect api.errors.reset_login_failed
       at global_questions
       user_mailer.registration_reminder.heading user_mailer.email_changed_email.subject

@@ -1,49 +1,55 @@
+# frozen_string_literal: true
+
 require "spec_helper"
+
+# Makes two finalizing threads reach the number lookup together, so a missing lock shows up as
+# duplicate numbers. Waits only briefly: with the lock, the second thread cannot arrive until the
+# first has committed.
+module FinalizeBarrier
+  class << self
+    attr_accessor :active, :arrivals
+
+    def wait_for_peer
+      return unless active
+
+      arrivals << true
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.5
+      sleep(0.01) while arrivals.size < 2 && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+    end
+  end
+
+  def next_available_team_num
+    number = super
+    FinalizeBarrier.wait_for_peer
+    number
+  end
+  private :next_available_team_num
+end
+
+# Makes two threads reserving a pass reach the write together. With the race lock the second
+# cannot arrive until the first has committed, so the wait times out and only one gets the pass.
+module ReserveBarrier
+  class << self
+    attr_accessor :active, :arrivals
+
+    def wait_for_peer
+      return unless active
+
+      arrivals << true
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.5
+      sleep(0.01) while arrivals.size < 2 && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+    end
+  end
+
+  def update!(*)
+    ReserveBarrier.wait_for_peer
+    super
+  end
+end
 
 # Commits its rows (threads need their own connections), so it removes them by id afterwards.
 describe "Team#finalize under a race lock", type: :model do
   self.use_transactional_tests = false
-
-  # Makes two finalizing threads reach the number lookup together, so a missing lock shows up as
-  # duplicate numbers. Waits only briefly: with the lock, the second thread cannot arrive until the
-  # first has committed.
-  module FinalizeBarrier
-    class << self
-      attr_accessor :active, :arrivals
-
-      def wait_for_peer
-        return unless active
-
-        arrivals << true
-        deadline = Time.now + 1.5
-        sleep(0.01) while arrivals.size < 2 && Time.now < deadline
-      end
-    end
-
-    def next_available_team_num
-      number = super
-      FinalizeBarrier.wait_for_peer
-      number
-    end
-    private :next_available_team_num
-  end
-
-  # Makes two threads reserving a pass reach the write together. With the race lock the second
-  # cannot arrive until the first has committed, so the wait times out and only one gets the pass.
-  module ReserveBarrier
-    class << self
-      attr_accessor :active, :arrivals
-    end
-
-    def update!(*)
-      if ReserveBarrier.active
-        ReserveBarrier.arrivals << true
-        deadline = Time.now + 1.5
-        sleep(0.01) while ReserveBarrier.arrivals.size < 2 && Time.now < deadline
-      end
-      super
-    end
-  end
 
   let(:race) { FactoryBot.create(:race, name: "Race lock #{SecureRandom.hex(4)}", people_per_team: 2, max_teams: 5) }
 
@@ -91,6 +97,52 @@ describe "Team#finalize under a race lock", type: :model do
     expect(numbers.compact.uniq.size).to eq(2)
   end
 
+  # Holds a row lock on the race from a second connection until the block returns.
+  def holding_race_lock(mode)
+    locked = Queue.new
+    release = Queue.new
+    holder = Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        Race.transaction do
+          Race.lock(mode).find(@race_id)
+          locked << true
+          release.pop
+        end
+      end
+    end
+    locked.pop
+    yield
+  ensure
+    release << true
+    holder.join
+  end
+
+  # Runs the block with a short lock timeout, so waiting on a held lock raises instead of hanging.
+  def with_short_lock_timeout(&)
+    Team.transaction do
+      Team.connection.execute("SET LOCAL lock_timeout = '300ms'")
+      yield
+    end
+  end
+
+  it "takes no race lock for a team that cannot finalize" do
+    incomplete = FactoryBot.create(:team, race: race)
+    @team_ids << incomplete.id
+    @user_ids << incomplete.user_id
+
+    holding_race_lock("FOR UPDATE") do
+      expect(with_short_lock_timeout { incomplete.finalize }).to be_nil
+    end
+  end
+
+  it "does not wait on the key-share lock a team insert takes on the race" do
+    team = ready_team
+
+    holding_race_lock("FOR KEY SHARE") do
+      expect(with_short_lock_timeout { team.finalize }).to be(true)
+    end
+  end
+
   it "keeps its number when re-finalized" do
     team = ready_team
     expect(team.finalize).to be(true)
@@ -121,7 +173,7 @@ describe "Team#finalize under a race lock", type: :model do
 
   describe "the over-limit alert" do
     before do
-      race.update_column(:max_teams, 1)
+      race.update_column(:max_teams, 1) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
       allow(Rollbar).to receive(:warning)
     end
 
@@ -143,6 +195,18 @@ describe "Team#finalize under a race lock", type: :model do
       )
     end
 
+    it "logs instead of raising when the alert itself fails" do
+      allow(Rollbar).to receive(:warning).and_raise(StandardError, "rollbar down")
+      allow(Rails.logger).to receive(:error)
+      expect(ready_team.finalize).to be(true)
+      second = ready_team
+      pay(second, FactoryBot.create(:user))
+
+      expect(second.finalize).to be(true)
+      expect(second.reload.finalized).to be(true)
+      expect(Rails.logger).to have_received(:error).with(a_string_including("team #{second.id}", "rollbar down"))
+    end
+
     it "stays quiet at the limit" do
       expect(ready_team.finalize).to be(true)
       expect(Rollbar).not_to have_received(:warning)
@@ -159,7 +223,7 @@ describe "Team#finalize under a race lock", type: :model do
   end
 
   it "gives one Super Bonus Pass to exactly one of two teams reserving at once" do
-    race.update_column(:max_teams, 0)
+    race.update_column(:max_teams, 0) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
     holder = FactoryBot.create(:user)
     @user_ids << holder.id
     teams = Array.new(2) do

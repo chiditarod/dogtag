@@ -105,6 +105,8 @@ export interface TeamAccess {
   set_captain: boolean;
   edit_questions: boolean;
   pay: boolean;
+  /** Time and capacity allow deleting (ownership and `deletable` are separate). */
+  delete_team: boolean;
 }
 
 export interface Team {
