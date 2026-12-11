@@ -590,7 +590,7 @@ DEPENDENCIES
   zonebie
 
 RUBY VERSION
-  ruby 3.4.8p72
+  ruby 3.4.13p0
 
 BUNDLED WITH
   4.0.3

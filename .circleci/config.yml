@@ -104,7 +104,7 @@ jobs:
     parameters:
       ruby_version:
         type: string
-        default: "3.4.8"
+        default: "3.4.13"
     docker:
       # Primary image with Ruby, Node, and browsers
       - image: "cimg/ruby:<< parameters.ruby_version >>-browsers"
@@ -215,7 +215,7 @@ workflows:
             - frontend
           matrix:
             parameters:
-              ruby_version: ["3.4.8"]
+              ruby_version: ["3.4.13"]
               gemfile: ["Gemfile"]
 
       # Integration tests run on PRs and main branch
@@ -246,7 +246,7 @@ workflows:
             - frontend
           matrix:
             parameters:
-              ruby_version: ["3.4.8"]
+              ruby_version: ["3.4.13"]
               gemfile: ["Gemfile"]
       - integration:
           context: stripe-test-credentials
