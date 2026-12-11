@@ -224,20 +224,25 @@ class Race < ApplicationRecord
     true
   end
 
+  # Open by the dates and with a place left: the only state in which racers may start a team or pay.
+  def accepting_racers?
+    open_for_registration? && not_full?
+  end
+
   def registration_over?
     registration_close < Time.zone.now
   end
 
   # Position of each status in the race list: races a racer can act on come first.
-  REGISTRATION_STATUS_RANKS = { open: 0, waitlist: 1, closed: 2, not_yet_open: 3 }.freeze
+  REGISTRATION_STATUS_RANKS = { open: 0, full: 1, closed: 2, not_yet_open: 3 }.freeze
 
-  # :open and :waitlist are open_for_registration?; :closed covers everything after
+  # :open and :full are open_for_registration?; :closed covers everything after
   # registration closes (race datetime still ahead for any race in Race.current).
   def registration_status
     return :not_yet_open if not_yet_open?
     return :closed unless open_for_registration?
 
-    full? ? :waitlist : :open
+    full? ? :full : :open
   end
 
   # Sort key for the race list: the headliner first, then status rank, then soonest race

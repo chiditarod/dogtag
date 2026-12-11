@@ -44,7 +44,7 @@ describe "API v1 races", type: :request do
         get "/api/v1/races"
 
         expect(json["races"].map { |r| r["id"] }).to eq([race.id, waitlist.id, closed.id, not_yet_open.id])
-        expect(json["races"].map { |r| r["registration_status"] }).to eq(%w[open waitlist closed not_yet_open])
+        expect(json["races"].map { |r| r["registration_status"] }).to eq(%w[open full closed not_yet_open])
       end
 
       it "orders not-yet-open races by when registration opens, not by race date" do
