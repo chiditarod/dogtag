@@ -1,32 +1,34 @@
+# frozen_string_literal: true
+
 require "spec_helper"
+
+# Makes two finalizing threads reach the number lookup together, so a missing lock shows up as
+# duplicate numbers. Waits only briefly: with the lock, the second thread cannot arrive until the
+# first has committed.
+module FinalizeBarrier
+  class << self
+    attr_accessor :active, :arrivals
+
+    def wait_for_peer
+      return unless active
+
+      arrivals << true
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.5
+      sleep(0.01) while arrivals.size < 2 && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+    end
+  end
+
+  def next_available_team_num
+    number = super
+    FinalizeBarrier.wait_for_peer
+    number
+  end
+  private :next_available_team_num
+end
 
 # Commits its rows (threads need their own connections), so it removes them by id afterwards.
 describe "Team#finalize under a race lock", type: :model do
   self.use_transactional_tests = false
-
-  # Makes two finalizing threads reach the number lookup together, so a missing lock shows up as
-  # duplicate numbers. Waits only briefly: with the lock, the second thread cannot arrive until the
-  # first has committed.
-  module FinalizeBarrier
-    class << self
-      attr_accessor :active, :arrivals
-
-      def wait_for_peer
-        return unless active
-
-        arrivals << true
-        deadline = Time.now + 1.5
-        sleep(0.01) while arrivals.size < 2 && Time.now < deadline
-      end
-    end
-
-    def next_available_team_num
-      number = super
-      FinalizeBarrier.wait_for_peer
-      number
-    end
-    private :next_available_team_num
-  end
 
   let(:race) { FactoryBot.create(:race, name: "Race lock #{SecureRandom.hex(4)}", people_per_team: 2, max_teams: 5) }
 
@@ -102,7 +104,7 @@ describe "Team#finalize under a race lock", type: :model do
 
   describe "the over-limit alert" do
     before do
-      race.update_column(:max_teams, 1)
+      race.update_column(:max_teams, 1) # rubocop:disable Rails/SkipsModelValidations -- test setup writes past validations
       allow(Rollbar).to receive(:warning)
     end
 
