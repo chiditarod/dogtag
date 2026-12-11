@@ -38,8 +38,10 @@ describe "Team#finalize under a race lock", type: :model do
 
   after do
     FinalizeBarrier.active = false
+    CompletedRequirement.where(team_id: @team_ids).delete_all
     Person.where(team_id: @team_ids).delete_all
     Team.where(id: @team_ids).delete_all
+    Tier.where(requirement_id: Requirement.where(race_id: @race_id).select(:id)).delete_all
     Requirement.where(race_id: @race_id).delete_all
     Race.where(id: @race_id).delete_all
     User.where(id: @user_ids).delete_all
@@ -95,6 +97,45 @@ describe "Team#finalize under a race lock", type: :model do
       @user_ids << incomplete.user_id
       expect(incomplete.finalize).to be_nil
       expect(Workers::TeamFinalizer.jobs).to be_empty
+    end
+  end
+
+  describe "the over-limit alert" do
+    before do
+      race.update_column(:max_teams, 1)
+      allow(Rollbar).to receive(:warning)
+    end
+
+    def pay(team, payer)
+      requirement = FactoryBot.create(:payment_requirement_with_tier, race: race)
+      FactoryBot.create(:completed_requirement, team: team, requirement: requirement, user: payer)
+      @user_ids << payer.id
+    end
+
+    it "warns once when a racer-paid team takes the race past its limit" do
+      first = ready_team
+      expect(first.finalize).to be(true)
+      second = ready_team
+      pay(second, FactoryBot.create(:user))
+      expect(second.finalize).to be(true)
+
+      expect(Rollbar).to have_received(:warning).once.with(
+        a_string_including("Race #{race.id}", "team #{second.id}", "limit by 1")
+      )
+    end
+
+    it "stays quiet at the limit" do
+      expect(ready_team.finalize).to be(true)
+      expect(Rollbar).not_to have_received(:warning)
+    end
+
+    it "stays quiet when staff paid for the team" do
+      expect(ready_team.finalize).to be(true)
+      second = ready_team
+      pay(second, FactoryBot.create(:operator_user))
+      expect(second.finalize).to be(true)
+      expect(second.let_in_by_staff?).to be(true)
+      expect(Rollbar).not_to have_received(:warning)
     end
   end
 end

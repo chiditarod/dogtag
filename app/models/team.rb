@@ -244,6 +244,11 @@ class Team < ApplicationRecord
     picked
   end
 
+  # True when an admin or operator took a payment for this team (two queries).
+  def let_in_by_staff?
+    completed_requirements.includes(:user).any? { |cr| cr.user && Payments::ChargeTeam.staff_payer?(cr.user) }
+  end
+
   private
 
   def captain_must_be_on_team
@@ -258,12 +263,23 @@ class Team < ApplicationRecord
     self.other_buddies = other_buddies.to_s.strip.presence
   end
 
+  # Super Bonus Pass teams are let in by a pass; overridden when passes exist.
+  def let_in_by_pass? = false
+
   # Runs inside the race lock, before the save. Filled in by the Super Bonus Pass work.
   def finalize_hooks_under_lock; end
 
   def after_finalize_commit
     Workers::TeamFinalizer.perform_async({ "team_id" => id })
     Rails.logger.info "Finalized Team: #{name} (id: #{id})"
+    warn_if_over_limit
+  end
+
+  def warn_if_over_limit
+    over = Race.find(race_id).over_limit_by
+    return unless over.positive? && !let_in_by_staff? && !let_in_by_pass?
+
+    Rollbar.warning("Race #{race_id} is over its team limit by #{over} after team #{id} finalized")
   end
 
   def next_available_team_num

@@ -174,6 +174,13 @@ class Race < ApplicationRecord
     Team.all_finalized.where(race_id: id)
   end
 
+  # How many finalized teams are beyond max_teams (staff can let teams in past the limit).
+  def over_limit_by
+    return 0 unless max_teams
+
+    [(@finalized_teams_count || finalized_teams.size) - max_teams, 0].max
+  end
+
   def spots_remaining
     max_teams - finalized_teams.size
   end
