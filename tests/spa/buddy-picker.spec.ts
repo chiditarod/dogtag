@@ -241,7 +241,7 @@ test.describe('SPA questions: same-route question and team picker', () => {
     await apple.check();
     // The pick reaches the server without any Save click, and leaves the answers as they were.
     await expect.poll(async () => (await savedQuestions(page, c)).buddy_team_ids.length).toBe(1);
-    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     const after = await savedQuestions(page, c);
     expect(after).toMatchObject({ collaborating: true });
     expect(after.answers).toEqual(before.answers);
@@ -262,7 +262,7 @@ test.describe('SPA questions: same-route question and team picker', () => {
     // Unanswered, so the form is open with no Edit answers button.
     const question = page.getByRole('radiogroup', { name: SAME_ROUTE });
     await question.getByRole('radio', { name: 'No' }).check();
-    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     // The autosave line fits at 320px.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 

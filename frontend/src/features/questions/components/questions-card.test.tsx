@@ -708,7 +708,7 @@ describe('QuestionsCard', () => {
       await user.click(within(question).getByRole('radio', { name: 'No' }));
       await waitFor(() => expect(puts).toHaveLength(1));
       expect(puts[0]).toEqual({ collaborating: false, buddy_team_ids: [], other_buddies: '' });
-      expect(await c.findByText('Saved.')).toBeInTheDocument();
+      expect(await c.findByText('Saved')).toBeInTheDocument();
       expect(screen.queryByText('Done')).not.toBeInTheDocument();
       // The form stays open because the questions are still not done, with no Cancel to offer.
       expect(c.getByRole('radiogroup', { name: /What type of team/ })).toBeInTheDocument();
@@ -767,7 +767,7 @@ describe('QuestionsCard', () => {
       await waitFor(() => expect(puts).toHaveLength(2));
       expect(puts[0]).toEqual({ collaborating: true, buddy_team_ids: [12], other_buddies: '' });
       expect(puts[1]).toEqual({ collaborating: true, buddy_team_ids: [], other_buddies: '' });
-      expect(await c.findByText('Saved.')).toBeInTheDocument();
+      expect(await c.findByText('Saved')).toBeInTheDocument();
     });
 
     it('Cancel discards Other… text that was never left', async () => {
@@ -804,7 +804,7 @@ describe('QuestionsCard', () => {
 
       fail = false;
       await user.click(await c.findByRole('checkbox', { name: /Zebra Crossing/ }));
-      expect(await c.findByText('Saved.')).toBeInTheDocument();
+      expect(await c.findByText('Saved')).toBeInTheDocument();
       expect(c.queryByText('Not saved. Try again, or press Save.')).not.toBeInTheDocument();
       expect(lastPut()).toEqual({ collaborating: true, buddy_team_ids: [12], other_buddies: '' });
     });

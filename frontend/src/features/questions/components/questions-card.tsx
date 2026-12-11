@@ -360,14 +360,19 @@ export function QuestionsCard({
               errors={collaboratingErrors}
               disabled={submitting}
             />
-            <p className="text-sm text-navy/80">
-              {t('questions.autosave.hint')}{' '}
-              <span
-                aria-live="polite"
-                className={autosaveStatus === 'failed' ? 'font-semibold text-starText' : undefined}
-              >
-                {autosaveStatus === 'idle' ? '' : t(`questions.autosave.${autosaveStatus}`)}
-              </span>
+            <p
+              aria-live="polite"
+              data-testid="autosave-status"
+              className={`inline-flex min-h-11 items-center gap-2 rounded-md border px-4 py-2 font-sans text-sm font-semibold ${
+                autosaveStatus === 'idle'
+                  ? 'invisible'
+                  : autosaveStatus === 'failed'
+                    ? 'border-starText bg-white text-starText'
+                    : 'border-flag bg-white text-navy'
+              }`}
+            >
+              {autosaveStatus === 'saved' ? <span aria-hidden="true">✓</span> : null}
+              {autosaveStatus === 'idle' ? '' : t(`questions.autosave.${autosaveStatus}`)}
             </p>
           </div>
           {!collaborating ? null : buddyOptions.isError && !buddyOptions.data ? (
