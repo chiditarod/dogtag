@@ -69,15 +69,18 @@ export function ThemeMenu() {
 
   useEffect(() => {
     if (!open) return;
-    const index = openOnLast.current ? THEME_CHOICES.length - 1 : THEME_CHOICES.indexOf(choice);
+    const items = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null);
+    const target = openOnLast.current
+      ? items[items.length - 1]
+      : (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0]);
     openOnLast.current = false;
-    itemRefs.current[index]?.focus();
+    target?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
-    // Focus the checked item only when the menu opens, not on every pick.
+    // The checked item is read from the DOM so a pick does not re-run this.
   }, [open]);
 
   const close = () => {
@@ -148,6 +151,7 @@ export function ThemeMenu() {
         <div
           id={menuId}
           role="menu"
+          tabIndex={-1}
           aria-label={t('theme.label')}
           onKeyDown={onMenuKeyDown}
           className="absolute right-0 top-full z-50 mt-1 w-44 rounded-md border border-flag bg-card py-1 shadow-lg"
