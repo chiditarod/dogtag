@@ -156,6 +156,42 @@ describe SuperBonusPass do
       expect(team.let_in_by_pass?).to be(false)
     end
 
+    describe "when staff paid for the team" do
+      let(:operator) { FactoryBot.create(:operator_user) }
+
+      def paid_fee(team, payer)
+        requirement = FactoryBot.create(:payment_requirement_with_tier, race: race)
+        FactoryBot.create(:completed_requirement, team: team, requirement: requirement, user: payer)
+      end
+
+      it "gives the pass back after close when staff took the fee" do
+        team, pass = reserved_team
+        Timecop.freeze(closes + 1.day) do
+          paid_fee(team, operator)
+          team.finalize
+        end
+
+        expect(team.reload.finalized).to be(true)
+        expect(pass.reload).to have_attributes(state: "available", team_id: nil, reserved_at: nil)
+        expect(team.let_in_by_pass?).to be(false)
+        expect(Rollbar).not_to have_received(:warning)
+      end
+
+      it "gives the pass back in a full race even when the holder paid another fee through it" do
+        team, pass = reserved_team
+        Timecop.freeze(zone.local(2027, 1, 15)) do
+          FactoryBot.create(:finalized_team, race: race)
+          paid_fee(team, holder)
+          paid_fee(team, operator)
+          team.finalize
+        end
+
+        expect(team.reload.finalized).to be(true)
+        expect(pass.reload.state).to eq("available")
+        expect(Rollbar).not_to have_received(:warning)
+      end
+    end
+
     it "leaves another team's pass alone" do
       team, = reserved_team
       other = FactoryBot.create(:super_bonus_pass, :reserved, race: race)
