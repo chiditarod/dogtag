@@ -28,6 +28,23 @@ describe "Team#finalize under a race lock", type: :model do
     private :next_available_team_num
   end
 
+  # Makes two threads reserving a pass reach the write together. With the race lock the second
+  # cannot arrive until the first has committed, so the wait times out and only one gets the pass.
+  module ReserveBarrier
+    class << self
+      attr_accessor :active, :arrivals
+    end
+
+    def update!(*)
+      if ReserveBarrier.active
+        ReserveBarrier.arrivals << true
+        deadline = Time.now + 1.5
+        sleep(0.01) while ReserveBarrier.arrivals.size < 2 && Time.now < deadline
+      end
+      super
+    end
+  end
+
   let(:race) { FactoryBot.create(:race, name: "Race lock #{SecureRandom.hex(4)}", people_per_team: 2, max_teams: 5) }
 
   before do
@@ -38,6 +55,8 @@ describe "Team#finalize under a race lock", type: :model do
 
   after do
     FinalizeBarrier.active = false
+    ReserveBarrier.active = false
+    SuperBonusPass.where(race_id: @race_id).delete_all
     CompletedRequirement.where(team_id: @team_ids).delete_all
     Person.where(team_id: @team_ids).delete_all
     Team.where(id: @team_ids).delete_all
@@ -137,5 +156,34 @@ describe "Team#finalize under a race lock", type: :model do
       expect(second.let_in_by_staff?).to be(true)
       expect(Rollbar).not_to have_received(:warning)
     end
+  end
+
+  it "gives one Super Bonus Pass to exactly one of two teams reserving at once" do
+    race.update_column(:max_teams, 0)
+    holder = FactoryBot.create(:user)
+    @user_ids << holder.id
+    teams = Array.new(2) do
+      FactoryBot.create(:team, user: holder, race: race).tap { |team| @team_ids << team.id }
+    end
+    pass = FactoryBot.create(:super_bonus_pass, user: holder, race: race)
+    @user_ids << pass.granted_by_id
+
+    SuperBonusPass.prepend(ReserveBarrier)
+    ReserveBarrier.arrivals = Queue.new
+    ReserveBarrier.active = true
+    threads = teams.map do |team|
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do
+          fresh = Team.find(team.id)
+          RegistrationAccess.new(user: User.find(holder.id), race: Race.find(race.id), team: fresh).reserve_pass!(fresh)
+        end
+      end
+    end
+    results = threads.map(&:value)
+    ReserveBarrier.active = false
+
+    expect(results.compact.size).to eq(1)
+    expect(pass.reload.team_id).to eq(results.compact.first.team_id)
+    expect(SuperBonusPass.live.where(team_id: teams.map(&:id)).count).to eq(1)
   end
 end

@@ -65,6 +65,16 @@ class Api::V1::BaseController < ActionController::Base
     authorize!(:update, subject, message:)
   end
 
+  # When the update is allowed only through a Super Bonus Pass, reserves the pass for the team
+  # before the write, so one pass never opens two teams; refuses if it was taken or revoked meanwhile.
+  def reserve_pass_for_update!(team)
+    access = RegistrationAccess.new(user: current_user, race: team.race, team:)
+    return unless access.via_pass?(:edit_team)
+    return if access.reserve_pass!(team)
+
+    raise CanCan::AccessDenied.new(I18n.t("api.errors.registration_closed"))
+  end
+
   # Renders { error:, errors: } where errors maps field => [short messages]. When `code` is
   # given it is added as a stable machine-readable key, for errors whose `error` is a sentence.
   def render_errors(record_or_message, status: :unprocessable_entity, code: nil)

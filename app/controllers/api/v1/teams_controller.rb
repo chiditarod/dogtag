@@ -16,24 +16,35 @@ class Api::V1::TeamsController < Api::V1::BaseController
   def create
     authorize!(:create, Team)
     @race = Race.find(params[:race_id])
-    raise CanCan::AccessDenied.new(I18n.t("api.errors.registration_closed")) unless @race.accepts_new_teams_from?(current_user)
+    access = RegistrationAccess.new(user: current_user, race: @race)
+    raise CanCan::AccessDenied.new(I18n.t("api.errors.registration_closed")) unless access.allowed?(:create_team)
 
     @team = Team.new(params.expect(team: [:name, :description, :experience]))
     @team.subscribe(TeamAuditor.new)
     @team.user = current_user
     @team.race = @race
 
-    if @team.save
-      render :show, status: :created
-    else
-      render_errors(@team)
+    # A team let in by a Super Bonus Pass reserves it in the same transaction, so it is never
+    # created without one.
+    via_pass = access.via_pass?(:create_team)
+    pass_taken = false
+    saved = Team.transaction do
+      next false unless @team.save
+      next true if !via_pass || access.reserve_pass!(@team)
+
+      pass_taken = true
+      raise ActiveRecord::Rollback
     end
+    raise CanCan::AccessDenied.new(I18n.t("api.errors.registration_closed")) if pass_taken
+
+    saved ? render(:show, status: :created) : render_errors(@team)
   end
 
   def update
     @team = Team.find(params[:id])
     authorize!(:show, @team)
     authorize_update!(@team, @team)
+    reserve_pass_for_update!(@team)
     @team.subscribe(TeamAuditor.new)
 
     fields = [:name, :description, :experience]

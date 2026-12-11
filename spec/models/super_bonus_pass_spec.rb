@@ -102,4 +102,66 @@ describe SuperBonusPass do
 
     expect { dup.save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique)
   end
+  describe "in Team#finalize" do
+    let(:zone) { ActiveSupport::TimeZone["America/Chicago"] }
+    let(:opens) { zone.local(2027, 1, 1, 9) }
+    let(:closes) { zone.local(2027, 2, 1, 23, 59) }
+    let(:race) do
+      FactoryBot.create(:race, registration_open: opens, registration_close: closes,
+                               final_edits_close: closes + 2.weeks, race_datetime: closes + 3.weeks, max_teams: 1)
+    end
+    let(:holder) { FactoryBot.create(:user) }
+
+    before { allow(Rollbar).to receive(:warning) }
+
+    # A complete team (full roster and captain) holding a reserved pass, built while registration is open.
+    def reserved_team
+      Timecop.freeze(zone.local(2027, 1, 10)) do
+        team = FactoryBot.create(:team, :with_enough_people, user: holder, race: race)
+        pass = FactoryBot.create(:super_bonus_pass, user: holder, race: race, team: team, reserved_at: Time.zone.now)
+        [team, pass]
+      end
+    end
+
+    it "uses the pass when the race is full without this team, and sends no over-limit alert" do
+      team, pass = reserved_team
+      Timecop.freeze(zone.local(2027, 1, 15)) do
+        FactoryBot.create(:finalized_team, race: race)
+        expect(team.finalize).to be(true)
+      end
+
+      expect(pass.reload.state).to eq("used")
+      expect(pass.used_at).to be_present
+      expect(team.let_in_by_pass?).to be(true)
+      expect(race.over_limit_by).to eq(1)
+      expect(Rollbar).not_to have_received(:warning)
+    end
+
+    it "uses the pass after registration closes" do
+      team, pass = reserved_team
+      Timecop.freeze(closes + 1.day) { expect(team.finalize).to be(true) }
+
+      expect(pass.reload.state).to eq("used")
+    end
+
+    it "gives the pass back when staff opened a place first and registration is still open" do
+      team, pass = reserved_team
+      Timecop.freeze(zone.local(2027, 1, 15)) do
+        FactoryBot.create(:finalized_team, race: race)
+        race.update_column(:max_teams, 2)
+        expect(team.finalize).to be(true)
+      end
+
+      expect(pass.reload).to have_attributes(state: "available", team_id: nil, reserved_at: nil, used_at: nil)
+      expect(team.let_in_by_pass?).to be(false)
+    end
+
+    it "leaves another team's pass alone" do
+      team, = reserved_team
+      other = FactoryBot.create(:super_bonus_pass, :reserved, race: race)
+      Timecop.freeze(closes + 1.day) { team.finalize }
+
+      expect(other.reload.state).to eq("reserved")
+    end
+  end
 end

@@ -30,6 +30,8 @@ class Api::V1::QuestionsController < Api::V1::BaseController
     end
     return render_invalid_buddies(buddy_team_ids: [I18n.t("api.errors.invalid_buddies")]) if buddy_ids && !pickable?(buddy_ids)
 
+    reserve_pass_for_update!(@team)
+
     # Answering No discards the picks along with it.
     buddy_ids = [] if collaborating == false
 

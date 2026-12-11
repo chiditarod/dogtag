@@ -13,6 +13,8 @@ class Api::V1::CaptainsController < Api::V1::BaseController
       return render json: { error: message, errors: { person_id: [message] } }, status: :unprocessable_entity
     end
 
+    reserve_pass_for_update!(team)
+
     # Through the auditor so a team that is otherwise complete finalizes as soon as it has a captain.
     team.subscribe(TeamAuditor.new)
     if team.update(captain: person, captain_inferred: nil)

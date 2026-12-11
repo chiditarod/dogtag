@@ -2,6 +2,10 @@
 # It answers only the time and capacity question; ownership checks stay in the Ability.
 # Admins and operators ("staff") keep today's reach: any time, except people edits, which
 # PersonValidator closes after final_edits_close for everyone.
+#
+# A Super Bonus Pass opens what a full or closed race refuses a racer, from registration_open until
+# final_edits_close, for one unfinalized team. Callers ask via_pass? before acting and call
+# reserve_pass! before the side effect (create, write, charge), refusing if it returns nil.
 class RegistrationAccess
   ACTIONS = %i[create_team edit_team edit_people pay delete_team].freeze
 
@@ -12,15 +16,36 @@ class RegistrationAccess
   end
 
   def allowed?(action)
-    raise ArgumentError, "unknown registration action: #{action.inspect}" unless ACTIONS.include?(action)
-
-    send(:"#{action}?")
+    without_pass?(action) || via_pass?(action)
   end
 
   def staff? = user.present? && user.is_any_of?(:admin, :operator)
 
-  # Whether an action is allowed only because of a Super Bonus Pass (added in a later PR).
-  def via_pass?(_action) = false
+  # True when the action is allowed only because of a Super Bonus Pass. Staff never need one, and
+  # deleting a team never goes through one.
+  def via_pass?(action)
+    return false if without_pass?(action) || staff? || action == :delete_team
+
+    pass_opens?
+  end
+
+  # Holds the user's oldest available pass for the team, under the race row lock so two requests
+  # cannot take one pass (lock order: race row, then pass rows). Returns the team's live pass (a
+  # no-op if it already holds one), or nil when none is available any more (revoked, used or taken
+  # meanwhile). Joins an open transaction, so team create can reserve with the new team.
+  def reserve_pass!(team)
+    remove_instance_variable(:@available_pass) if defined?(@available_pass)
+    remove_instance_variable(:@team_reservation) if defined?(@team_reservation)
+    SuperBonusPass.transaction do
+      race.lock!
+      held = SuperBonusPass.live.where(team_id: team.id).lock.first
+      next held if held
+
+      pass = SuperBonusPass.available.where(user_id: user.id, race_id: race.id).order(:created_at, :id).lock.first
+      pass&.update!(team_id: team.id, reserved_at: Time.zone.now)
+      pass
+    end
+  end
 
   def to_h
     {
@@ -36,6 +61,40 @@ class RegistrationAccess
   private
 
   attr_reader :user, :race, :team
+
+  def without_pass?(action)
+    raise ArgumentError, "unknown registration action: #{action.inspect}" unless ACTIONS.include?(action)
+
+    send(:"#{action}?")
+  end
+
+  # A pass is needed only when the race is full or registration has closed, and works only from
+  # registration_open to final_edits_close (both inclusive). For a team it must be unfinalized and
+  # hold a live reservation, or have none while the user has an available pass.
+  def pass_opens?
+    return false unless user && pass_window? && (race.full? || race.registration_over?)
+    return available_pass? if team.nil?
+    return false if team.finalized
+
+    team_reservation.present? || available_pass?
+  end
+
+  def pass_window?
+    now = Time.zone.now
+    race.registration_open <= now && now <= race.final_edits_close
+  end
+
+  def available_pass?
+    return @available_pass if defined?(@available_pass)
+
+    @available_pass = SuperBonusPass.available.exists?(user_id: user.id, race_id: race.id)
+  end
+
+  def team_reservation
+    return @team_reservation if defined?(@team_reservation)
+
+    @team_reservation = team.new_record? ? nil : SuperBonusPass.live.find_by(team_id: team.id)
+  end
 
   # A racer may start a team while places remain; staff any time.
   def create_team? = staff? || race.accepting_racers?

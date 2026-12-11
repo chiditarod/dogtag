@@ -240,6 +240,9 @@ class Team < ApplicationRecord
     completed_requirements.includes(:user).any? { |cr| cr.user && Payments::ChargeTeam.staff_payer?(cr.user) }
   end
 
+  # True when a Super Bonus Pass was used up to let this team in.
+  def let_in_by_pass? = SuperBonusPass.used.exists?(team_id: id)
+
   private
 
   def captain_must_be_on_team
@@ -254,11 +257,23 @@ class Team < ApplicationRecord
     self.other_buddies = other_buddies.to_s.strip.presence
   end
 
-  # Super Bonus Pass teams are let in by a pass; overridden when passes exist.
-  def let_in_by_pass? = false
+  # Runs inside the race lock, before the save (lock order: race row, then pass row). A reserved
+  # pass is used only if it is still needed now: the race is full without this team, or
+  # registration has closed. Otherwise (say staff raised max_teams) it goes back to the holder.
+  def finalize_hooks_under_lock
+    pass = SuperBonusPass.live.where(team_id: id).lock.first
+    return unless pass
 
-  # Runs inside the race lock, before the save. Filled in by the Super Bonus Pass work.
-  def finalize_hooks_under_lock; end
+    if pass_needed_to_finalize?
+      pass.update!(used_at: Time.zone.now)
+    else
+      pass.update!(team_id: nil, reserved_at: nil)
+    end
+  end
+
+  def pass_needed_to_finalize?
+    race.registration_over? || race.finalized_teams.where.not(id: id).count >= race.max_teams
+  end
 
   def after_finalize_commit
     Workers::TeamFinalizer.perform_async({ "team_id" => id })
