@@ -22,7 +22,7 @@ const TONES: Record<FeeTierStatus, 'success' | 'warning' | 'neutral'> = {
 const head = 'px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-navy/70';
 const cell = 'px-3 py-2 sm:table-cell sm:align-top';
 const rowClass =
-  'grid grid-cols-[minmax(0,1fr)_auto] rounded-lg border border-flag bg-white py-1 sm:table-row sm:rounded-none sm:border-0 sm:border-t';
+  'grid grid-cols-[minmax(0,1fr)_auto] rounded-lg border border-flag bg-card py-1 sm:table-row sm:rounded-none sm:border-0 sm:border-t';
 const formRowClass =
   'grid grid-cols-[minmax(0,1fr)] rounded-lg border border-flag bg-page py-1 sm:table-row sm:rounded-none sm:border-0 sm:border-t';
 const linkButton =

@@ -70,7 +70,7 @@ function TeamPageBody({ team, replayRef, onTakeTour }: TeamPageBodyProps) {
             <StaffTeamPanel team={team} staffTeam={staffTeam} query={staffQuery} />
           )}
         </div>
-        <div className="divide-y divide-flag rounded-lg border border-flag bg-white">
+        <div className="divide-y divide-flag rounded-lg border border-flag bg-card">
           <ChecklistCard
             anchor="step-racers"
             tourId="racers"

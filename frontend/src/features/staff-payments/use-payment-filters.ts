@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useUrlFilters, type UrlChanges } from '@/components/list/use-url-filters';
 import type { BrowseStatus, PaymentFilterValues } from './types';
 
@@ -56,7 +56,9 @@ export function usePaymentFilters() {
 
   // Read when a callback runs, so the callbacks keep one identity.
   const paramsRef = useRef(params);
-  paramsRef.current = params;
+  useLayoutEffect(() => {
+    paramsRef.current = params;
+  });
 
   /**
    * With no race_id in the URL, a team filter lists the team's race. Dropping the team names that race

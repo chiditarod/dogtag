@@ -10,6 +10,21 @@
       rel="stylesheet"
     />
     <title>CHIditarod Registration</title>
+    <script>
+      // Set the theme before the first paint. Same key and rules as src/features/theme/theme.ts.
+      (function () {
+        var choice = null;
+        try {
+          choice = localStorage.getItem("dogtag:theme");
+        } catch (e) {}
+        var dark =
+          choice === "dark" ||
+          (choice !== "light" &&
+            !!window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) document.documentElement.classList.add("dark");
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

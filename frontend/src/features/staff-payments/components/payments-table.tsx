@@ -96,7 +96,7 @@ export function PaymentsTable({
           key={payment.id}
           data-payment-id={payment.id}
           data-selected={refund ? refund.selected.has(payment.id) : undefined}
-          className={refund && payment.status !== 'paid' ? 'bg-page text-navy/60' : 'bg-white'}
+          className={refund && payment.status !== 'paid' ? 'bg-page text-navy/60' : 'bg-card'}
         >
           {refund && (
             <div role="cell" className="px-1 sm:table-cell sm:align-top">

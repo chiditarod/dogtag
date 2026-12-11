@@ -29,7 +29,7 @@ interface FieldProps {
 }
 
 const inputClass =
-  'block min-h-11 w-full rounded-md border border-flag bg-white px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
+  'block min-h-11 w-full rounded-md border border-flag bg-card px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
 
 export function Input({
   className = '',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useBlocker, type Blocker } from 'react-router-dom';
 
 /**
@@ -9,7 +9,9 @@ import { useBlocker, type Blocker } from 'react-router-dom';
 export function useLeaveGuard(dirty: boolean): { blocker: Blocker; allowLeave: () => void } {
   // Read by the blocker when a navigation starts.
   const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
+  useLayoutEffect(() => {
+    dirtyRef.current = dirty;
+  });
   const leaving = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>

@@ -16,7 +16,7 @@ import { checkPrice, parseDollars, racersPayLine } from '../price-checks';
 
 const link = 'text-sm font-semibold text-link hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-link';
 const select =
-  'block min-h-11 w-full rounded-md border border-flag bg-white px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
+  'block min-h-11 w-full rounded-md border border-flag bg-card px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
 
 const DEFAULT_TYPE = 'PaymentRequirement';
 /** Server error keys with a field of their own on this form. */
@@ -167,7 +167,7 @@ export function NewFeeForm({ race, types }: NewFeeFormProps) {
                 )}
               </Field>
               {payLine && <p className="text-sm text-navy/80">{payLine}</p>}
-              {checks.warning && <p className="text-sm text-amber-900">{checks.warning}</p>}
+              {checks.warning && <p className="text-sm text-amber-900 dark:text-amber-200">{checks.warning}</p>}
             </div>
           </div>
           <p className="text-sm text-navy/80">{t('staff.fees.firstStartHelp')}</p>

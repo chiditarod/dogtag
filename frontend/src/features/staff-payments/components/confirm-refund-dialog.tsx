@@ -122,7 +122,7 @@ export function ConfirmRefundDialog({ snapshot, current, latestRows, canReopen, 
             {choices.map(({ value, label, hint }) => (
               <label
                 key={value}
-                className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-flag bg-white p-3 has-[:checked]:border-link"
+                className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-flag bg-card p-3 has-[:checked]:border-link"
               >
                 <input
                   type="radio"
@@ -164,7 +164,7 @@ export function ConfirmRefundDialog({ snapshot, current, latestRows, canReopen, 
           onKeyDown={(event) => {
             if (event.key === 'Enter') confirm();
           }}
-          className="min-h-11 w-full rounded-md border border-flag bg-white px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60"
+          className="min-h-11 w-full rounded-md border border-flag bg-card px-3 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60"
         />
         {changed && (
           <p role="alert" className="text-sm font-semibold text-starText">

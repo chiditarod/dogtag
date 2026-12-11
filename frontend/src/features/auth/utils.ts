@@ -17,6 +17,7 @@ export function isAuthPagePath(path: string): boolean {
 export function safeNext(next: string | null | undefined, fallback: string): string {
   if (!next || !next.startsWith('/')) return fallback;
   // Backslashes and control characters are normalised by browsers into other targets.
+  // eslint-disable-next-line no-control-regex -- control characters are exactly what this rejects
   if (/[\\\u0000-\u001f\u007f]/.test(next)) return fallback;
   try {
     if (new URL(next, PROBE_ORIGIN).origin !== PROBE_ORIGIN) return fallback;

@@ -1,4 +1,4 @@
-import { useRef, type ComponentPropsWithRef, type FocusEvent } from 'react';
+import { useLayoutEffect, useRef, type ComponentPropsWithRef, type FocusEvent } from 'react';
 import { Input } from '@/components/ui/field';
 
 export interface EmailInputProps
@@ -16,7 +16,9 @@ export function EmailInput({
   ...props
 }: EmailInputProps) {
   const latest = useRef(value);
-  latest.current = value;
+  useLayoutEffect(() => {
+    latest.current = value;
+  });
 
   function handleBlur(event: FocusEvent<HTMLInputElement>) {
     const normalized = event.target.value.trim().toLowerCase();

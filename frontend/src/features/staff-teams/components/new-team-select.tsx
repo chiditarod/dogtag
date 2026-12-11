@@ -32,7 +32,7 @@ export function NewTeamSelect({ staffTeam }: { staffTeam: StaffTeam }) {
         disabled={setNewTeam.isPending}
         aria-describedby={setNewTeam.isError ? messageId : undefined}
         onChange={(event) => setNewTeam.mutate(event.target.value as NewTeamSetting)}
-        className="min-h-11 w-full min-w-0 rounded-md border border-flag bg-white px-2 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60"
+        className="min-h-11 w-full min-w-0 rounded-md border border-flag bg-card px-2 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link disabled:opacity-60"
       >
         <option value="auto">{automaticOptionLabel(staffTeam)}</option>
         <option value="yes">{t('staff.team.newTeamYes')}</option>
@@ -43,7 +43,7 @@ export function NewTeamSelect({ staffTeam }: { staffTeam: StaffTeam }) {
           {errorText(setNewTeam.error)}
         </p>
       )}
-      <p role="status" className="text-sm text-green-900 empty:hidden">
+      <p role="status" className="text-sm text-green-900 dark:text-green-300 empty:hidden">
         {setNewTeam.isSuccess ? t('staff.team.saved') : ''}
       </p>
     </div>

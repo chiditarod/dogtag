@@ -196,7 +196,7 @@ export function CrewReview({
             ref={alertRef}
             role="alert"
             tabIndex={-1}
-            className="basis-full rounded-md border border-star bg-white p-3 text-sm text-starText focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
+            className="basis-full rounded-md border border-star bg-card p-3 text-sm text-starText focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
           >
             {formErrors.map((message) => (
               <p key={message}>{message}</p>
@@ -311,7 +311,7 @@ function ReviewLine({
             else pressedDone.current = false;
           }
         }}
-        className="grid gap-2.5 rounded-lg border border-link bg-white p-3"
+        className="grid gap-2.5 rounded-lg border border-link bg-card p-3"
       >
         <LineEditor
           lineKey={lineKey}
@@ -331,7 +331,7 @@ function ReviewLine({
   return (
     <div
       className={`flex items-center gap-1 rounded-lg border pr-1.5 ${
-        state.confirmed ? 'border-flag/50 bg-white' : 'border-flag bg-flag/30'
+        state.confirmed ? 'border-flag/50 bg-card' : 'border-flag bg-flag/30'
       }`}
     >
       <button
@@ -347,8 +347,8 @@ function ReviewLine({
         <span
           className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${
             state.confirmed
-              ? 'border-navy bg-navy text-white'
-              : 'border-flag bg-white'
+              ? 'border-navy bg-navy text-page'
+              : 'border-flag bg-card'
           }`}
         >
           {state.confirmed && <TickIcon />}

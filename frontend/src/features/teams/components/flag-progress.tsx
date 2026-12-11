@@ -54,7 +54,7 @@ export function FlagProgress({ steps, label, starLabels }: FlagProgressProps) {
       aria-valuemax={4}
       aria-valuenow={steps.filter(Boolean).length}
       aria-valuetext={valueText}
-      className={`rounded-lg border border-flag bg-white py-1.5 ${salute ? 'flag-salute' : ''}`.trim()}
+      className={`rounded-lg border border-flag bg-card py-1.5 ${salute ? 'flag-salute' : ''}`.trim()}
     >
       <div className="h-[13px] bg-flag lg:h-4" />
       <div className="grid grid-cols-4 gap-1 px-1 py-1.5">

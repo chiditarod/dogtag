@@ -38,7 +38,7 @@ export function RegistrationIntro() {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="mt-2 min-h-11 w-full border-t border-slate-200 pt-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-link text-sm font-semibold text-link lg:hidden"
+        className="mt-2 min-h-11 w-full border-t border-slate-200 pt-2 dark:border-flag text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-link text-sm font-semibold text-link lg:hidden"
       >
         <span aria-hidden="true">{open ? '▾ ' : '▸ '}</span>
         {t('intro.toggle')}

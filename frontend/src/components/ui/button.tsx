@@ -8,8 +8,8 @@ interface ButtonProps extends ComponentPropsWithRef<'button'> {
 }
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-star text-white hover:bg-starText',
-  secondary: 'border border-flag bg-white text-navy hover:bg-page',
+  primary: 'bg-star text-white hover:bg-starHover',
+  secondary: 'border border-flag bg-card text-navy hover:bg-page',
   ghost: 'text-link hover:underline',
 };
 

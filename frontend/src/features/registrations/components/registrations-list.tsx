@@ -28,7 +28,7 @@ function TeamCell({ row, waitlist, timeZone }: { row: RegistrationRow; waitlist:
           <span className="font-semibold">{row.name}</span>
         )}
         {row.mine && (
-          <span className="ml-2 inline-block rounded-full bg-navy px-2 py-px align-middle text-xs text-white">
+          <span className="ml-2 inline-block rounded-full bg-navy px-2 py-px align-middle text-xs text-page">
             {t('registrations.mine')}
           </span>
         )}
@@ -97,7 +97,7 @@ export function RegistrationsList({ rows, tab, kind, fields, staff, timeZone, on
   return (
     <ListTable label={t('registrations.list')} columns={columns}>
       {rows.map((row) => (
-        <ListRow key={row.id} data-team-id={row.id} className="bg-white">
+        <ListRow key={row.id} data-team-id={row.id} className="bg-card">
           {staff && registered && (
             <ListCell label={t('registrations.col.number')} className="font-semibold">
               {row.staff?.assigned_team_number ?? t('registrations.noAnswer')}

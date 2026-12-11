@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { ZonedDateTimeInput } from '@/components/inputs/zoned-datetime-input';
@@ -71,7 +71,9 @@ export function PriceRowForm({ initial, suggested, others, race, onSave, onCance
 
   // The page's leave guard reads this; a form that closes (saved or cancelled) is clean again.
   const report = useRef(onDirtyChange);
-  report.current = onDirtyChange;
+  useLayoutEffect(() => {
+    report.current = onDirtyChange;
+  });
   useEffect(() => {
     report.current(dirty);
   }, [dirty]);
@@ -182,9 +184,9 @@ export function PriceRowForm({ initial, suggested, others, race, onSave, onCance
         />
         <Messages id={beginErrorId} messages={beginMessages} />
         {payLine}
-        {checks.warning && <p className="mt-1 text-sm text-amber-900">{checks.warning}</p>}
+        {checks.warning && <p className="mt-1 text-sm text-amber-900 dark:text-amber-200">{checks.warning}</p>}
         {gap && (
-          <p role="note" className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p role="note" className="mt-2 rounded-md border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
             {gap}
           </p>
         )}

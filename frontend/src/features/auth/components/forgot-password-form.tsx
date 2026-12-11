@@ -17,12 +17,12 @@ export function ForgotPasswordForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       {reset.isSuccess && (
-        <div role="status" className="rounded-md border border-flag bg-white p-3 text-sm">
+        <div role="status" className="rounded-md border border-flag bg-card p-3 text-sm">
           {t('forgotPassword.sent')}
         </div>
       )}
       {reset.isError && (
-        <div role="alert" className="rounded-md border border-star bg-white p-3 text-sm text-starText">
+        <div role="alert" className="rounded-md border border-star bg-card p-3 text-sm text-starText">
           {t('common.genericError')}
         </div>
       )}

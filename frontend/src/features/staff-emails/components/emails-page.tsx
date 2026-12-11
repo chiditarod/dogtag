@@ -76,7 +76,7 @@ export function EmailsPage() {
         <div aria-busy={isPlaceholderData} className={`space-y-4 transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}>
           {/* Keyed on the total, not the rows: a stale page past the end has no rows but is not "no emails". */}
           {data.meta.total_count === 0 ? (
-            <p className="rounded-lg bg-white p-4 text-navy">{t('staff.emails.empty')}</p>
+            <p className="rounded-lg bg-card p-4 text-navy">{t('staff.emails.empty')}</p>
           ) : (
             data.sent_emails.length > 0 && <EmailsTable emails={data.sent_emails} />
           )}

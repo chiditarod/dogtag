@@ -157,6 +157,8 @@ jobs:
       # Install Playwright browsers
       - run:
           name: Install Playwright browsers
+          # The Chromium download has stalled with no output (build 1848); allow for a slow mirror.
+          no_output_timeout: 20m
           command: npx playwright install --with-deps chromium
 
       # Wait for services

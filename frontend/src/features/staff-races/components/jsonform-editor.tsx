@@ -18,7 +18,7 @@ interface JsonformEditorProps {
 }
 
 const textarea =
-  'block w-full min-w-0 resize-y whitespace-pre rounded-md border border-flag bg-white px-3 py-2 font-mono text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
+  'block w-full min-w-0 resize-y whitespace-pre rounded-md border border-flag bg-card px-3 py-2 font-mono text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
 
 /**
  * Valid JSON can still hold something the renderer cannot draw (a `null` form item, say). The preview says so

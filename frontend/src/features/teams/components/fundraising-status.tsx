@@ -16,8 +16,8 @@ function HuskyHead() {
       viewBox="0 0 32 32"
       className="h-6 w-6 shrink-0 animate-spin motion-reduce:animate-none"
     >
-      <polygon points="4,15 6,2 15,8" fill="#12202f" />
-      <polygon points="28,15 26,2 17,8" fill="#12202f" />
+      <polygon points="4,15 6,2 15,8" fill="#12202f" className="dark:fill-[#8a9aab]" />
+      <polygon points="28,15 26,2 17,8" fill="#12202f" className="dark:fill-[#8a9aab]" />
       <polygon points="7,12 7.8,6 11.5,9" fill="#b3ddf2" />
       <polygon points="25,12 24.2,6 20.5,9" fill="#b3ddf2" />
       <ellipse cx="16" cy="18" rx="12" ry="11" fill="#5b6b7c" />
@@ -37,7 +37,7 @@ export function FundraisingStatus({ checklist, compact = false }: FundraisingSta
         href={checklist.classy_fundraising_url}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex min-h-11 items-center rounded-md bg-star px-4 py-2 text-sm font-semibold text-white hover:bg-starText focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
+        className="inline-flex min-h-11 items-center rounded-md bg-star px-4 py-2 text-sm font-semibold text-white hover:bg-starHover focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
       >
         {t('team.fundraisingLink')}
       </a>

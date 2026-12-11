@@ -32,7 +32,7 @@ export function CaptainReminder({
     <section
       aria-labelledby="captain-reminder-title"
       data-testid="captain-reminder"
-      className="flex items-start gap-3 rounded-lg border border-star bg-white p-4 text-navy"
+      className="flex items-start gap-3 rounded-lg border border-star bg-card p-4 text-navy"
     >
       <ChicagoStar filled className="mt-0.5 h-6 w-6 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1">

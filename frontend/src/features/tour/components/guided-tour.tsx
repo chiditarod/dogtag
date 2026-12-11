@@ -229,7 +229,7 @@ function TourPopup({ stop, index, total, onPrev, onNext, onEnd }: TourPopupProps
         <div
           data-testid="tour-ring"
           aria-hidden="true"
-          className="pointer-events-none fixed z-40 rounded-lg shadow-[0_0_0_3px_theme(colors.link),0_0_0_9999px_theme(colors.navy/50%)]"
+          className="pointer-events-none fixed z-40 rounded-lg shadow-[0_0_0_3px_theme(colors.link),0_0_0_9999px_theme(colors.navy/50%)] dark:shadow-[0_0_0_3px_theme(colors.link),0_0_0_9999px_rgb(0_0_0/0.6)]"
           style={layout.ring}
         />
       )}
@@ -239,7 +239,7 @@ function TourPopup({ stop, index, total, onPrev, onNext, onEnd }: TourPopupProps
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className={`fixed inset-x-3 z-50 rounded-xl border border-flag bg-white p-4 font-sans text-navy shadow-lg lg:inset-x-auto lg:w-[22.5rem] ${
+        className={`fixed inset-x-3 z-50 rounded-xl border border-flag bg-card p-4 font-sans text-navy shadow-lg lg:inset-x-auto lg:w-[22.5rem] ${
           layout?.dock === 'top' ? 'top-3 lg:top-auto' : 'bottom-3 lg:bottom-auto'
         }`}
         style={layout?.popup ?? undefined}

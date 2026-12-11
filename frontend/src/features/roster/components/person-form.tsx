@@ -73,7 +73,7 @@ export function PersonForm({
       {formErrors.length > 0 && (
         <div
           role="alert"
-          className="rounded-md border border-star bg-white p-3 text-sm text-starText"
+          className="rounded-md border border-star bg-card p-3 text-sm text-starText"
         >
           <ul className="space-y-0.5">
             {formErrors.map((message) => (

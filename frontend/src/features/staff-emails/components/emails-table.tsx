@@ -40,7 +40,7 @@ export function EmailsTable({ emails }: { emails: SentEmail[] }) {
       columns={COLUMNS.map((column) => ({ key: column, label: t(`staff.emails.col.${column}`) }))}
     >
       {emails.map((email) => (
-        <ListRow key={email.id} data-email-id={email.id} className="bg-white">
+        <ListRow key={email.id} data-email-id={email.id} className="bg-card">
           <ListCell className="text-sm">{formatDate(email.created_at, DEFAULT_TIME_ZONE)}</ListCell>
           <ListCell className="text-sm font-semibold">{kindLabel(email.kind)}</ListCell>
           <ListCell label={t('staff.emails.col.to')} className="text-sm [overflow-wrap:anywhere]">{email.recipient}</ListCell>
