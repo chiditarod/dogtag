@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "spec_helper"
 
 RSpec.describe RegistrationAccess do
@@ -6,7 +8,8 @@ RSpec.describe RegistrationAccess do
   let(:closes) { zone.local(2027, 2, 1, 23, 59) }
   let(:final_edits) { zone.local(2027, 2, 15, 23, 59) }
   let(:race) do
-    FactoryBot.build(:race, registration_open: opens, registration_close: closes, final_edits_close: final_edits, max_teams: 2)
+    FactoryBot.build(:race, registration_open: opens, registration_close: closes, final_edits_close: final_edits,
+                            max_teams: 2)
   end
   let(:racer) { FactoryBot.build(:user) }
   let(:operator) { FactoryBot.build(:operator_user) }
@@ -118,7 +121,8 @@ RSpec.describe RegistrationAccess do
   describe "#to_h" do
     it "reports each page permission, and edit_questions also needs a JSONForm" do
       at(zone.local(2027, 1, 15)) do
-        expect(access.to_h).to eq(edit_team: true, add_racers: true, edit_racers: true, set_captain: true, edit_questions: false, pay: true)
+        expect(access.to_h).to eq(edit_team: true, add_racers: true, edit_racers: true, set_captain: true,
+                                  edit_questions: false, pay: true)
         race.jsonform = "{}"
         expect(access.to_h[:edit_questions]).to be(true)
         fill_race

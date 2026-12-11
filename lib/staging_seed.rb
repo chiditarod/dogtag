@@ -103,8 +103,8 @@ class StagingSeed
     @rita = create_user("Rita", "Returning", "rita")     # past racers + a just-started team
     @frank = create_user("Frank", "Finalized", "frank")  # finalized team
     @paula = create_user("Paula", "Partial", "paula")    # everything but the race fee
-    @wally = create_user("Wally", "Waiting", "wally")     # still registering in a full race
-    create_user("Nina", "New", "nina")                   # no teams: register from scratch
+    @wally = create_user("Wally", "Waiting", "wally") # still registering in a full race
+    create_user("Nina", "New", "nina") # no teams: register from scratch
   end
 
   CONFIRMATION_TEXT = "See you at the start line! Read the " \
