@@ -25,7 +25,7 @@ class RegistrationAccess
   def to_h
     {
       edit_team: allowed?(:edit_team),
-      add_racers: allowed?(:edit_people),
+      add_racers: allowed?(:edit_people) && allowed?(:edit_team),
       edit_racers: allowed?(:edit_people),
       set_captain: allowed?(:edit_team),
       edit_questions: allowed?(:edit_team) && race.jsonform.present?,

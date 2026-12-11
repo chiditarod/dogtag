@@ -95,6 +95,15 @@ RSpec.describe RegistrationAccess do
     end
   end
 
+  describe "#to_h in the final-edits window" do
+    it "lets a racer edit racers but not add them, and staff add them" do
+      at(closes + 1.day) do
+        expect(access.to_h).to include(add_racers: false, edit_racers: true, edit_team: false)
+        expect(access(operator).to_h).to include(add_racers: true, edit_racers: true)
+      end
+    end
+  end
+
   it "does not treat a refunder as staff" do
     at(closes + 1.day) do
       expect(access(refunder).staff?).to be(false)
