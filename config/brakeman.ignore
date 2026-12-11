@@ -70,27 +70,6 @@
       "note": "Reviewed: same fixed payment_status_sql fragment; ids are validated integers."
     },
     {
-      "warning_type": "Remote Code Execution",
-      "warning_code": 130,
-      "fingerprint": "b2ef9ca037e09c20a8a7b7aec14bd62b16fb830e3723adf3b6936529ed347bde",
-      "check_name": "Ruby2Shell",
-      "message": "Ruby 3.4.8 has a critical remote code execution vulnerability (CVE-2026-132825). Upgrade to Ruby 3.4.13 or later",
-      "file": ".ruby-version",
-      "line": 1,
-      "link": "https://www.ruby-lang.org/en/news/2026/11/18/multiple-vulnerabilities-in-regexp-and-string/",
-      "code": null,
-      "render_path": null,
-      "location": null,
-      "user_input": null,
-      "confidence": "High",
-      "cwe_id": [
-        122,
-        125,
-        787
-      ],
-      "note": "Deferred, not dismissed: upgrade Ruby 3.4.8 to 3.4.13 or later (CVE-2026-132825). Remove this entry when upgraded."
-    },
-    {
       "warning_type": "Unmaintained Dependency",
       "warning_code": 120,
       "fingerprint": "d84924377155b41e094acae7404ec2e521629d86f97b0ff628e3d1b263f8101c",

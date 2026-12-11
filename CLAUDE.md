@@ -201,10 +201,10 @@ Optional: `FEEDBACK_EMAIL` (default `registration@chiditarod.org`), `REFUND_BATC
 ## Code quality gates
 
 - Ruby lint: `bundle exec rubocop` (`.rubocop.yml`, Ruby 3.4, rubocop-rails, double quotes, `Metrics` off). Existing offenses are parked per file in `.rubocop_todo.yml`; fix a file's offenses and delete its line, never add one. Regenerate only to shrink: `rubocop --auto-gen-config --auto-gen-only-exclude --exclude-limit 10000 --no-offense-counts --no-auto-gen-timestamp`.
-- Security: `bundle exec brakeman` reads `config/brakeman.ignore`; each entry has a reviewed `note`. The Ruby 3.4.8 CVE and Rails 8.0 end-of-life entries are deferred upgrades, not dismissed: delete them when upgraded. `bundle exec bundle-audit check --update` is advisory in CI (existing advisories) until Dependabot clears them.
+- Security: `bundle exec brakeman` reads `config/brakeman.ignore`; each entry has a reviewed `note`. The Rails 8.0 end-of-life entry is a deferred upgrade, not dismissed: delete it when upgraded. `bundle exec bundle-audit check --update` is advisory in CI (it warns with the advisory count and exits 0; `rack` 3 and `net-ssh` 8 are major bumps) until Dependabot clears them; it still fails if the tool itself breaks.
 - Frontend lint: `npm --prefix frontend run lint` (flat `eslint.config.js`: typescript-eslint, react-hooks, jsx-a11y) with `--max-warnings 30`. The warnings are legacy patterns (stable-identity refs, focus-on-open dialogs, backdrop clicks); lower the cap as you fix them, never raise it. No Prettier: the code was never formatted with it.
 - Coverage: `.simplecov` (branch coverage; lcov for Codecov, since Codecov cannot parse SimpleCov JSON; no minimum because rspec runs on 4 nodes). Vitest: `npm --prefix frontend run test:coverage` fails under the thresholds in `frontend/vitest.config.ts`. Codecov (`codecov.yml`: project may not drop more than 0.5%, patch 85%, flags `backend`/`frontend`) merges the uploads from CircleCI, which needs `CODECOV_TOKEN` in the project's environment variables.
-- Where it runs: lint, Brakeman, audits and CodeQL are GitHub Actions (`.github/workflows/`, free for public repos); rspec, Vitest and Playwright stay on CircleCI.
+- Where it runs: lint, Brakeman, audits and CodeQL are GitHub Actions (`.github/workflows/`, free for public repos); rspec, Vitest and Playwright stay on CircleCI. The Codecov orb is `@6` (`@5` imports its signing key from a dead URL). Write irregular whitespace in code as `\u` escapes (`no-irregular-whitespace` is an error).
 
 ## Yearly Launch Checklist
 
