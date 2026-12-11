@@ -1,0 +1,100 @@
+require "spec_helper"
+
+# Commits its rows (threads need their own connections), so it removes them by id afterwards.
+describe "Team#finalize under a race lock", type: :model do
+  self.use_transactional_tests = false
+
+  # Makes two finalizing threads reach the number lookup together, so a missing lock shows up as
+  # duplicate numbers. Waits only briefly: with the lock, the second thread cannot arrive until the
+  # first has committed.
+  module FinalizeBarrier
+    class << self
+      attr_accessor :active, :arrivals
+
+      def wait_for_peer
+        return unless active
+
+        arrivals << true
+        deadline = Time.now + 1.5
+        sleep(0.01) while arrivals.size < 2 && Time.now < deadline
+      end
+    end
+
+    def next_available_team_num
+      number = super
+      FinalizeBarrier.wait_for_peer
+      number
+    end
+    private :next_available_team_num
+  end
+
+  let(:race) { FactoryBot.create(:race, name: "Race lock #{SecureRandom.hex(4)}", people_per_team: 2, max_teams: 5) }
+
+  before do
+    @race_id = race.id
+    @team_ids = []
+    @user_ids = []
+  end
+
+  after do
+    FinalizeBarrier.active = false
+    Person.where(team_id: @team_ids).delete_all
+    Team.where(id: @team_ids).delete_all
+    Requirement.where(race_id: @race_id).delete_all
+    Race.where(id: @race_id).delete_all
+    User.where(id: @user_ids).delete_all
+  end
+
+  def ready_team
+    FactoryBot.create(:team, :with_enough_people, race: race).tap do |team|
+      @team_ids << team.id
+      @user_ids << team.user_id
+    end
+  end
+
+  it "gives two teams finalizing at once different numbers" do
+    teams = [ready_team, ready_team]
+    Team.prepend(FinalizeBarrier)
+    FinalizeBarrier.arrivals = Queue.new
+    FinalizeBarrier.active = true
+
+    threads = teams.map do |team|
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection { Team.find(team.id).finalize }
+      end
+    end
+    threads.each(&:join)
+    FinalizeBarrier.active = false
+
+    numbers = Team.where(id: teams.map(&:id)).pluck(:assigned_team_number)
+    expect(numbers.compact.uniq.size).to eq(2)
+  end
+
+  it "keeps its number when re-finalized" do
+    team = ready_team
+    expect(team.finalize).to be(true)
+    number = team.reload.assigned_team_number
+    expect(number).to be_present
+
+    team.unfinalize(true)
+    expect(team.reload.finalized).to be_nil
+    expect(team.finalize).to be(true)
+    expect(team.reload.assigned_team_number).to eq(number)
+  end
+
+  it "enqueues the finalizer only after the commit" do
+    Sidekiq::Testing.fake! do
+      Workers::TeamFinalizer.jobs.clear
+      team = ready_team
+      expect(team.finalize).to be(true)
+      expect(Workers::TeamFinalizer.jobs.size).to eq(1)
+
+      Workers::TeamFinalizer.jobs.clear
+      incomplete = FactoryBot.create(:team, race: race)
+      @team_ids << incomplete.id
+      @user_ids << incomplete.user_id
+      expect(incomplete.finalize).to be_nil
+      expect(Workers::TeamFinalizer.jobs).to be_empty
+    end
+  end
+end
