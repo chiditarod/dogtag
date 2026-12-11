@@ -11,7 +11,13 @@ import type { Race } from '@/types/api';
 const controlClass =
   'block w-full rounded-md border border-flag bg-white px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star';
 
-export function CreateTeamForm({ race }: { race: Race }) {
+interface CreateTeamFormProps {
+  race: Race;
+  /** Called just before the team is posted, so the page can stop reacting to its own new team. */
+  onCreateStart?: () => void;
+}
+
+export function CreateTeamForm({ race, onCreateStart }: CreateTeamFormProps) {
   const navigate = useNavigate();
   const createTeam = useCreateTeam();
   const [experience, setExperience] = useState('');
@@ -26,6 +32,7 @@ export function CreateTeamForm({ race }: { race: Race }) {
       return;
     }
     const form = new FormData(event.currentTarget);
+    onCreateStart?.();
     createTeam.mutate(
       {
         raceId: race.id,
