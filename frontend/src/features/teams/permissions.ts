@@ -49,7 +49,7 @@ export function racerPermissions(team: Team): TeamPermissions {
     removeRacers: access.edit_team && canRemoveRacers(team),
     setCaptain: access.set_captain,
     editQuestions: access.edit_questions,
-    deleteTeam: team.deletable && access.edit_team,
+    deleteTeam: team.deletable && access.delete_team,
     pastRacers: access.add_racers,
     addYourself: access.add_racers,
     pay: access.pay,

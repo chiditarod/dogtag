@@ -75,6 +75,7 @@ export function buildAccess(race: Race, overrides: Partial<TeamAccess> = {}): Te
     set_captain: open,
     edit_questions: open,
     pay: open && !race.full && race.registration_status !== 'full',
+    delete_team: open,
     ...overrides,
   };
 }

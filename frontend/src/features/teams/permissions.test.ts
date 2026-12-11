@@ -53,7 +53,7 @@ describe('racerPermissions', () => {
       removeRacers: access.edit_team && canRemove,
       setCaptain: access.set_captain,
       editQuestions: access.edit_questions,
-      deleteTeam: team.deletable && access.edit_team,
+      deleteTeam: team.deletable && access.delete_team,
       pastRacers: access.add_racers,
       addYourself: access.add_racers,
       pay: access.pay,
@@ -61,6 +61,19 @@ describe('racerPermissions', () => {
       staffLinks: false,
       closedForRacersNote: false,
     } satisfies TeamPermissions);
+  });
+
+  it('takes Delete from access.delete_team, not access.edit_team', () => {
+    const base = buildTeam().access;
+    expect(
+      racerPermissions(buildTeam({ access: { ...base, edit_team: true, delete_team: false } })).deleteTeam,
+    ).toBe(false);
+    expect(
+      racerPermissions(buildTeam({ access: { ...base, edit_team: false, delete_team: true } })).deleteTeam,
+    ).toBe(true);
+    expect(
+      racerPermissions(buildTeam({ deletable: false, access: { ...base, delete_team: true } })).deleteTeam,
+    ).toBe(false);
   });
 
   it('takes every gate from access, never from the race dates', () => {
@@ -73,6 +86,7 @@ describe('racerPermissions', () => {
         set_captain: true,
         edit_questions: true,
         pay: true,
+        delete_team: true,
       },
     });
     expect(racerPermissions(team)).toMatchObject({ addRacers: true, setCaptain: true, pay: true });

@@ -145,7 +145,7 @@ describe "API v1 teams", type: :request do
         get "/api/v1/teams/#{team.id}"
         expect(json["team"]["access"]).to eq(
           "edit_team" => true, "add_racers" => true, "edit_racers" => true,
-          "set_captain" => true, "edit_questions" => true, "pay" => true
+          "set_captain" => true, "edit_questions" => true, "pay" => true, "delete_team" => true
         )
       end
 

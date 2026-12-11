@@ -101,8 +101,8 @@ RSpec.describe RegistrationAccess do
   describe "#to_h in the final-edits window" do
     it "lets a racer edit racers but not add them, and staff add them" do
       at(closes + 1.day) do
-        expect(access.to_h).to include(add_racers: false, edit_racers: true, edit_team: false)
-        expect(access(operator).to_h).to include(add_racers: true, edit_racers: true)
+        expect(access.to_h).to include(add_racers: false, edit_racers: true, edit_team: false, delete_team: false)
+        expect(access(operator).to_h).to include(add_racers: true, edit_racers: true, delete_team: true)
       end
     end
   end
@@ -122,7 +122,7 @@ RSpec.describe RegistrationAccess do
     it "reports each page permission, and edit_questions also needs a JSONForm" do
       at(zone.local(2027, 1, 15)) do
         expect(access.to_h).to eq(edit_team: true, add_racers: true, edit_racers: true, set_captain: true,
-                                  edit_questions: false, pay: true)
+                                  edit_questions: false, pay: true, delete_team: true)
         race.jsonform = "{}"
         expect(access.to_h[:edit_questions]).to be(true)
         fill_race

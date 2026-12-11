@@ -31,7 +31,8 @@ class RegistrationAccess
       edit_racers: allowed?(:edit_people),
       set_captain: allowed?(:edit_team),
       edit_questions: allowed?(:edit_team) && race.jsonform.present?,
-      pay: allowed?(:pay)
+      pay: allowed?(:pay),
+      delete_team: allowed?(:delete_team)
     }
   end
 
