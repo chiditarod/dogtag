@@ -18,6 +18,7 @@ describe('ThemeMenu', () => {
     render(<ThemeMenu />);
     const button = screen.getByRole('button', { name: 'Theme: System' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveAttribute('title', 'Theme: System');
     await user.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
     const items = screen.getAllByRole('menuitemradio');
@@ -52,6 +53,17 @@ describe('ThemeMenu', () => {
     await user.keyboard('{Home}{Enter}');
     expect(localStorage.getItem(THEME_KEY)).toBe('light');
     expect(screen.getByRole('button', { name: 'Theme: Light' })).toHaveFocus();
+  });
+
+  it('ArrowUp on the button opens the menu on the last item', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(THEME_KEY, 'light');
+    render(<ThemeMenu />);
+    screen.getByRole('button', { name: 'Theme: Light' }).focus();
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('menuitemradio', { name: 'System' })).toHaveFocus();
+    await user.keyboard('{Escape}{ArrowDown}');
+    expect(screen.getByRole('menuitemradio', { name: 'Light' })).toHaveFocus();
   });
 
   it('Escape and a click outside close without changing the theme', async () => {

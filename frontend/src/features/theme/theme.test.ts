@@ -118,9 +118,45 @@ describe('theme', () => {
     expect(isDark()).toBe(false);
   });
 
-  it('index.html sets the theme before paint from the same key', () => {
+  describe('index.html inline script', () => {
     const html = readFileSync(resolve(__dirname, '../../../index.html'), 'utf8');
-    expect(html).toContain(`localStorage.getItem("${THEME_KEY}")`);
-    expect(html).toContain('(prefers-color-scheme: dark)');
+    const inline = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
+    // Runs the pre-paint script as the browser would, against the current stubs.
+    const runInline = () => new Function(inline)();
+
+    it('is present', () => {
+      expect(inline).toContain(THEME_KEY);
+    });
+
+    const stored = [null, 'light', 'dark', 'system', 'purple'];
+    for (const value of stored) {
+      for (const prefersDark of [false, true]) {
+        it(`agrees with theme.ts for stored ${String(value)}, device ${prefersDark ? 'dark' : 'light'}`, () => {
+          mockMatchMedia(prefersDark);
+          if (value !== null) localStorage.setItem(THEME_KEY, value);
+          runInline();
+          const fromScript = isDark();
+          document.documentElement.classList.remove('dark');
+          stop = startTheme();
+          expect(fromScript).toBe(isDark());
+          expect(fromScript).toBe(resolveTheme(getThemeChoice(), prefersDark) === 'dark');
+        });
+      }
+    }
+
+    it('falls back to the device when storage throws', () => {
+      mockMatchMedia(true);
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      expect(runInline).not.toThrow();
+      expect(isDark()).toBe(true);
+    });
+
+    it('works without matchMedia', () => {
+      vi.stubGlobal('matchMedia', undefined);
+      expect(runInline).not.toThrow();
+      expect(isDark()).toBe(false);
+    });
   });
 });

@@ -53,8 +53,9 @@ function ThemeIcon({ choice }: { choice: ThemeChoice }) {
 
 /**
  * Header button that picks Light, Dark or System (follow the device). A menu
- * of radio items: arrow keys move, Enter or Space picks, Escape closes and
- * returns focus to the button.
+ * of radio items: on the button, ArrowDown opens on the checked item and
+ * ArrowUp on the last; in the menu arrow keys move, Enter or Space picks,
+ * Escape closes and returns focus to the button.
  */
 export function ThemeMenu() {
   const [choice, setChoice] = useThemeChoice();
@@ -63,10 +64,14 @@ export function ThemeMenu() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const menuId = useId();
+  // Which item takes focus when the menu opens: the checked one, or the last (ArrowUp on the button).
+  const openOnLast = useRef(false);
 
   useEffect(() => {
     if (!open) return;
-    itemRefs.current[THEME_CHOICES.indexOf(choice)]?.focus();
+    const index = openOnLast.current ? THEME_CHOICES.length - 1 : THEME_CHOICES.indexOf(choice);
+    openOnLast.current = false;
+    itemRefs.current[index]?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -116,6 +121,8 @@ export function ThemeMenu() {
     }
   };
 
+  const buttonLabel = t('theme.button', { current: t(LABEL_KEYS[choice]) });
+
   return (
     <div ref={rootRef} className="relative">
       <button
@@ -124,13 +131,14 @@ export function ThemeMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={t('theme.button', { current: t(LABEL_KEYS[choice]) })}
+        aria-label={buttonLabel}
+        title={buttonLabel}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' && !open) {
-            event.preventDefault();
-            setOpen(true);
-          }
+          if (open || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+          event.preventDefault();
+          openOnLast.current = event.key === 'ArrowUp';
+          setOpen(true);
         }}
         className="flex h-10 w-10 items-center justify-center rounded-md text-navy/80 hover:bg-flag/30 hover:text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-expanded:bg-flag/30"
       >
