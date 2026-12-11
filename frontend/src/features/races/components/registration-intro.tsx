@@ -62,7 +62,7 @@ export function RegistrationIntro() {
             {t('intro.step4Rest')}
           </Step>
         </ol>
-        <p className="mt-3 text-sm">{t('intro.waitlist')}</p>
+        <p className="mt-3 text-sm">{t('intro.firstCome')}</p>
       </div>
     </Card>
   );

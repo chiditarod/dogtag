@@ -70,9 +70,7 @@ function TeamsCard({ race }: { race: StaffRace }) {
       )}
       {registering > 0 && (
         <p className="text-sm text-navy/70">
-          {race.full
-            ? t('staff.race.onWaitlist', { n: registering })
-            : t('staff.races.stillRegistering', { n: registering })}
+          {t('staff.races.stillRegistering', { n: registering })}
         </p>
       )}
     </OverviewCard>

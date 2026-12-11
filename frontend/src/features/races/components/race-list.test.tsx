@@ -32,6 +32,13 @@ describe('RaceList', () => {
     ).toHaveAttribute('href', '/register/races/1/teams/new');
   });
 
+  it('shows a status from an old cached payload as Closed', async () => {
+    mockRaces(buildRace({ registration_status: 'waitlist' as never }));
+    renderApp('/');
+    const card = (await screen.findByText('CHIditarod 2027')).closest('li')!;
+    expect(within(card).getByText(t('races.closed'))).toBeInTheDocument();
+  });
+
   it("shows dates in the race's own time zone", async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00Z') });
     mockRaces(

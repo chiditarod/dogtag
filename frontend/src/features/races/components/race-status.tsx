@@ -10,10 +10,6 @@ export function RaceStatus({ race }: { race: Race }) {
       return <Badge tone="success">{t('races.open')}</Badge>;
     case 'full':
       return <Badge tone="danger">{t('races.full')}</Badge>;
-    case 'waitlist':
-      return <Badge tone="warning">{t('races.waitlist')}</Badge>;
-    case 'closed':
-      return <Badge tone="danger">{t('races.closed')}</Badge>;
     case 'not_yet_open':
       return (
         <>
@@ -23,5 +19,8 @@ export function RaceStatus({ race }: { race: Race }) {
           </span>
         </>
       );
+    // `closed`, and a status from an old cached payload (e.g. the retired `waitlist`).
+    default:
+      return <Badge tone="danger">{t('races.closed')}</Badge>;
   }
 }

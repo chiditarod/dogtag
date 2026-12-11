@@ -158,10 +158,10 @@ describe('staffPermissions', () => {
       race: buildRace({ open_for_registration: false, registration_status: 'not_yet_open' }),
     });
     expect(closedNote(notYetOpen, { update_team: true })).toBe(false);
-    const waitlist = buildTeam({
-      race: buildRace({ open_for_registration: false, registration_status: 'waitlist' }),
+    const full = buildTeam({
+      race: buildRace({ open_for_registration: false, registration_status: 'full' }),
     });
-    expect(closedNote(waitlist, { update_team: true })).toBe(false);
+    expect(closedNote(full, { update_team: true })).toBe(false);
   });
 });
 

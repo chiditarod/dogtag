@@ -72,11 +72,11 @@ describe('staff races list', () => {
         teams: { finalized: 0, total: 0 },
       }),
       staffRaceSummary({ id: 3, name: 'Past', registration_status: 'closed', max_teams: null, teams: { finalized: 5, total: 5 } }),
-      staffRaceSummary({ id: 4, name: 'Full', registration_status: 'waitlist' }),
+      staffRaceSummary({ id: 4, name: 'Full', registration_status: 'full' }),
     ]);
     renderApp('/staff/races');
     await screen.findByRole('table', { name: t('staff.races.list') });
-    const [, open, notYet, closed, waitlist] = rows();
+    const [, open, notYet, closed, full] = rows();
 
     expect(within(open).getByText('Sat, Mar 13, 2027')).toBeInTheDocument();
     expect(within(open).getByText(t('races.open'))).toBeInTheDocument();
@@ -91,7 +91,7 @@ describe('staff races list', () => {
     expect(within(closed).getByText(t('races.closed'))).toBeInTheDocument();
     expect(within(closed).queryByText(/closes|opens/)).not.toBeInTheDocument();
     expect(within(closed).getByText(/5 registered/)).toBeInTheDocument();
-    expect(within(waitlist).getByText(t('races.waitlist'))).toBeInTheDocument();
+    expect(within(full).getAllByText(t('races.full'))).toHaveLength(2);
   });
 
   it('has a New race button, and an empty message with no races', async () => {

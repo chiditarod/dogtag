@@ -844,39 +844,6 @@ describe Team do
     end
   end
 
-  describe '#waitlist_position' do
-    context 'when race is not full' do
-      let(:team) { FactoryBot.create :team }
-
-      it 'returns false' do
-        expect(team.waitlist_position).to be false
-      end
-    end
-
-    context 'when team is finalized' do
-      let(:team) { FactoryBot.create :finalized_team }
-
-      it 'returns false' do
-        allow(team.race).to receive(:not_full?).and_return(false)
-        expect(team.waitlist_position).to be false
-      end
-    end
-
-    context 'when race is full and team is not finalized' do
-      let(:race) { FactoryBot.create :full_race }
-
-      it 'returns our position on the waitlist by created_at date' do
-        first_team = FactoryBot.create :team, race: race, created_at: 1.day.ago
-        second_team = FactoryBot.create :team, race: race, created_at: 1.hour.ago
-        third_team = FactoryBot.create :team, race: race, created_at: Time.zone.now
-
-        expect(first_team.waitlist_position).to eq(1)
-        expect(second_team.waitlist_position).to eq(2)
-        expect(third_team.waitlist_position).to eq(3)
-      end
-    end
-  end
-
   describe '#is_full?' do
     it 'should be the opposite of #needs_people?' do
       reg = FactoryBot.create :team

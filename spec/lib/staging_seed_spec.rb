@@ -114,11 +114,11 @@ describe StagingSeed do
       expect(rita.teams.joins(:race).merge(Race.current)).to exist
     end
 
-    it "includes a full race with a waitlisted team, a not-yet-open race and a closed race" do
+    it "includes a full race with an unfinished team, a not-yet-open race and a closed race" do
       run_seed
       full = Race.find_by!(name: "Seed Race: Full")
       expect(full.full?).to be(true)
-      expect(full.waitlisted_teams.map(&:name)).to eq(["Waitlist Wagon"])
+      expect(full.teams.where(finalized: [false, nil]).map(&:name)).to eq(["Still Registering Wagon"])
 
       expect(Race.find_by!(name: "Seed Race: Opens Soon").not_yet_open?).to be(true)
 

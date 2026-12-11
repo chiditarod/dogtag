@@ -22,7 +22,6 @@ function row(overrides: Partial<RegistrationRow> = {}): RegistrationRow {
     experience_label: 'Twice',
     racer_years: 14,
     answers: {},
-    waitlist_position: null,
     created_at: '2026-01-07T15:00:00Z',
     staff: null,
     ...overrides,
@@ -41,7 +40,6 @@ function response(overrides: Partial<RegistrationsResponse> = {}): Registrations
       open_for_registration: true,
     },
     filter_fields: [],
-    registering_kind: 'registering',
     viewer: { staff: false, can_email: false },
     finalized: [
       row({ id: 1, name: 'Doge Sled', answers: { 'racer-type': 'Racer' } }),
@@ -119,22 +117,20 @@ describe('RegistrationsPage', () => {
     expect(screen.getByRole('tabpanel')).toBeInTheDocument();
   });
 
-  it('reads Waitlist with positions when the race is full', async () => {
+  it('keeps Still registering, with progress and no waitlist, when the race is full', async () => {
     serve(
       response({
-        registering_kind: 'waitlist',
-        registering: [
-          row({ id: 4, name: 'Mush Hour 2', waitlist_position: 1, created_at: '2026-01-09T15:00:00Z' }),
-        ],
+        race: { ...response().race, full: true, finalized_count: 150 },
+        registering: [row({ id: 4, name: 'Mush Hour 2', percent_complete: 40 })],
       }),
     );
     const click = userEvent.setup();
     renderApp('/races/7/registrations');
-    await click.click(await screen.findByRole('tab', { name: 'Waitlist (1)' }));
+    await click.click(await screen.findByRole('tab', { name: 'Still registering (1)' }));
 
-    expect(screen.getByText('#1')).toBeInTheDocument();
-    expect(screen.getByText('On the waitlist since Jan 9')).toBeInTheDocument();
-    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByRole('tab', { name: /waitlist/i })).toBeNull();
+    expect(screen.getByText('40% done')).toBeInTheDocument();
+    expect(screen.queryByText(/waitlist/i)).toBeNull();
   });
 
   it('search and a filter narrow both tab counts and write the URL', async () => {

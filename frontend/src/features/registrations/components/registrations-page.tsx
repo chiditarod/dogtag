@@ -35,12 +35,11 @@ function RaceNotFound() {
   );
 }
 
-function emptyMessage(tab: RegistrationsTab, waitlist: boolean) {
-  if (tab === 'registered') return t('registrations.emptyRegistered');
-  return t(waitlist ? 'registrations.emptyWaitlist' : 'registrations.emptyRegistering');
+function emptyMessage(tab: RegistrationsTab) {
+  return t(tab === 'registered' ? 'registrations.emptyRegistered' : 'registrations.emptyRegistering');
 }
 
-/** Who's registered for a race: finalized teams, and teams still registering (or waiting). */
+/** Who's registered for a race: finalized teams, and teams still registering. */
 export function RegistrationsPage({ raceId }: { raceId: number }) {
   const queryClient = useQueryClient();
   const { data, isPending, error, refetch } = useRegistrations(raceId);
@@ -65,7 +64,6 @@ export function RegistrationsPage({ raceId }: { raceId: number }) {
     return <QueryError onRetry={() => void refetch()} />;
   }
 
-  const waitlist = data.registering_kind === 'waitlist';
   const shown = tab === 'registered' ? registered : registering;
   const unfilteredCount = (tab === 'registered' ? data.finalized : data.registering).length;
   const countKey = `registrations.teamCount_${shown.length === 1 ? 'one' : 'other'}` as const;
@@ -101,17 +99,15 @@ export function RegistrationsPage({ raceId }: { raceId: number }) {
         tab={tab}
         onChange={setTab}
         counts={{ registered: registered.length, registering: registering.length }}
-        kind={data.registering_kind}
       >
         {shown.length === 0 ? (
           <p className="py-4 text-navy/70">
-            {unfilteredCount === 0 ? emptyMessage(tab, waitlist) : t('registrations.noMatches')}
+            {unfilteredCount === 0 ? emptyMessage(tab) : t('registrations.noMatches')}
           </p>
         ) : (
           <RegistrationsList
             rows={shown}
             tab={tab}
-            kind={data.registering_kind}
             fields={data.filter_fields}
             staff={data.viewer.staff}
             timeZone={data.race.time_zone}

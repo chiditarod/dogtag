@@ -316,7 +316,7 @@ describe('PaymentsPage', () => {
     expect(requests.some((url) => url.searchParams.has('q'))).toBe(false);
   });
 
-  it('race options name the registration status, or show an unknown one as sent', async () => {
+  it('race options name the registration status, and read an unknown one as closed', async () => {
     const races = [
       ...emptyPayments.filters.races,
       { id: 2, name: 'CHIditarod 2024', registration_status: 'paused' as RegistrationStatus },
@@ -328,7 +328,7 @@ describe('PaymentsPage', () => {
       t('staff.payments.filters.allRaces'),
       'CHIditarod 2026 (open)',
       'CHIditarod 2025 (closed)',
-      'CHIditarod 2024 (paused)',
+      'CHIditarod 2024 (closed)',
     ]);
   });
 

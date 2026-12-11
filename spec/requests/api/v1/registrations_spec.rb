@@ -48,7 +48,6 @@ describe "API v1 registrations", type: :request do
       "id" => race.id, "name" => race.name, "time_zone" => "America/Chicago", "max_teams" => 10,
       "finalized_count" => 1, "full" => false, "open_for_registration" => true
     )
-    expect(json["registering_kind"]).to eq("registering")
     expect(json["filter_fields"]).to eq([])
   end
 
@@ -70,12 +69,12 @@ describe "API v1 registrations", type: :request do
 
     get path
 
-    expect(json["registering_kind"]).to eq("registering")
     expect(ids(json["registering"])).to eq([recent.id, old.id])
-    expect(json["registering"].map { |row| row["waitlist_position"] }).to eq([nil, nil])
+    expect(json).not_to have_key("registering_kind")
+    expect(json["registering"].first).not_to have_key("waitlist_position")
   end
 
-  it "returns the waitlist in created order with positions when the race is full" do
+  it "keeps registering teams newest update first, with no waitlist fields, when the race is full" do
     api_login(viewer)
     race.update_columns(max_teams: 1)
     finalized_team
@@ -85,10 +84,10 @@ describe "API v1 registrations", type: :request do
     get path
 
     expect(json["race"]["full"]).to be(true)
-    expect(json["registering_kind"]).to eq("waitlist")
-    expect(ids(json["registering"])).to eq([earlier.id, later.id])
-    expect(json["registering"].map { |row| row["waitlist_position"] }).to eq([1, 2])
-    expect(json["finalized"].map { |row| row["waitlist_position"] }).to eq([nil])
+    expect(json).not_to have_key("registering_kind")
+    expect(ids(json["registering"])).to eq([later.id, earlier.id])
+    expect(json["registering"].first).not_to have_key("waitlist_position")
+    expect(json["finalized"].first).not_to have_key("waitlist_position")
   end
 
   it "marks the viewer's own teams and links only teams they may see" do

@@ -36,8 +36,8 @@ function gapText(gap: StaffPayGap): string {
       return t('staff.fee.gapNotYetOpen');
     case 'closed':
       return t('staff.fee.gapClosed');
-    case 'waitlist':
-      return t('staff.fee.gapWaitlist');
+    case 'full':
+      return t('staff.fee.gapFull');
   }
 }
 
@@ -167,7 +167,7 @@ export function FeeCard({
   // A racer follows the server's `access`; staff without Pay (a refunder) still read the race.
   const blocked = staffLinks ? !race.open_for_registration || race.full : !team.access.pay;
   if (!staffPay && blocked) {
-    const full = race.registration_status === 'full' || race.registration_status === 'waitlist';
+    const full = race.registration_status === 'full';
     return (
       <div className="space-y-1">
         {raceFullMessage && (

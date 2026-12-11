@@ -185,22 +185,12 @@ class Race < ApplicationRecord
     max_teams - finalized_teams.size
   end
 
-  def waitlist_count
-    return 0 if not_full?
-    teams.size - max_teams
-  end
-
-  def waitlisted_teams
-    return [] if not_full?
-    Team.all_unfinalized.where(race_id: id).order(:created_at)
-  end
-
   def over?
     race_datetime < Time.zone.now
   end
 
   # Racers can start a team while registration is open and places remain; admins and operators
-  # can add one at any time (e.g. a late entry). Shared by the legacy and API flows.
+  # can add one at any time (e.g. a late entry). Used by the API.
   def accepts_new_teams_from?(user)
     RegistrationAccess.new(user:, race: self).allowed?(:create_team)
   end
@@ -276,10 +266,6 @@ class Race < ApplicationRecord
     return false if now < registration_close
     return false if now > final_edits_close
     true
-  end
-
-  def registerable?
-    not_full? && open_for_registration?
   end
 
   def days_before_close

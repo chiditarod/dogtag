@@ -23,10 +23,10 @@ export function raceNotFound(values: PaymentFilterValues, options: PaymentsFilte
   return typeof values.raceId === 'number' && !!options && !options.races.some((race) => race.id === values.raceId);
 }
 
-/** "open", "not yet open"; a status this build does not know yet shows as the server sent it. */
+/** "open", "not yet open"; a status this build does not know (an old cached one) reads as closed. */
 export function raceStatusLabel(status: RegistrationStatus): string {
   const key = `staff.payments.raceStatus.${status}`;
-  return key in en ? t(key as keyof typeof en) : status;
+  return t((key in en ? key : 'staff.payments.raceStatus.closed') as keyof typeof en);
 }
 
 export function hasActiveFilters(values: PaymentFilterValues): boolean {

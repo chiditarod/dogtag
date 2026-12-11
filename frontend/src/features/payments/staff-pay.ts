@@ -5,7 +5,7 @@ export type StaffPayGap =
   | { kind: 'roster'; filled: number; total: number }
   | { kind: 'notYetOpen' }
   | { kind: 'closed' }
-  | { kind: 'waitlist' };
+  | { kind: 'full' };
 
 /** The reasons a racer could not pay this team's fee right now, in the order the card warns about them. */
 export function staffPayGaps({ checklist, race }: Team): StaffPayGap[] {
@@ -15,6 +15,6 @@ export function staffPayGaps({ checklist, race }: Team): StaffPayGap[] {
   // `registration_status` tells a race that has not opened yet from one whose registration is over.
   if (race.registration_status === 'not_yet_open') gaps.push({ kind: 'notYetOpen' });
   else if (race.registration_status === 'closed') gaps.push({ kind: 'closed' });
-  if (race.full) gaps.push({ kind: 'waitlist' });
+  if (race.full) gaps.push({ kind: 'full' });
   return gaps;
 }

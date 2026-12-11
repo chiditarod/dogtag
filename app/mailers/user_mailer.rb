@@ -40,11 +40,6 @@ class UserMailer < ActionMailer::Base
     set_vars_and_send(user, team, user.email, "#{team.race.name}: Registration Confirmed for #{team.name}")
   end
 
-  def team_waitlisted_email(user, team)
-    track(kind: "team_waitlisted", team: team, user: user)
-    set_vars_and_send(user, team, user.email, "#{team.race.name}: Registration Waitlisted for #{team.name}")
-  end
-
   # Sent to the team's account holder when one of its payments is refunded. `details` are plain values
   # (:completed_requirement_id, :charge_id, :requirement_name, :amount_cents, :race_name) rather than the completed
   # requirement, because an admin may delete that row after refunding.

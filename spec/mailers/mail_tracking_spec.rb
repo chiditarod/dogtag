@@ -28,10 +28,10 @@ describe MailTracking do
   it "uses the expected kind for every mailer action" do
     team = FactoryBot.create(:team)
     user = team.user
-    UserMailer.team_waitlisted_email(user, team).deliver_now
+    UserMailer.team_finalized_email(user, team).deliver_now
     UserMailer.classy_fundraising_team_created(user, team).deliver_now
     UserMailer.password_reset_instructions(user, "example.com").deliver_now
-    expect(SentEmail.order(:id).pluck(:kind)).to eq(%w[team_waitlisted classy_fundraising password_reset])
+    expect(SentEmail.order(:id).pluck(:kind)).to eq(%w[team_finalized classy_fundraising password_reset])
   end
 
   it "joins multiple recipients" do

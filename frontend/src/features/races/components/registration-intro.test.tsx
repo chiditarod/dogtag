@@ -76,7 +76,7 @@ describe('RegistrationIntro', () => {
     const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
     expect(panel).toHaveClass('hidden');
     expect(panel).toHaveTextContent(t('intro.step3'));
-    expect(panel).toHaveTextContent(t('intro.waitlist'));
+    expect(panel).toHaveTextContent(t('intro.firstCome'));
     expect(panel.querySelectorAll('li')).toHaveLength(4);
 
     await userEvent.click(toggle);

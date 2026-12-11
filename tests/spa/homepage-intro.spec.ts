@@ -16,7 +16,7 @@ const noSidewaysScroll = async (page: import('@playwright/test').Page, width: nu
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
 const tagline = "Chicago's annual urban shopping-cart race and mobile food drive.";
-const toggleName = 'How registration and the waitlist work';
+const toggleName = 'How registration works';
 
 test.describe('SPA homepage intro', () => {
   test.beforeAll(() => {
@@ -41,7 +41,7 @@ test.describe('SPA homepage intro', () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByText('Add all 3 racers and choose a team captain.')).toBeVisible();
-    await expect(page.getByText(/teams that haven't finished go on the waitlist/)).toBeVisible();
+    await expect(page.getByText('Places are first come, first served: once the race is full, registration closes.')).toBeVisible();
     await noSidewaysScroll(page, 320);
   });
 

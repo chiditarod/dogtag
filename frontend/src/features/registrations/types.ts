@@ -17,7 +17,6 @@ export type RegistrationRow = {
   experience_label: string;
   racer_years: number;
   answers: Record<string, string | null>;
-  waitlist_position: number | null;
   created_at: string;
   staff: RegistrationStaffInfo | null;
 };
@@ -35,7 +34,6 @@ export type RegistrationsResponse = {
     open_for_registration: boolean;
   };
   filter_fields: { key: string; label: string }[];
-  registering_kind: 'registering' | 'waitlist';
   viewer: { staff: boolean; can_email: boolean };
   finalized: RegistrationRow[];
   registering: RegistrationRow[];

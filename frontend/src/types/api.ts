@@ -8,7 +8,7 @@ export interface PaymentRequirement {
   next_tier: { price_cents: number; begins_at: string } | null;
 }
 
-export type RegistrationStatus = 'open' | 'full' | 'waitlist' | 'closed' | 'not_yet_open';
+export type RegistrationStatus = 'open' | 'full' | 'closed' | 'not_yet_open';
 
 export interface Race {
   id: number;
@@ -21,7 +21,7 @@ export interface Race {
   time_zone: string;
   open_for_registration: boolean;
   full: boolean;
-  /** Server-decided group: open, full (or the old waitlist), closed (registration over) or not_yet_open. */
+  /** Server-decided group: open, full, closed (registration over) or not_yet_open. */
   registration_status: RegistrationStatus;
   /** The one race staff pinned as the headliner (shown first, with the countdown hero while not yet open). */
   featured: boolean;

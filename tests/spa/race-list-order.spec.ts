@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { seed, type Seed } from '../helpers/seed';
 
 /**
- * Race list: open races first, then waitlist, registration-over and not-yet-open races
+ * Race list: open races first, then full, registration-over and not-yet-open races
  * (the seeded race dates run in the opposite order), and a logged-in captain sees their
  * own teams on the tiles for the races they have joined.
  */
@@ -11,7 +11,7 @@ interface Credentials {
   short_id: string;
   captain_email: string;
   captain_password: string;
-  race_names: { open: string; waitlist: string; closed: string; not_yet_open: string };
+  race_names: { open: string; full: string; closed: string; not_yet_open: string };
   open_team_name: string;
   closed_team_name: string;
 }
@@ -30,7 +30,7 @@ test.describe('SPA race list', () => {
   });
   test.afterAll(() => seeded.dispose());
 
-  test('lists open races first, then waitlist, registration-over and not-yet-open races', async ({ page }) => {
+  test('lists open races first, then full, registration-over and not-yet-open races', async ({ page }) => {
     const c = seeded.credentials;
     const names = c.race_names;
 
@@ -42,7 +42,7 @@ test.describe('SPA race list', () => {
     await expect(headings).toHaveCount(4);
     expect(await headings.allTextContents()).toEqual([
       names.open,
-      names.waitlist,
+      names.full,
       names.closed,
       names.not_yet_open,
     ]);
@@ -52,9 +52,9 @@ test.describe('SPA race list', () => {
       await expect(open.getByText('Open', { exact: true })).toBeVisible();
       await expect(open.getByRole('link', { name: 'Start a team' })).toBeVisible();
 
-      const waitlist = tile(page, names.waitlist);
-      await expect(waitlist.getByText('Waitlist', { exact: true })).toBeVisible();
-      await expect(waitlist.getByRole('link', { name: 'Start a team' })).toBeVisible();
+      const full = tile(page, names.full);
+      await expect(full.getByText('Full', { exact: true })).toBeVisible();
+      await expect(full.getByRole('link', { name: 'Start a team' })).toHaveCount(0);
 
       const closed = tile(page, names.closed);
       await expect(closed.getByText('Closed', { exact: true })).toBeVisible();
@@ -104,9 +104,9 @@ test.describe('SPA race list', () => {
     });
 
     await test.step('Races without a team of theirs show none', async () => {
-      await expect(tile(page, names.waitlist).getByText('Your teams')).toHaveCount(0);
+      await expect(tile(page, names.full).getByText('Your teams')).toHaveCount(0);
       await expect(tile(page, names.not_yet_open).getByText('Your teams')).toHaveCount(0);
-      await expect(tile(page, names.waitlist).getByRole('link', { name: 'Start a team' })).toBeVisible();
+      await expect(tile(page, names.full).getByRole('link', { name: 'Start a team' })).toHaveCount(0);
     });
 
     await test.step('The team link opens the team page', async () => {

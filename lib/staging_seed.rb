@@ -103,7 +103,7 @@ class StagingSeed
     @rita = create_user("Rita", "Returning", "rita")     # past racers + a just-started team
     @frank = create_user("Frank", "Finalized", "frank")  # finalized team
     @paula = create_user("Paula", "Partial", "paula")    # everything but the race fee
-    @wally = create_user("Wally", "Waitlist", "wally")   # waitlisted in a full race
+    @wally = create_user("Wally", "Waiting", "wally")     # still registering in a full race
     create_user("Nina", "New", "nina")                   # no teams: register from scratch
   end
 
@@ -185,12 +185,12 @@ class StagingSeed
     team(race, @rita, "Cart Before the Horse", people: 2)
   end
 
-  # One spot, already taken: new teams land on the waitlist.
+  # One spot, already taken: the race is full, so it is closed to racers.
   def create_full_race
     race = open_race("Seed Race: Full", people_per_team: 2, max_teams: 1)
     fee = payment(race, "Race Registration", [[5000, now - 1.day]])
     team(race, @paula, "First Come First Served", people: 2, paid: [fee], finalized_number: 1)
-    team(race, @wally, "Waitlist Wagon", people: 1)
+    team(race, @wally, "Still Registering Wagon", people: 1)
   end
 
   def create_opens_soon_race

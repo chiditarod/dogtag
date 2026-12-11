@@ -761,7 +761,7 @@ describe('FeeCard as staff', () => {
     const pay = await fee.findByRole('button', { name: 'Pay $120 as staff' });
     expect(fee.getByText(t('staff.fee.gapRoster', { filled: 3, total: 5 }))).toBeInTheDocument();
     expect(fee.getByText(t('staff.fee.gapClosed'))).toBeInTheDocument();
-    expect(fee.queryByText(t('staff.fee.gapWaitlist'))).not.toBeInTheDocument();
+    expect(fee.queryByText(t('staff.fee.gapFull'))).not.toBeInTheDocument();
     expect(fee.queryByText(t('fee.rosterFirst'))).not.toBeInTheDocument();
     expect(fee.queryByText(t('fee.closed'))).not.toBeInTheDocument();
     expect(fee.getAllByRole('button')).toHaveLength(1);
@@ -827,13 +827,13 @@ describe('FeeCard as staff', () => {
     expect(checkout).toHaveBeenCalledWith(expect.objectContaining({ email: 'ada@example.com' }));
   });
 
-  it('keeps Pay for a waitlisted team in a full race, with the over-the-limit warning above it', async () => {
+  it('keeps Pay for a team in a full race, with the over-the-limit warning above it', async () => {
     serve({ race: { full: true, registration_status: 'full' } });
     asStaff({ take_payment: true });
     renderApp('/teams/9');
     const fee = await card();
     const pay = await fee.findByRole('button', { name: 'Pay $300 as staff' });
-    const warning = fee.getByText(t('staff.fee.gapWaitlist'));
+    const warning = fee.getByText(t('staff.fee.gapFull'));
     expect(warning.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(fee.queryByText(t('fee.full'))).not.toBeInTheDocument();
   });

@@ -124,7 +124,7 @@ describe Payments::ChargeTeam do
     end
   end
 
-  context "when the race is full and the team is waitlisted" do
+  context "when the race is full" do
     before { requirement.race.update_column(:max_teams, 0) }
 
     it "returns :race_full without calling Stripe" do

@@ -7,7 +7,6 @@ json.percent_complete team.percent_complete
 json.experience_label @race.experience_label(team.experience)
 json.racer_years team.person_experience
 json.answers answers_for(team)
-json.waitlist_position positions[team.id]
 json.created_at team.created_at
 if @staff
   json.staff do
