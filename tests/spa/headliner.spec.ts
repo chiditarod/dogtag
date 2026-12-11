@@ -34,8 +34,8 @@ async function login(page: Page, email: string, password: string) {
 }
 
 test.describe('SPA headliner countdown', () => {
-  // The pinned race opens 45 seconds after the seed runs, so the steps below run in order.
-  test.describe.configure({ mode: 'serial', timeout: 120_000 });
+  // The pinned race opens 75 seconds after the seed runs, so the steps below run in order.
+  test.describe.configure({ mode: 'serial', timeout: 150_000 });
 
   test.beforeAll(() => {
     seeded = seed<Credentials>('headliner');
@@ -62,8 +62,9 @@ test.describe('SPA headliner countdown', () => {
     }
     await expect(card.getByText(/^Registration opens /)).toBeVisible();
 
-    await test.step('The hero stands in for the headliner tile', async () => {
+    await test.step('The hero stands in for the headliner tile, with its who-registered link', async () => {
       await expect(tile(page, c.headliner_name)).toHaveCount(0);
+      await expect(card.getByRole('link', { name: "See who's registered" })).toBeVisible();
     });
 
     await test.step('The logo stands beside the stars, not on top of them', async () => {
@@ -113,7 +114,7 @@ test.describe('SPA headliner countdown', () => {
     await expect(hero(page, c.headliner_name)).toBeVisible();
 
     // No reload: the countdown reaches zero, asks the server, and the page changes.
-    await expect(hero(page, c.headliner_name)).toBeHidden({ timeout: 90_000 });
+    await expect(hero(page, c.headliner_name)).toBeHidden({ timeout: 120_000 });
 
     const headliner = tile(page, c.headliner_name);
     await expect(headliner.getByText('Headliner', { exact: true })).toBeVisible();

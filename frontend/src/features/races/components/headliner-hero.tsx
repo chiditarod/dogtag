@@ -1,14 +1,22 @@
+import { useId } from 'react';
+import { Link } from 'react-router-dom';
 import holdupLogo from '@/assets/hancock-holdup.png';
 import { CountdownStar } from '@/features/races/components/countdown-star';
+import { RaceTeams } from '@/features/races/components/race-teams';
 import { useOpeningCountdown } from '@/features/races/hooks/use-opening-countdown';
 import { formatDateTime } from '@/lib/dates';
 import { t } from '@/locales/en';
-import type { Race } from '@/types/api';
+import type { Race, Team } from '@/types/api';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** The big countdown for the pinned race while it has not opened. */
-export function HeadlinerHero({ race }: { race: Race }) {
+/**
+ * The big countdown for the pinned race while it has not opened. It stands in for the race's tile,
+ * so it also carries the viewer's teams in the race (staff can create them early) and the
+ * "who's registered" link.
+ */
+export function HeadlinerHero({ race, teams = [] }: { race: Race; teams?: Team[] }) {
+  const nameId = useId();
   const { days, hours, minutes, seconds, done } = useOpeningCountdown(race);
   const units = [
     { key: 'days', value: days < 100 ? pad(days) : String(days) },
@@ -18,12 +26,12 @@ export function HeadlinerHero({ race }: { race: Race }) {
   ] as const;
 
   return (
-    <section aria-labelledby="headliner-name" className="headliner">
+    <section aria-labelledby={nameId} className="headliner">
       <div className="headliner-card relative rounded-2xl bg-flag px-4 pb-6 pt-8 text-center">
         <img src={holdupLogo} alt="" className="headliner-logo" />
         <h2
-          id="headliner-name"
-          className="headliner-head font-display text-4xl font-bold leading-tight sm:text-5xl"
+          id={nameId}
+          className="headliner-head font-display text-4xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-5xl"
         >
           {race.name}
         </h2>
@@ -47,6 +55,15 @@ export function HeadlinerHero({ race }: { race: Race }) {
             {t('races.headliner.checking')}
           </p>
         )}
+        <div className="mx-auto mt-4 max-w-xl space-y-2 text-left">
+          {teams.length > 0 && <RaceTeams teams={teams} />}
+          <Link
+            to={`/races/${race.id}/registrations`}
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline hover:no-underline"
+          >
+            {t('races.whoRegistered')}
+          </Link>
+        </div>
       </div>
     </section>
   );

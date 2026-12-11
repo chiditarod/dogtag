@@ -117,11 +117,13 @@ class Api::V1::Staff::RacesController < Api::V1::Staff::BaseController
   # index is the backstop when two staff pin different races at once.
   def persist_race
     Race.transaction do
-      Race.clear_headliner_except(@race) if @race.featured && @race.featured_changed?
+      Race.clear_headliner_except(@race) if @race.headliner? && @race.featured_changed?
       @race.save!
     end
     true
-  rescue ActiveRecord::RecordNotUnique
+  rescue ActiveRecord::RecordNotUnique => e
+    raise unless e.message.include?(Race::HEADLINER_INDEX)
+
     @race.errors.add(:featured, "was just taken by another race; try again")
     render_errors(@race)
     false

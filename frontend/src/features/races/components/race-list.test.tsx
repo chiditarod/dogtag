@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -151,12 +151,40 @@ describe('RaceList', () => {
       expect(within(list).queryByText('The Headliner')).toBeNull();
     });
 
-    it('shows no empty message when the hero is the only race', async () => {
+    it('shows no empty message and no list heading when the hero is the only race', async () => {
       mockRaces(upcoming({ name: 'The Headliner', featured: true }));
       renderApp('/');
 
       await screen.findByRole('heading', { name: 'The Headliner', level: 2 });
       expect(screen.queryByText(t('races.empty'))).toBeNull();
+      expect(screen.queryByRole('heading', { name: t('races.heading') })).toBeNull();
+    });
+
+    it('asks the server again every 30 seconds in the last stretch before the headliner opens', async () => {
+      const now = new Date('2026-12-01T12:00:00Z');
+      vi.useFakeTimers({ now, shouldAdvanceTime: true });
+      let requests = 0;
+      server.use(
+        http.get('/api/v1/me', () => HttpResponse.json({ user })),
+        http.get('/api/v1/races', () => {
+          requests += 1;
+          // Five minutes out: inside the 30-second polling window.
+          return HttpResponse.json({
+            races: [
+              upcoming({ id: 2, name: 'The Headliner', featured: true, registration_open: '2026-12-01T12:05:00Z' }),
+              buildRace({ id: 1, name: 'Open one' }),
+            ],
+          });
+        }),
+      );
+      renderApp('/');
+      await screen.findByText('Open one');
+      expect(requests).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      await waitFor(() => expect(requests).toBe(2));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(requests).toBe(2);
     });
 
     it('gives other not-yet-open races a countdown chip instead of a Closed badge', async () => {

@@ -10,7 +10,7 @@
 #   rails test_seeds:buddy_picker              (captain's team, same-route question unanswered, plus two other teams in a race with questions; a second race with the captain's full, unanswered team)
 #   rails test_seeds:show_when                 (captain's team in a race whose form has a showWhen field)
 #   rails test_seeds:race_list_order           (open, waitlist, registration-over and not-yet-open races; a captain with teams in two of them)
-#   rails test_seeds:headliner                 (a pinned race opening in 45 seconds, a later upcoming race, a race to pin, an open race and an operator)
+#   rails test_seeds:headliner                 (a pinned race opening in 75 seconds, a later upcoming race, a race to pin, an open race and an operator)
 #   rails test_seeds:homepage_intro            (the soonest open race, 3 racers per team, for the /register intro)
 #   rails test_seeds:staff_shell              (a racer and a refunder with a long first name, for the staff shell)
 #   rails test_seeds:payments_admin            (a refunder and a race with 7 mock Cart Deposit payments, one refunded, plus 1 Registration payment)
@@ -698,7 +698,8 @@ namespace :test_seeds do
 
     # The short opening time lets the spec watch the page flip from the countdown to the race list.
     # A long name, so the spec can check the title stays clear of the logo.
-    headliner = upcoming.call("Headliner Hancock Holdup Special Edition", 45.seconds.from_now, featured: true)
+    # 75 seconds leaves the spec's first two tests room on a slow runner before the hero goes away.
+    headliner = upcoming.call("Headliner Hancock Holdup Special Edition", 75.seconds.from_now, featured: true)
     later = upcoming.call("Later", 1.week.from_now)
     second = upcoming.call("Second Pick", 2.weeks.from_now)
     open_race = FactoryBot.create(:race, name: "Race #{short} Open", people_per_team: 2, max_teams: 100,
@@ -714,7 +715,7 @@ namespace :test_seeds do
       second_id: second.id,
       open_name: open_race.name
     )
-    puts "✅ Seeded headliner #{headliner.name} (opens in 45 seconds) for #{short}"
+    puts "✅ Seeded headliner #{headliner.name} (opens in 75 seconds) for #{short}"
   end
 
   desc "The soonest open race (3 racers per team), for the /register intro"

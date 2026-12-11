@@ -39,7 +39,8 @@ export function RaceList() {
   if (isError) return <QueryError onRetry={() => void refetch()} />;
   if (data.length === 0) return <p>{t('races.empty')}</p>;
 
-  // The headliner's own countdown hero (above this list) stands in for its tile until it opens.
+  // The headliner's own countdown hero (above this list) stands in for its tile until it opens,
+  // with the race's teams and "who's registered" link. The route hides the list when nothing is left.
   const hero = heroRace(data);
   const listed = data.filter((race) => race !== hero);
   if (listed.length === 0) return null;

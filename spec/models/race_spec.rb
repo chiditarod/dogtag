@@ -725,6 +725,20 @@ describe Race do
     end
   end
 
+  describe "#headliner?" do
+    it "is true only for a featured race" do
+      expect(FactoryBot.build(:race, featured: true).headliner?).to be(true)
+      expect(FactoryBot.build(:race, featured: false).headliner?).to be(false)
+      expect(FactoryBot.build(:race, featured: nil).headliner?).to be(false)
+    end
+
+    it "is false, not an error, for a row read without the featured column" do
+      race = FactoryBot.create(:race, featured: true)
+
+      expect(Race.select(:id, :name).find(race.id).headliner?).to be(false)
+    end
+  end
+
   describe ".clear_headliner_except" do
     it "unfeatures the other featured race and leaves the given one alone" do
       kept = FactoryBot.create(:race, featured: false)

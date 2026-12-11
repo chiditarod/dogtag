@@ -238,7 +238,17 @@ class Race < ApplicationRecord
   # times from different groups are never compared.
   def registration_sort_key
     status = registration_status
-    [featured ? 0 : 1, REGISTRATION_STATUS_RANKS.fetch(status), status == :not_yet_open ? registration_open : race_datetime, id]
+    [headliner? ? 0 : 1, REGISTRATION_STATUS_RANKS.fetch(status), status == :not_yet_open ? registration_open : race_datetime, id]
+  end
+
+  # The partial unique index that keeps at most one headliner (AddFeaturedToRaces).
+  HEADLINER_INDEX = "index_races_on_featured_headliner"
+
+  # Whether this race is the pinned headliner. False when the row has no `featured` attribute: a dyno
+  # that booted before AddFeaturedToRaces ran keeps listing races (unpinned) instead of failing with
+  # NoMethodError between the push and the migration.
+  def headliner?
+    has_attribute?(:featured) && self[:featured] == true
   end
 
   # Only one race is the headliner: unfeature every other race. Call it in the same

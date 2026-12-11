@@ -74,7 +74,7 @@ describe('useCountdown', () => {
     expect(result.current).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 0, done: true });
   });
 
-  it('calls onZero at zero and again every 5 seconds while the server still disagrees', () => {
+  it('calls onZero at zero, then after 5, 10 and 20 seconds, then every 30 seconds', () => {
     const onZero = vi.fn();
     renderHook(() => useCountdown(target(2 * SECOND), { onZero }));
     expect(onZero).not.toHaveBeenCalled();
@@ -84,10 +84,21 @@ describe('useCountdown', () => {
     });
     expect(onZero).toHaveBeenCalledTimes(1);
 
-    act(() => {
-      vi.advanceTimersByTime(10 * SECOND);
-    });
-    expect(onZero).toHaveBeenCalledTimes(3);
+    const callsAfter = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms - 1);
+      });
+      const before = onZero.mock.calls.length;
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      return [before, onZero.mock.calls.length];
+    };
+    expect(callsAfter(5 * SECOND)).toEqual([1, 2]);
+    expect(callsAfter(10 * SECOND)).toEqual([2, 3]);
+    expect(callsAfter(20 * SECOND)).toEqual([3, 4]);
+    expect(callsAfter(30 * SECOND)).toEqual([4, 5]);
+    expect(callsAfter(30 * SECOND)).toEqual([5, 6]);
   });
 
   it('stops calling onZero once the target moves into the future', () => {

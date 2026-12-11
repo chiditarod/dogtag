@@ -341,7 +341,9 @@ describe "API v1 staff races", type: :request do
       end
 
       it "answers 422, not 500, when another pin lands first" do
-        allow_any_instance_of(Race).to receive(:save!).and_raise(ActiveRecord::RecordNotUnique)
+        # Another request pins `race` between this one clearing the old pin and saving: the
+        # partial unique index refuses the save.
+        allow(Race).to receive(:clear_headliner_except)
 
         patch "/api/v1/staff/races/#{other.id}", params: { race: { featured: true } }
 
@@ -349,6 +351,7 @@ describe "API v1 staff races", type: :request do
         expect(json["errors"]["featured"]).to be_present
         expect(json["error"]).to be_present
         expect(race.reload.featured).to be(true)
+        expect(other.reload.featured).not_to be(true)
       end
 
       it "is 403 for a refunder and changes nothing" do

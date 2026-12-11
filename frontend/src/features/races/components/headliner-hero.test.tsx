@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { racesQueryKey } from '@/features/races/api/use-races';
 import { t } from '@/locales/en';
-import { buildRace } from '@/test/fixtures';
+import { buildRace, buildTeam } from '@/test/fixtures';
+import type { Team } from '@/types/api';
 import { HeadlinerHero } from './headliner-hero';
 
-function renderHero(registrationOpen: string) {
+function renderHero(registrationOpen: string, teams: Team[] = []) {
   const queryClient = new QueryClient();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   const race = buildRace({
@@ -18,7 +20,9 @@ function renderHero(registrationOpen: string) {
   });
   const utils = render(
     <QueryClientProvider client={queryClient}>
-      <HeadlinerHero race={race} />
+      <MemoryRouter>
+        <HeadlinerHero race={race} teams={teams} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   return { ...utils, invalidate };
@@ -64,7 +68,7 @@ describe('HeadlinerHero', () => {
     act(() => {
       vi.advanceTimersByTime(3000);
     });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: racesQueryKey });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: racesQueryKey }, { cancelRefetch: false });
     expect(within(screen.getByRole('timer')).getAllByText('00')).toHaveLength(4);
 
     act(() => {
@@ -72,5 +76,21 @@ describe('HeadlinerHero', () => {
     });
     expect(invalidate).toHaveBeenCalledTimes(2);
     expect(screen.getByText(t('races.headliner.checking'))).toBeInTheDocument();
+  });
+
+  it("stands in for the race's tile: the viewer's teams and who's registered", () => {
+    renderHero('2026-12-13T16:31:09Z', [buildTeam({ id: 7, name: 'Early Birds' })]);
+    const hero = screen.getByRole('region', { name: 'CHIditarod 2027' });
+
+    expect(within(hero).getByRole('link', { name: /Early Birds/ })).toHaveAttribute('href', '/teams/7');
+    expect(within(hero).getByRole('link', { name: t('races.whoRegistered') })).toHaveAttribute(
+      'href',
+      `/races/${buildRace().id}/registrations`,
+    );
+  });
+
+  it('shows no team list for a viewer with no team in the race', () => {
+    renderHero('2026-12-13T16:31:09Z');
+    expect(screen.queryByText(t('races.yourTeams'))).toBeNull();
   });
 });

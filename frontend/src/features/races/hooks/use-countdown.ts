@@ -8,7 +8,12 @@ export interface CountdownParts {
 }
 
 const SECOND = 1000;
-const RETRY_AFTER_ZERO_MS = 5 * SECOND;
+
+/**
+ * Waits between `onZero` calls once the count is at zero: quick at first, when the server is most
+ * likely about to agree, then every 30 seconds (the last value repeats).
+ */
+export const RETRY_DELAYS_MS = [5, 10, 20, 30].map((s) => s * SECOND);
 
 /** Whole days, hours, minutes and seconds in `ms`; zeros for zero, negative or non-numeric input. */
 export function splitCountdown(ms: number): CountdownParts {
@@ -23,8 +28,8 @@ export function splitCountdown(ms: number): CountdownParts {
 
 /**
  * Time left until `targetIso`, from the browser clock. The count never goes below zero. Once it
- * reaches zero, `onZero` runs at once and again every 5 seconds until the target moves or the
- * component unmounts: the browser clock can run ahead of the server, so the caller confirms the
+ * reaches zero, `onZero` runs at once and again after 5, 10 and 20 seconds, then every 30 seconds
+ * (`RETRY_DELAYS_MS`), until the target moves or the component unmounts: the browser clock can run ahead of the server, so the caller confirms the
  * opening with the server and keeps asking until the server agrees.
  */
 export function useCountdown(
@@ -54,9 +59,15 @@ export function useCountdown(
 
   useEffect(() => {
     if (!done) return;
-    onZeroRef.current?.();
-    const retry = window.setInterval(() => onZeroRef.current?.(), RETRY_AFTER_ZERO_MS);
-    return () => window.clearInterval(retry);
+    let attempt = 0;
+    let timer: number | undefined;
+    const run = () => {
+      onZeroRef.current?.();
+      timer = window.setTimeout(run, RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]);
+      attempt += 1;
+    };
+    run();
+    return () => window.clearTimeout(timer);
   }, [done]);
 
   return { ...splitCountdown(msLeft), done };
