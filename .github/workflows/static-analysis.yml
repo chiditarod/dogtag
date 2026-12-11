@@ -29,19 +29,29 @@ jobs:
       - name: Brakeman
         run: bundle exec brakeman --quiet --no-pager --no-summary
 
-  # Advisories already exist in Gemfile.lock, so this reports without failing
-  # the build. Drop continue-on-error once Dependabot has cleared them.
+  # Advisories already exist in Gemfile.lock (some need major bumps: rack 3, net-ssh 8), so
+  # finding them is a warning, not a failure. The step still fails if bundle-audit itself breaks.
+  # Make it blocking once Dependabot has cleared them.
   ruby-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: .ruby-version
           bundler-cache: true
-      - run: bundle exec bundle-audit check --update
+      - name: bundler-audit
+        run: |
+          set +e
+          bundle exec bundle-audit check --update | tee audit.txt
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ] && grep -q "^Vulnerabilities found!" audit.txt; then
+            count=$(grep -c "^Name:" audit.txt)
+            echo "::warning title=bundler-audit::$count known advisories in Gemfile.lock (advisory only; see the step log)"
+            exit 0
+          fi
+          exit "$code"
 
   frontend:
     runs-on: ubuntu-latest
