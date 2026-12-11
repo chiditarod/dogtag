@@ -47,6 +47,12 @@ class RegistrationAccess
     end
   end
 
+  # Why a refused payment was refused: a full race that is still open says so, otherwise
+  # registration is closed. Shared by the card and mock payment endpoints.
+  def pay_refusal
+    race.open_for_registration? && race.full? ? :race_full : :registration_closed
+  end
+
   def to_h
     {
       edit_team: allowed?(:edit_team),

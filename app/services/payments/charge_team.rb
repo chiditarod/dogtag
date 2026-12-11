@@ -65,12 +65,9 @@ module Payments
       !access.via_pass?(:pay) || access.reserve_pass!(team).present?
     end
 
-    # A full race that is still open says so; otherwise registration is closed.
     def refused_payment
-      race = team.race
-      return failure(:race_full, I18n.t("api.errors.race_full")) if race.open_for_registration? && race.full?
-
-      failure(:registration_closed, I18n.t("api.errors.registration_closed"))
+      code = access.pay_refusal
+      failure(code, I18n.t("api.errors.#{code}"))
     end
 
     # A team must name all of its racers before paying; staff may take payment regardless.
