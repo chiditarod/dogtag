@@ -2,8 +2,8 @@
 # Run the test suites quietly: one summary line per step, failure details only
 # when a step fails. Full output is kept in tmp/check/<step>.log.
 #
-#   bin/check            # rspec, frontend (vitest + typecheck), build
-#   bin/check rspec      # one or more steps: rspec frontend build e2e
+#   bin/check            # lint, rspec, frontend (eslint, vitest, typecheck), build
+#   bin/check rspec      # one or more steps: lint rspec frontend build e2e
 #   bin/check e2e        # Playwright (needs: docker compose up -d db redis mailpit)
 #
 # Steps run one at a time (running rspec and vitest together causes flaky
@@ -42,6 +42,15 @@ run_step() {
   fi
 }
 
+step_lint() {
+  run_step rubocop "inspected" \
+    "grep -E '^[^ ].*: [CWEF]: '" \
+    bundle exec rubocop --format emacs
+  run_step brakeman "Security Warnings" \
+    "sed -n '/== Warnings ==/,\$p'" \
+    bundle exec brakeman --quiet --no-pager
+}
+
 step_rspec() {
   run_step rspec "examples?, [0-9]+ failures?" \
     "sed -n '/^Failures:/,/^Finished in/p; /^rspec \.\//p'" \
@@ -53,6 +62,9 @@ step_frontend() {
   run_step vitest "Tests[[:space:]]+[0-9]+" \
     "grep -E -A12 '(FAIL|AssertionError|Error:)'" \
     npm --prefix frontend test --silent -- --run --reporter=dot
+  run_step eslint "problems?|warnings?" \
+    "grep -E 'error|warning'" \
+    npm --prefix frontend run lint --silent
   run_step tsc "error TS" \
     "grep -E 'error TS'" \
     sh -c "cd frontend && npx --no-install tsc --noEmit"
@@ -72,12 +84,12 @@ step_e2e() {
 }
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(rspec frontend build)
+[ ${#steps[@]} -eq 0 ] && steps=(lint rspec frontend build)
 
 for step in "${steps[@]}"; do
   case "$step" in
-    rspec | frontend | build | e2e) "step_$step" ;;
-    *) echo "unknown step: $step (use rspec, frontend, build, e2e)" >&2; exit 2 ;;
+    lint | rspec | frontend | build | e2e) "step_$step" ;;
+    *) echo "unknown step: $step (use lint, rspec, frontend, build, e2e)" >&2; exit 2 ;;
   esac
 done
 

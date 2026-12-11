@@ -24,6 +24,7 @@ vendor/bundle
 
 # SimpleCov code coverage report
 /coverage/
+/frontend/coverage/
 /.env
 /.env-local
 

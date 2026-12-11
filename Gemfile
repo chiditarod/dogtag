@@ -96,9 +96,9 @@ group :test do
   gem 'wisper-rspec'
   gem 'webmock'
   gem 'simplecov'
+  gem 'simplecov-lcov', require: false
   gem 'simplecov_json_formatter', '~> 0.1.4'
   gem 'stripe-ruby-mock', '~> 2.4.1'
-  gem 'codeclimate-test-reporter'
   gem 'zonebie'
   gem 'timecop'
   gem 'rspec_junit_formatter'
@@ -110,7 +110,9 @@ group :test, :development do
   gem 'dotenv-rails'
   # Call 'byebug' anywhere in the code to stop execution and get a debugger console
   gem 'byebug', platform: :mri
-  gem 'rubocop-rails'
+  gem 'rubocop-rails', require: false
+  gem 'brakeman', require: false
+  gem 'bundler-audit', require: false
 end
 
 group :doc do
