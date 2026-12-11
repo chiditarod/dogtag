@@ -50,6 +50,12 @@ class Team < ApplicationRecord
   has_many :buddy_teams, through: :team_buddies
   has_many :named_by_buddies, class_name: "TeamBuddy", foreign_key: :buddy_team_id, dependent: :destroy
 
+  # The Super Bonus Pass held for this team, if any. The foreign key nulls team_id when the team is
+  # deleted; the hooks below also clear reserved_at on exactly the passes that were reserved for it.
+  has_one :reserved_bonus_pass, -> { live }, class_name: "SuperBonusPass", dependent: nil
+  before_destroy :remember_reserved_bonus_pass_ids, prepend: true
+  after_destroy :release_reserved_bonus_passes
+
   before_validation :normalize_other_buddies
 
   scope :all_finalized,   -> { where('teams.finalized = ?', true) }
@@ -379,5 +385,13 @@ class Team < ApplicationRecord
       header << 'collaborating'
       header << 'racing_with'
     end
+  end
+
+  def remember_reserved_bonus_pass_ids
+    @released_bonus_pass_ids = SuperBonusPass.live.where(team_id: id).pluck(:id)
+  end
+
+  def release_reserved_bonus_passes
+    SuperBonusPass.where(id: @released_bonus_pass_ids).update_all(reserved_at: nil) if @released_bonus_pass_ids.present?
   end
 end

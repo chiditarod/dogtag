@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_11_074115) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_11_100213) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -137,6 +137,23 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_11_074115) do
     t.index ["team_id"], name: "index_sent_emails_on_team_id"
   end
 
+  create_table "super_bonus_passes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "race_id", null: false
+    t.bigint "granted_by_id"
+    t.text "note"
+    t.bigint "team_id"
+    t.datetime "reserved_at"
+    t.datetime "used_at"
+    t.datetime "revoked_at"
+    t.bigint "revoked_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["team_id"], name: "index_super_bonus_passes_on_team_id"
+    t.index ["team_id"], name: "index_super_bonus_passes_one_live_per_team", unique: true, where: "((used_at IS NULL) AND (revoked_at IS NULL) AND (team_id IS NOT NULL))"
+    t.index ["user_id", "race_id"], name: "index_super_bonus_passes_on_user_id_and_race_id"
+  end
+
   create_table "team_buddies", force: :cascade do |t|
     t.bigint "team_id", null: false
     t.bigint "buddy_team_id", null: false
@@ -217,6 +234,11 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_11_074115) do
   add_foreign_key "refund_batch_items", "refund_batches", on_delete: :cascade
   add_foreign_key "refund_batches", "refund_batches", column: "retry_of_id", on_delete: :nullify
   add_foreign_key "refund_batches", "users"
+  add_foreign_key "super_bonus_passes", "races", on_delete: :cascade
+  add_foreign_key "super_bonus_passes", "teams", on_delete: :nullify
+  add_foreign_key "super_bonus_passes", "users", column: "granted_by_id", on_delete: :nullify
+  add_foreign_key "super_bonus_passes", "users", column: "revoked_by_id", on_delete: :nullify
+  add_foreign_key "super_bonus_passes", "users", on_delete: :cascade
   add_foreign_key "team_buddies", "teams", column: "buddy_team_id", on_delete: :cascade
   add_foreign_key "team_buddies", "teams", on_delete: :cascade
   add_foreign_key "teams", "people", column: "captain_id", on_delete: :nullify

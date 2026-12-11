@@ -58,6 +58,7 @@ class Ability
       can [:index, :search, :show], User
       can [:index, :search, :show], Team
       can [:refund], :charges
+      can :read, SuperBonusPass
     end
 
     if user.is? :operator
@@ -71,6 +72,7 @@ class Ability
       can :new, Requirement
       can [:refund, :reopen], :charges
       can :index, SentEmail
+      can :manage, SuperBonusPass
     end
 
     if user.is? :admin

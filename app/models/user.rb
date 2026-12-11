@@ -27,6 +27,8 @@ class User < ApplicationRecord
 
   has_many :completed_requirements
   has_many :teams
+  # The database deletes a holder's passes with the account (ON DELETE CASCADE).
+  has_many :super_bonus_passes, dependent: nil
   # Refund batches are the audit of who refunded what, so a staff user who made one cannot be deleted.
   has_many :refund_batches, dependent: :restrict_with_error
 
