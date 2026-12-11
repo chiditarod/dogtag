@@ -49,7 +49,7 @@ export function formatDateTime(iso: string, timeZone: TimeZone): string {
   // Newer ICU puts a narrow no-break space before AM/PM; plain spaces read and match better.
   return formatter('datetime', DATE_TIME_OPTIONS, timeZone)
     .format(new Date(iso))
-    .replace(/[  ]/g, ' ');
+    .replace(/[\u202f\u00a0]/g, ' ');
 }
 
 /** e.g. "Sat, Mar 6, 2027", in the race's time zone. Use for openings and start times. */
