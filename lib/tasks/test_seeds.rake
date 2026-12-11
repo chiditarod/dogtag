@@ -18,6 +18,7 @@
 #   rails test_seeds:reopen_payment           (an operator, a refunder and four finalized teams with mock Cart Deposit payments, one already refunded)
 #   rails test_seeds:team_captain             (captain's team with two racers and no team captain chosen)
 #   rails test_seeds:captain_reminder         (an owner with two one-racer teams and no captain, plus an empty team, in an open race)
+#   rails test_seeds:new_team_in_progress     (an owner with two unfinished teams in one open race, one in another and none in a third; the new-team page asks about them)
 #   rails test_seeds:staff_races              (an operator, an admin and a refunder; a Busy race with a fee, a finalized team with a payment and an unfinalized team; an Empty race)
 #   rails test_seeds:staff_requirements       (an operator, an admin and a refunder; an open race with a Registration Fee (two prices, one finalized paying team) and an unpaid Cart Deposit)
 #   rails test_seeds:who_registered            (racer, operator and refunder; an open race with 2 finalized and 2 unfinalized teams, and a full race with a waitlist)
@@ -806,6 +807,44 @@ namespace :test_seeds do
       empty_team_id: empty.id
     )
     puts "✅ Seeded #{owner.email} with #{pick.name}, #{tip.name} and #{empty.name} in #{race.name}"
+  end
+
+  desc "An owner with two unfinished teams in one open race and one in a second open race (in-progress teams dialog)"
+  task new_team_in_progress: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "json"
+    require "securerandom"
+
+    puts "🌱 Seeding in-progress teams dialog test..."
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+    short = unique_id[0..7]
+
+    race = FactoryBot.create(:race, name: "Race In Progress #{short}", people_per_team: 3, max_teams: 100)
+    other_race = FactoryBot.create(:race, name: "Race In Progress Other #{short}", people_per_team: 3, max_teams: 100)
+    # No team here yet: creating the first one must not flash the dialog.
+    empty_race = FactoryBot.create(:race, name: "Race In Progress Empty #{short}", people_per_team: 3, max_teams: 100)
+    owner = FactoryBot.create(:user,
+      first_name: "Owner",
+      last_name: "InProgress",
+      email: "in-progress-owner-#{unique_id}@example.com",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+    first = FactoryBot.create(:team, name: "Test Team In Progress A #{short}", race: race, user: owner)
+    second = FactoryBot.create(:team, name: "Test Team In Progress B #{short}", race: race, user: owner)
+    elsewhere = FactoryBot.create(:team, name: "Test Team In Progress C #{short}", race: other_race, user: owner)
+
+    write_test_credentials(unique_id,
+      owner_email: owner.email,
+      owner_password: "password123",
+      race_id: race.id,
+      other_race_id: other_race.id,
+      empty_race_id: empty_race.id,
+      team_names: [first.name, second.name],
+      team_ids: [first.id, second.id],
+      other_team_name: elsewhere.name
+    )
+    puts "✅ Seeded #{owner.email} with #{first.name} and #{second.name} in #{race.name}, and #{elsewhere.name} in #{other_race.name}"
   end
 
   desc "An owner with a team of one racer, a user with a fresh reset token and an admin (legacy redirects)"
