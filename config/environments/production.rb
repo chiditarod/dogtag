@@ -27,6 +27,10 @@ Rails.application.configure do
   # Apache or NGINX already handles this.
   config.public_file_server.enabled = ENV["RAILS_SERVE_STATIC_FILES"].present?
 
+  # Year-long cache for the SPA's hashed files, revalidation for its shell (lib/spa_asset_cache_headers.rb).
+  require Rails.root.join("lib/spa_asset_cache_headers").to_s
+  config.middleware.insert_before 0, SpaAssetCacheHeaders
+
   # Compress CSS using a preprocessor.
   # config.assets.css_compressor = :sass
 

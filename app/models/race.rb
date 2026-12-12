@@ -32,6 +32,9 @@ class Race < ApplicationRecord
   validate :time_zone_must_be_iana
   validates_with RaceValidator
 
+  # The cached race list (RaceListCache) shows these changes at once, at least on this dyno.
+  after_commit { RaceListCache.clear }
+
   # Questions are optional. Blank text, or JSON that defines no questions
   # (no non-empty `schema.properties` object), is stored as nil so every
   # reader (legacy questions page, API, SPA) sees "no questions". The SPA

@@ -70,6 +70,100 @@ describe "API v1 races", type: :request do
     end
   end
 
+  describe "GET /api/v1/races caching" do
+    # Nothing is cached in the test environment (null store) unless a spec gives the cache a store.
+    around do |example|
+      RaceListCache.store = ActiveSupport::Cache::MemoryStore.new
+      Timecop.freeze { example.run }
+    ensure
+      RaceListCache.store = nil
+    end
+
+    def names = json["races"].map { |r| r["name"] }
+
+    def query_count(&)
+      count = 0
+      callback = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &)
+      count
+    end
+
+    it "answers repeat requests from the cache, without queries, for #{RaceListCache::TTL.inspect}" do
+      get "/api/v1/races"
+      first = response.body
+      race.update_columns(name: "Renamed") # skips the commit hook that clears the cache
+
+      expect(query_count { get "/api/v1/races" }).to eq(0)
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("application/json")
+      expect(response.body).to eq(first)
+
+      Timecop.freeze(RaceListCache::TTL.from_now)
+      get "/api/v1/races"
+      expect(names).to eq(["Renamed"])
+    end
+
+    it "gives a logged-in admin the same cached list as everyone else" do
+      get "/api/v1/races"
+      anonymous = response.body
+
+      api_login(FactoryBot.create(:admin_user))
+      get "/api/v1/races"
+
+      expect(response.body).to eq(anonymous)
+    end
+
+    it "never keeps an entry past the moment a race opens" do
+      opening = FactoryBot.create(:race, registration_open: 1.second.from_now, registration_close: 1.week.from_now,
+                                         final_edits_close: 10.days.from_now, race_datetime: 11.days.from_now)
+      get "/api/v1/races"
+      expect(json["races"].find { |r| r["id"] == opening.id }["registration_status"]).to eq("not_yet_open")
+
+      Timecop.freeze(opening.registration_open)
+      get "/api/v1/races"
+      expect(json["races"].find { |r| r["id"] == opening.id }["registration_status"]).to eq("open")
+    end
+
+    it "never keeps an entry past the moment a fee's next price starts" do
+      future_tier.update_columns(begin_at: 1.second.from_now)
+      get "/api/v1/races"
+      expect(json["races"].first["payment_requirements"].first["current_price_cents"]).to eq(5000)
+
+      Timecop.freeze(future_tier.begin_at + 0.001)
+      get "/api/v1/races"
+      expect(json["races"].first["payment_requirements"].first["current_price_cents"]).to eq(7000)
+    end
+
+    it "drops the entry when a race, fee or price is saved" do
+      get "/api/v1/races"
+      race.update!(name: "Renamed")
+      get "/api/v1/races"
+      expect(names).to eq(["Renamed"])
+
+      future_tier.update!(price: 9000)
+      get "/api/v1/races"
+      expect(json["races"].first["payment_requirements"].first["next_tier"]["price_cents"]).to eq(9000)
+
+      requirement.update!(name: "Cart Deposit")
+      get "/api/v1/races"
+      expect(json["races"].first["payment_requirements"].first["name"]).to eq("Cart Deposit")
+    end
+  end
+
+  # The cached list is shared by every viewer, so it must not depend on who asks.
+  it "renders the same race list for a visitor, a racer with a team in the race and staff" do
+    racer = FactoryBot.create(:user)
+    FactoryBot.create(:team, user: racer, race: race)
+    bodies = [nil, racer, FactoryBot.create(:admin_user), FactoryBot.create(:operator_user)].map do |user|
+      reset!
+      api_login(user) if user
+      get "/api/v1/races"
+      response.body
+    end
+
+    expect(bodies.uniq.size).to eq(1)
+  end
+
   it "lists a current race that has both plain and payment requirements" do
     FactoryBot.create(:requirement, race: race)
 

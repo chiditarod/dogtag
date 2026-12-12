@@ -25,6 +25,7 @@ class Requirement < ApplicationRecord
   has_many :teams, :through => :completed_requirements
 
   before_destroy :refuse_destroy_when_paid, prepend: true
+  after_commit { RaceListCache.clear }
 
   ALLOWED_TYPES = [['Payment', 'PaymentRequirement']]
   MOCK_TYPES = [["Mock payment", "MockPaymentRequirement"]]

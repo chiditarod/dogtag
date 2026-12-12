@@ -3,6 +3,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { racesQueryKey } from '@/features/races/api/use-races';
+import { FIRST_CALL_JITTER_MS } from '@/features/races/hooks/use-countdown';
 import { t } from '@/locales/en';
 import { buildRace, buildTeam } from '@/test/fixtures';
 import type { Team } from '@/types/api';
@@ -62,20 +63,26 @@ describe('HeadlinerHero', () => {
   });
 
   it('shows zeros, never negative numbers, and asks the server again once the time is up', () => {
+    // The latest a tab asks: FIRST_CALL_JITTER_MS after zero, then the first retry 25% late.
+    const random = vi.spyOn(Math, 'random').mockReturnValue(1);
     const { invalidate } = renderHero('2026-12-01T12:00:03Z');
     expect(invalidate).not.toHaveBeenCalled();
 
     act(() => {
       vi.advanceTimersByTime(3000);
     });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: racesQueryKey }, { cancelRefetch: false });
     expect(within(screen.getByRole('timer')).getAllByText('00')).toHaveLength(4);
+    expect(screen.getByText(t('races.headliner.checking'))).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(FIRST_CALL_JITTER_MS);
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: racesQueryKey }, { cancelRefetch: false });
 
     act(() => {
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(6250);
     });
     expect(invalidate).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(t('races.headliner.checking'))).toBeInTheDocument();
+    random.mockRestore();
   });
 
   it("stands in for the race's tile: the viewer's teams and who's registered", () => {
