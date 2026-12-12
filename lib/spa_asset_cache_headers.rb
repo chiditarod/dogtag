@@ -9,7 +9,7 @@
 # - The SPA shell (index.html, served by Static at /register and /register/) must be revalidated
 #   on every load, or a browser could keep an old shell that names assets a deploy removed.
 #
-# Not in the middleware stack until the owner approves these lines in config/environments/production.rb
+# Installed (owner-approved) by these lines in config/environments/production.rb
 # (the require is needed: autoloading is not set up yet when environment files run):
 #   require Rails.root.join("lib/spa_asset_cache_headers").to_s
 #   config.middleware.insert_before 0, SpaAssetCacheHeaders
