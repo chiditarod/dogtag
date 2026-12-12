@@ -31,12 +31,6 @@ Rails.application.configure do
   require Rails.root.join("lib/spa_asset_cache_headers").to_s
   config.middleware.insert_before 0, SpaAssetCacheHeaders
 
-  # Compress CSS using a preprocessor.
-  # config.assets.css_compressor = :sass
-
-  # Do not fallback to assets pipeline if a precompiled asset is missed.
-  config.assets.compile = false
-
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 

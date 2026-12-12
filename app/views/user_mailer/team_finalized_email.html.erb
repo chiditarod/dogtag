@@ -1,0 +1,79 @@
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  </head>
+  <body>
+    <h1>dogtag  :::  Chiditarod registration bot</h1>
+    <h4>
+      Congratulations on completing your
+      <%= @team.race.name %>
+      registration. You are now
+      <b>
+        Fully Registered.
+      </b>
+    </h4>
+    <p>
+      Team:
+      <%= @team.name %>
+      <% if @team.assigned_team_number.present? %>
+        (Team #<%= @team.assigned_team_number %>)
+      <% end %>
+    </p>
+    <p>
+      Racers:
+      <ul>
+        <% @team.people.each do |p| %>
+          <li>
+            <%= p.first_name %>
+            <%= p.last_name %>
+          </li>
+        <% end %>
+      </ul>
+    </p>
+    <p>
+      You can update your team information at
+      <% team_link = SpaUrl.for("/teams/#{@team.id}") %>
+      <a href="<%= team_link %>">
+        <%= team_link %>
+      </a>
+      until
+      <%= deadline_readable(@team.race.local(@team.race.registration_close)) %>
+      when registration closes.
+    </p>
+
+    <% confirmation_html = ConfirmationText.to_html(@team.race.confirmation_text) %>
+    <% if confirmation_html %>
+      <div><%= confirmation_html %></div>
+    <% end %>
+
+    <% if @team.race.classy_campaign_id.present? %>
+      <% if @team.classy_fundraising_url %>
+        <p>
+          Your fundraising page:
+          <a href="<%= @team.classy_fundraising_url %>">
+            <%= @team.classy_fundraising_url %>
+          </a>
+        </p>
+      <% else %>
+        <p>
+          Your fundraising page is being set up; watch for a separate email.
+        </p>
+      <% end %>
+    <% end %>
+
+    <p>
+      Problems? Email
+      <a href="mailto:dogtag@chiditarod.org">
+        dogtag@chiditarod.org
+      </a>
+    </p>
+
+    <p>
+      glory,
+      <br>
+      <a href="mailto:dogtag@chiditarod.org">
+        dogtag bot
+      </a>
+    </p>
+  </body>
+</html>

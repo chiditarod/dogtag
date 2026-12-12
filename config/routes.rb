@@ -1,9 +1,6 @@
 Rails.application.routes.draw do
   # For details on the DSL available within this file, see http://guides.rubyonrails.org/routing.html
 
-  get 'users/search', to: 'users#search', as: 'search_users'
-  get 'teams/search', to: 'teams#search', as: 'search_teams'
-  
   # The racer-facing front door is the SPA; keep the route name for home_url callers
   root to: redirect("/register"), as: :home
 
@@ -19,27 +16,21 @@ Rails.application.routes.draw do
   get "teams/:id", to: redirect("/register/teams/%{id}"), constraints: { id: /\d+/ }
   get "teams/:id/*rest", to: redirect("/register/teams/%{id}"), constraints: { id: /\d+/ }, format: false
 
-  # Race staff pages stay (new, edit, export, requirements) until the staff reskin; the racer
-  # race list, race page and registrations list moved to the SPA, and staff delete races through
-  # the API (DELETE /api/v1/staff/races/:id). Kept routes come first.
-  resources :races, :only => [:new, :create, :edit, :update] do
-    get :export
-    resources :requirements, :only => [:new, :create, :edit, :update, :destroy]
-  end
+  # race pages moved to the SPA; staff manage races through /api/v1/staff
+  get "races/new", to: redirect("/register/staff/races/new")
+  get "races/:id/edit", to: redirect("/register/staff/races/%{id}/edit"), constraints: { id: /\d+/ }
   get "races", to: redirect("/register")
   get "races/:id", to: redirect("/register"), constraints: { id: /\d+/ }
   get "races/:race_id/registrations", to: redirect("/register/races/%{race_id}/registrations"), constraints: { race_id: /\d+/ }
 
-  resources :tiers, :only => [:new, :create, :edit, :update, :destroy]
-
-  # user accounts: staff user admin stays; racer account pages moved to the SPA
-  resources :users, :only => [:index, :destroy]
+  # user accounts moved to the SPA; the staff user and email lists too
+  get "users", to: redirect("/register/staff/users")
+  get "sent_emails", to: redirect("/register/staff/emails")
   get "users/new", to: redirect("/register/signup")
   get "users/:id", to: redirect("/register/account"), constraints: { id: /\d+/ }
   get "users/:id/edit", to: redirect("/register/account"), constraints: { id: /\d+/ }
   get "account", to: redirect("/register/account")
   get "account/edit", to: redirect("/register/account")
-  resource :user_session, :only => [:destroy]
   get "user_session/new", to: redirect("/register/login")
   get "login", to: redirect("/register/login")
 
@@ -51,65 +42,6 @@ Rails.application.routes.draw do
   constraints(AdminConstraint.new) do
     mount Sidekiq::Web => '/sidekiq'
   end
-
-  resources :sent_emails, only: [:index]
-
-  #resources :foos, :only => [:index, :new, :create, :show, :edit, :update, :delete]
-
-  # The priority is based upon order of creation: first created -> highest priority.
-  # See how all your routes lay out with "rake routes".
-
-  # You can have the root of your site routed with "root"
-  # root 'welcome#index'
-
-  # Example of regular route:
-  #   get 'products/:id' => 'catalog#view'
-
-  # Example of named route that can be invoked with purchase_url(id: product.id)
-  #   get 'products/:id/purchase' => 'catalog#purchase', as: :purchase
-
-  # Example resource route (maps HTTP verbs to controller actions automatically):
-  #   resources :products
-
-  # Example resource route with options:
-  #   resources :products do
-  #     member do
-  #       get 'short'
-  #       post 'toggle'
-  #     end
-  #
-  #     collection do
-  #       get 'sold'
-  #     end
-  #   end
-
-  # Example resource route with sub-resources:
-  #   resources :products do
-  #     resources :comments, :sales
-  #     resource :seller
-  #   end
-
-  # Example resource route with more complex sub-resources:
-  #   resources :products do
-  #     resources :comments
-  #     resources :sales do
-  #       get 'recent', on: :collection
-  #     end
-  #   end
-
-  # Example resource route with concerns:
-  #   concern :toggleable do
-  #     post 'toggle'
-  #   end
-  #   resources :posts, concerns: :toggleable
-  #   resources :photos, concerns: :toggleable
-
-  # Example resource route within a namespace:
-  #   namespace :admin do
-  #     # Directs /admin/products/* to Admin::ProductsController
-  #     # (app/controllers/admin/products_controller.rb)
-  #     resources :products
-  #   end
 
   # JSON API consumed by the React SPA
   namespace :api, defaults: { format: :json } do

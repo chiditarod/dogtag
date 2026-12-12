@@ -8,16 +8,16 @@ describe('ButtonLink', () => {
     render(
       <MemoryRouter basename="/register" initialEntries={["/register"]}>
         <ButtonLink to="/staff/races/new">Inside</ButtonLink>
-        <ButtonLink href="/races/1/registrations" variant="secondary">
-          Legacy
+        <ButtonLink href="/api/v1/staff/races/1/export.csv" variant="secondary">
+          Download
         </ButtonLink>
       </MemoryRouter>,
     );
     const inside = screen.getByRole('link', { name: 'Inside' });
-    const legacy = screen.getByRole('link', { name: 'Legacy' });
+    const download = screen.getByRole('link', { name: 'Download' });
     expect(inside).toHaveAttribute('href', '/register/staff/races/new');
-    expect(legacy).toHaveAttribute('href', '/races/1/registrations');
-    for (const link of [inside, legacy]) {
+    expect(download).toHaveAttribute('href', '/api/v1/staff/races/1/export.csv');
+    for (const link of [inside, download]) {
       expect(link.className).toContain('focus-visible:ring-2');
       expect(link.className).toContain('focus-visible:ring-link');
     }

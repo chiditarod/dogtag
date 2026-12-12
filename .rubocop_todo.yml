@@ -56,10 +56,6 @@ Layout/BlockEndNewline:
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: EnforcedStyle, IndentOneStep, IndentationWidth.
 # SupportedStyles: case, end
-Layout/CaseIndentation:
-  Exclude:
-    - 'app/helpers/flash_helper.rb'
-
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: AllowForAlignment.
 Layout/CommentIndentation:
@@ -119,16 +115,10 @@ Layout/EmptyLinesAroundAttributeAccessor:
 # SupportedStyles: empty_lines, no_empty_lines
 Layout/EmptyLinesAroundBlockBody:
   Exclude:
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
-    - 'spec/controllers/user_sessions_controller_spec.rb'
-    - 'spec/controllers/users_controller_spec.rb'
     - 'spec/factories/race.rb'
     - 'spec/factories/team.rb'
     - 'spec/factories/team_buddy.rb'
     - 'spec/factories/user.rb'
-    - 'spec/helpers/flash_helper_spec.rb'
     - 'spec/helpers/money_helper_spec.rb'
     - 'spec/integration/listeners/completed_requirement_auditor_spec.rb'
     - 'spec/integration/listeners/person_auditor_spec.rb'
@@ -188,7 +178,6 @@ Layout/EmptyLinesAroundMethodBody:
 # SupportedStyles: empty_lines, empty_lines_except_namespace, empty_lines_special, no_empty_lines
 Layout/EmptyLinesAroundModuleBody:
   Exclude:
-    - 'app/helpers/flash_helper.rb'
     - 'app/workers/workers/common.rb'
 
 # This cop supports safe autocorrection (--autocorrect).
@@ -235,7 +224,6 @@ Layout/HashAlignment:
     - 'lib/classy_client.rb'
     - 'lib/staging_seed.rb'
     - 'lib/tasks/test_seeds.rake'
-    - 'spec/controllers/races_controller_spec.rb'
     - 'spec/mailers/user_mailer_spec.rb'
     - 'spec/models/completed_requirement_spec.rb'
     - 'spec/models/race_spec.rb'
@@ -278,7 +266,6 @@ Layout/LeadingCommentSpace:
     - 'config/routes.rb'
     - 'lib/stripe_helper.rb'
     - 'lib/transient_error.rb'
-    - 'spec/controllers/users_controller_spec.rb'
     - 'spec/factories/requirement.rb'
     - 'spec/lib/stripe_helper_spec.rb'
 
@@ -309,11 +296,6 @@ Layout/LineLength:
     - 'app/controllers/api/v1/staff/sent_emails_controller.rb'
     - 'app/controllers/api/v1/staff/tiers_controller.rb'
     - 'app/controllers/api/v1/teams_controller.rb'
-    - 'app/controllers/races_controller.rb'
-    - 'app/controllers/sent_emails_controller.rb'
-    - 'app/controllers/tiers_controller.rb'
-    - 'app/controllers/users_controller.rb'
-    - 'app/helpers/time_zone_helper.rb'
     - 'app/mailers/mail_tracking.rb'
     - 'app/mailers/user_mailer.rb'
     - 'app/models/ability.rb'
@@ -354,11 +336,6 @@ Layout/LineLength:
     - 'lib/classy_user.rb'
     - 'lib/staging_seed.rb'
     - 'lib/tasks/test_seeds.rake'
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
-    - 'spec/controllers/sent_emails_controller_spec.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
-    - 'spec/helpers/time_zone_helper_spec.rb'
     - 'spec/initializers/sidekiq_inline_spec.rb'
     - 'spec/integration/email_chains_spec.rb'
     - 'spec/lib/classy_client_spec.rb'
@@ -388,9 +365,7 @@ Layout/LineLength:
     - 'spec/requests/api/v1/staff/tiers_spec.rb'
     - 'spec/requests/api/v1/staff/users_spec.rb'
     - 'spec/requests/api/v1/teams_spec.rb'
-    - 'spec/requests/kept_legacy_pages_spec.rb'
     - 'spec/requests/sidekiq_access_spec.rb'
-    - 'spec/requests/tiers_spec.rb'
     - 'spec/services/payments/charge_team_spec.rb'
     - 'spec/services/payments/payment_search_spec.rb'
     - 'spec/services/payments/queue_refund_batch_spec.rb'
@@ -442,7 +417,6 @@ Layout/MultilineMethodCallIndentation:
     - 'app/services/reminder_selector.rb'
     - 'app/services/users/staff_search.rb'
     - 'lib/tasks/orphaned_teams.rake'
-    - 'spec/controllers/races_controller_spec.rb'
     - 'spec/lib/classy_client_spec.rb'
     - 'spec/models/completed_requirement_spec.rb'
 
@@ -493,7 +467,6 @@ Layout/SpaceAroundOperators:
 # SupportedStylesForEmptyBraces: space, no_space
 Layout/SpaceBeforeBlockBraces:
   Exclude:
-    - 'app/controllers/races_controller.rb'
     - 'app/models/person.rb'
     - 'app/models/team.rb'
     - 'app/models/user.rb'
@@ -516,11 +489,9 @@ Layout/SpaceInsideArrayLiteralBrackets:
 # SupportedStylesForEmptyBraces: space, no_space
 Layout/SpaceInsideBlockBraces:
   Exclude:
-    - 'app/controllers/races_controller.rb'
     - 'app/models/person.rb'
     - 'lib/classy_client.rb'
     - 'lib/classy_user.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
     - 'spec/factories/completed_requirement.rb'
     - 'spec/lib/json_form_spec.rb'
     - 'spec/lib/stripe_helper_spec.rb'
@@ -545,9 +516,6 @@ Layout/SpaceInsideHashLiteralBraces:
     - 'app/workers/workers/classy_cache_org_member_cacher.rb'
     - 'app/workers/workers/classy_create_fundraising_team.rb'
     - 'app/workers/workers/team_finalizer.rb'
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
     - 'spec/lib/classy_client_spec.rb'
     - 'spec/lib/stripe_helper_spec.rb'
     - 'spec/models/race_spec.rb'
@@ -614,15 +582,11 @@ Lint/DuplicateBranch:
 # Configuration parameters: AllowComments, AllowEmptyLambdas.
 Lint/EmptyBlock:
   Exclude:
-    - 'spec/helpers/application_helper_spec.rb'
     - 'spec/lib/classy_client_spec.rb'
 
 # This cop supports safe autocorrection (--autocorrect).
 Lint/ParenthesesAsGroupedExpression:
   Exclude:
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
     - 'spec/models/completed_requirement_spec.rb'
     - 'spec/models/payment_requirement_spec.rb'
     - 'spec/models/requirement_spec.rb'
@@ -634,7 +598,6 @@ Lint/ShadowedException:
 # Configuration parameters: AllowKeywordBlockArguments.
 Lint/UnderscorePrefixedVariableName:
   Exclude:
-    - 'spec/controllers/tiers_controller_spec.rb'
     - 'spec/models/team_spec.rb'
 
 # This cop supports safe autocorrection (--autocorrect).
@@ -728,10 +691,6 @@ Naming/VariableNumber:
     - 'app/controllers/application_controller.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
-Rails/ActionControllerFlashBeforeRender:
-  Exclude:
-    - 'app/controllers/races_controller.rb'
-
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: ExpectedOrder.
 # ExpectedOrder: index, show, new, edit, create, update, destroy
@@ -740,9 +699,6 @@ Rails/ActionOrder:
     - 'app/controllers/api/v1/password_resets_controller.rb'
     - 'app/controllers/api/v1/staff/races_controller.rb'
     - 'app/controllers/api/v1/staff/refund_batches_controller.rb'
-    - 'app/controllers/races_controller.rb'
-    - 'app/controllers/requirements_controller.rb'
-    - 'app/controllers/tiers_controller.rb'
 
 # This cop supports safe autocorrection (--autocorrect).
 Rails/ActiveRecordCallbacksOrder:
@@ -881,7 +837,6 @@ Rails/OutputSafety:
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Rails/Pluck:
   Exclude:
-    - 'spec/helpers/time_zone_helper_spec.rb'
     - 'spec/lib/classy_client_spec.rb'
     - 'spec/requests/api/v1/buddy_options_spec.rb'
     - 'spec/requests/api/v1/races_spec.rb'
@@ -947,7 +902,6 @@ Rails/SkipsModelValidations:
     - 'lib/staging_seed.rb'
     - 'lib/tasks/normalize_emails.rake'
     - 'lib/tasks/test_seeds.rake'
-    - 'spec/controllers/application_controller_spec.rb'
     - 'spec/factories/team.rb'
     - 'spec/integration/listeners/person_auditor_spec.rb'
     - 'spec/integration/listeners/team_auditor_spec.rb'
@@ -1000,10 +954,6 @@ Rails/SquishedSQLHeredocs:
     - 'db/migrate/20261120082522_add_captain_to_teams.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
-Rails/StrongParametersExpect:
-  Exclude:
-    - 'app/controllers/requirements_controller.rb'
-
 Rails/ThreeStateBooleanColumn:
   Exclude:
     - 'db/migrate/20140119043704_add_questions_to_registration.rb'
@@ -1068,8 +1018,6 @@ Style/ArgumentsForwarding:
 Style/BlockDelimiters:
   Exclude:
     - 'app/models/team.rb'
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
     - 'spec/factories/completed_requirement.rb'
     - 'spec/lib/json_form_spec.rb'
     - 'spec/lib/stripe_helper_spec.rb'
@@ -1129,9 +1077,6 @@ Style/CommentAnnotation:
     - 'app/models/race.rb'
     - 'app/models/requirement.rb'
     - 'app/models/team.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
-    - 'spec/controllers/users_controller_spec.rb'
     - 'spec/factories/requirement.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -1218,19 +1163,9 @@ Style/FrozenStringLiteralComment:
     - 'app/controllers/concerns/staff_fee_params.rb'
     - 'app/controllers/concerns/staff_fees.rb'
     - 'app/controllers/errors_controller.rb'
-    - 'app/controllers/races_controller.rb'
-    - 'app/controllers/requirements_controller.rb'
-    - 'app/controllers/sent_emails_controller.rb'
     - 'app/controllers/spa_controller.rb'
-    - 'app/controllers/teams_controller.rb'
-    - 'app/controllers/tiers_controller.rb'
-    - 'app/controllers/user_sessions_controller.rb'
-    - 'app/controllers/users_controller.rb'
-    - 'app/helpers/application_helper.rb'
     - 'app/helpers/date_helper.rb'
-    - 'app/helpers/flash_helper.rb'
     - 'app/helpers/money_helper.rb'
-    - 'app/helpers/time_zone_helper.rb'
     - 'app/jobs/application_job.rb'
     - 'app/listeners/completed_requirement_auditor.rb'
     - 'app/listeners/person_auditor.rb'
@@ -1327,7 +1262,6 @@ Style/FrozenStringLiteralComment:
     - 'config/environments/production.rb'
     - 'config/environments/test.rb'
     - 'config/initializers/application_controller_renderer.rb'
-    - 'config/initializers/assets.rb'
     - 'config/initializers/backtrace_silencers.rb'
     - 'config/initializers/content_security_policy.rb'
     - 'config/initializers/cookies_serializer.rb'
@@ -1410,14 +1344,7 @@ Style/FrozenStringLiteralComment:
     - 'lib/tasks/test_seeds.rake'
     - 'lib/transient_error.rb'
     - 'spec/constraints/admin_constraint_spec.rb'
-    - 'spec/controllers/application_controller_spec.rb'
     - 'spec/controllers/errors_controller_spec.rb'
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
-    - 'spec/controllers/sent_emails_controller_spec.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
-    - 'spec/controllers/user_sessions_controller_spec.rb'
-    - 'spec/controllers/users_controller_spec.rb'
     - 'spec/factories/completed_requirement.rb'
     - 'spec/factories/person.rb'
     - 'spec/factories/race.rb'
@@ -1429,11 +1356,8 @@ Style/FrozenStringLiteralComment:
     - 'spec/factories/tier.rb'
     - 'spec/factories/user.rb'
     - 'spec/factories/user_session.rb'
-    - 'spec/helpers/application_helper_spec.rb'
     - 'spec/helpers/date_helper_spec.rb'
-    - 'spec/helpers/flash_helper_spec.rb'
     - 'spec/helpers/money_helper_spec.rb'
-    - 'spec/helpers/time_zone_helper_spec.rb'
     - 'spec/i18n/kept_keys_spec.rb'
     - 'spec/initializers/sidekiq_inline_spec.rb'
     - 'spec/initializers/smtp_settings_spec.rb'
@@ -1495,12 +1419,9 @@ Style/FrozenStringLiteralComment:
     - 'spec/requests/api/v1/teams_spec.rb'
     - 'spec/requests/api/v1/users_spec.rb'
     - 'spec/requests/error_page_spec.rb'
-    - 'spec/requests/kept_legacy_pages_spec.rb'
     - 'spec/requests/legacy_redirects_spec.rb'
     - 'spec/requests/sidekiq_access_spec.rb'
     - 'spec/requests/spa_spec.rb'
-    - 'spec/requests/staff_navbar_spec.rb'
-    - 'spec/requests/tiers_spec.rb'
     - 'spec/routing/errors_routing_spec.rb'
     - 'spec/services/confirmation_text_spec.rb'
     - 'spec/services/email_verifier_spec.rb'
@@ -1524,8 +1445,6 @@ Style/FrozenStringLiteralComment:
     - 'spec/tasks/normalize_emails_spec.rb'
     - 'spec/tasks/orphaned_teams_spec.rb'
     - 'spec/tasks/test_seeds_guard_spec.rb'
-    - 'spec/views/races/edit.html.haml_spec.rb'
-    - 'spec/views/tiers/_table.html.haml_spec.rb'
     - 'spec/workers/classy_cache_org_member_cacher_spec.rb'
     - 'spec/workers/classy_create_fundraising_team_spec.rb'
     - 'spec/workers/classy_fundraising_team_email_spec.rb'
@@ -1565,10 +1484,6 @@ Style/HashExcept:
     - 'spec/requests/api/v1/staff/teams_spec.rb'
 
 # Configuration parameters: MinBranchesCount.
-Style/HashLikeCase:
-  Exclude:
-    - 'app/helpers/flash_helper.rb'
-
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: EnforcedStyle, EnforcedShorthandSyntax, UseHashRocketsWithSymbolValues, PreferHashRocketsForNonAlnumEndingSymbols.
 # SupportedStyles: ruby19, hash_rockets, no_mixed_keys, ruby19_no_mixed_keys
@@ -1576,9 +1491,6 @@ Style/HashLikeCase:
 Style/HashSyntax:
   Exclude:
     - 'app/controllers/application_controller.rb'
-    - 'app/controllers/races_controller.rb'
-    - 'app/controllers/requirements_controller.rb'
-    - 'app/controllers/tiers_controller.rb'
     - 'app/models/ability.rb'
     - 'app/models/classy_cache_org_member.rb'
     - 'app/models/completed_requirement.rb'
@@ -1599,13 +1511,7 @@ Style/HashSyntax:
     - 'db/migrate/20140920223230_registration_to_team_foreign_keys.rb'
     - 'lib/tasks/migrate_finalized.rake'
     - 'lib/tasks/normalize_emails.rake'
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
-    - 'spec/controllers/users_controller_spec.rb'
     - 'spec/factories/requirement.rb'
-    - 'spec/helpers/application_helper_spec.rb'
-    - 'spec/helpers/flash_helper_spec.rb'
     - 'spec/models/completed_requirement_spec.rb'
     - 'spec/models/person_spec.rb'
     - 'spec/models/race_spec.rb'
@@ -1622,8 +1528,6 @@ Style/IfUnlessModifier:
     - 'app/controllers/api/v1/staff/sent_emails_controller.rb'
     - 'app/controllers/api/v1/teams_controller.rb'
     - 'app/controllers/application_controller.rb'
-    - 'app/controllers/races_controller.rb'
-    - 'app/controllers/sent_emails_controller.rb'
     - 'app/mailers/user_mailer.rb'
     - 'app/models/ability.rb'
     - 'app/models/classy_cache_org_member.rb'
@@ -1693,10 +1597,6 @@ Style/NegatedIf:
 # AllowedMethods: be, be_a, be_an, be_between, be_falsey, be_kind_of, be_instance_of, be_truthy, be_within, eq, eql, end_with, include, match, raise_error, respond_to, start_with
 Style/NestedParenthesizedCalls:
   Exclude:
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
-    - 'spec/controllers/users_controller_spec.rb'
     - 'spec/models/completed_requirement_spec.rb'
     - 'spec/models/person_spec.rb'
     - 'spec/models/race_spec.rb'
@@ -1723,7 +1623,6 @@ Style/NumericLiterals:
     - 'db/schema.rb'
     - 'lib/staging_seed.rb'
     - 'lib/tasks/test_seeds.rake'
-    - 'spec/controllers/tiers_controller_spec.rb'
     - 'spec/factories/race.rb'
     - 'spec/factories/team.rb'
     - 'spec/factories/user.rb'
@@ -1756,7 +1655,6 @@ Style/OptionalBooleanParameter:
 # Configuration parameters: PreferredDelimiters.
 Style/PercentLiteralDelimiters:
   Exclude:
-    - 'app/controllers/users_controller.rb'
     - 'app/models/team.rb'
     - 'app/workers/workers/email_changed_email.rb'
     - 'app/workers/workers/password_reset_email.rb'
@@ -1821,7 +1719,6 @@ Style/RedundantParentheses:
 Style/RedundantReturn:
   Exclude:
     - 'app/controllers/application_controller.rb'
-    - 'app/controllers/races_controller.rb'
     - 'lib/classy_client.rb'
 
 # This cop supports safe autocorrection (--autocorrect).
@@ -1867,8 +1764,6 @@ Style/SafeNavigationChainLength:
 # Configuration parameters: AllowAsExpressionSeparator.
 Style/Semicolon:
   Exclude:
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/users_controller_spec.rb'
     - 'spec/models/user_spec.rb'
 
 # This cop supports safe autocorrection (--autocorrect).
@@ -1900,11 +1795,6 @@ Style/StringLiterals:
     - 'Gemfile'
     - 'Rakefile'
     - 'app/controllers/application_controller.rb'
-    - 'app/controllers/races_controller.rb'
-    - 'app/controllers/requirements_controller.rb'
-    - 'app/controllers/teams_controller.rb'
-    - 'app/controllers/tiers_controller.rb'
-    - 'app/controllers/users_controller.rb'
     - 'app/helpers/money_helper.rb'
     - 'app/mailers/user_mailer.rb'
     - 'app/models/classy_cache_org_member.rb'
@@ -1943,20 +1833,13 @@ Style/StringLiterals:
     - 'lib/classy_user.rb'
     - 'lib/json_form.rb'
     - 'lib/tasks/test_seeds.rake'
-    - 'spec/controllers/races_controller_spec.rb'
-    - 'spec/controllers/requirements_controller_spec.rb'
-    - 'spec/controllers/tiers_controller_spec.rb'
-    - 'spec/controllers/user_sessions_controller_spec.rb'
-    - 'spec/controllers/users_controller_spec.rb'
     - 'spec/factories/completed_requirement.rb'
     - 'spec/factories/race.rb'
     - 'spec/factories/requirement.rb'
     - 'spec/factories/team.rb'
     - 'spec/factories/user.rb'
     - 'spec/factories/user_session.rb'
-    - 'spec/helpers/application_helper_spec.rb'
     - 'spec/helpers/date_helper_spec.rb'
-    - 'spec/helpers/flash_helper_spec.rb'
     - 'spec/helpers/money_helper_spec.rb'
     - 'spec/initializers/smtp_settings_spec.rb'
     - 'spec/integration/listeners/completed_requirement_auditor_spec.rb'
@@ -1991,7 +1874,6 @@ Style/StringLiterals:
 # SupportedStyles: single_quotes, double_quotes
 Style/StringLiteralsInInterpolation:
   Exclude:
-    - 'app/controllers/races_controller.rb'
     - 'app/helpers/date_helper.rb'
     - 'db/migrate/20140906191143_merge_registrations_into_teams.rb'
     - 'lib/staging_seed.rb'
@@ -2014,8 +1896,6 @@ Style/SymbolArray:
     - 'app/controllers/api/v1/staff/users_controller.rb'
     - 'app/controllers/api/v1/teams_controller.rb'
     - 'app/controllers/api/v1/users_controller.rb'
-    - 'app/controllers/races_controller.rb'
-    - 'app/controllers/tiers_controller.rb'
     - 'app/models/ability.rb'
     - 'app/validators/race_validator.rb'
     - 'app/workers/workers/classy_cache_org_member_cacher.rb'
@@ -2030,7 +1910,6 @@ Style/SymbolArray:
     - 'db/migrate/20261118180042_create_team_buddies.rb'
     - 'db/migrate/20261126024736_add_reopened_to_completed_requirements.rb'
     - 'lib/tasks/test_seeds.rake'
-    - 'spec/controllers/races_controller_spec.rb'
     - 'spec/models/race_spec.rb'
     - 'spec/requests/api/v1/staff/users_spec.rb'
     - 'spec/requests/sidekiq_access_spec.rb'
@@ -2040,7 +1919,6 @@ Style/SymbolArray:
 # AllowedMethods: define_method, mail, respond_to
 Style/SymbolProc:
   Exclude:
-    - 'app/controllers/races_controller.rb'
     - 'app/models/team.rb'
     - 'lib/tasks/migrate_finalized.rake'
     - 'spec/services/payments/queue_refund_batch_spec.rb'
@@ -2060,7 +1938,6 @@ Style/WordArray:
     - 'app/models/requirement.rb'
     - 'db/schema.rb'
     - 'lib/tasks/test_seeds.rake'
-    - 'spec/controllers/races_controller_spec.rb'
     - 'spec/models/race_spec.rb'
     - 'spec/models/requirement_spec.rb'
     - 'spec/requests/api/v1/feedback_spec.rb'

@@ -84,8 +84,6 @@ GEM
       activerecord (>= 7.2, < 8.2)
       activesupport (>= 7.2, < 8.2)
       request_store (~> 1.0)
-    autoprefixer-rails (10.4.21.0)
-      execjs (~> 2)
     awesome_print (1.9.2)
     base64 (0.3.0)
     benchmark (0.5.0)
@@ -93,11 +91,6 @@ GEM
     bindex (0.8.1)
     bootsnap (1.26.1)
       msgpack (~> 1.5)
-    bootstrap-sass (3.4.1)
-      autoprefixer-rails (>= 5.2.1)
-      sassc (>= 2.0.0)
-    bootswatch-rails (3.3.5)
-      railties (>= 3.1)
     brakeman (8.1.1)
       racc
     builder (3.3.0)
@@ -112,13 +105,6 @@ GEM
       i18n
       rake (>= 10.0.0)
       sshkit (>= 1.9.0)
-    coffee-rails (5.0.0)
-      coffee-script (>= 2.2.0)
-      railties (>= 5.2.0)
-    coffee-script (2.4.1)
-      coffee-script-source
-      execjs
-    coffee-script-source (1.12.2)
     commonmarker (2.10.1)
       rb_sys (~> 0.9)
     commonmarker (2.10.1-arm64-darwin)
@@ -147,7 +133,6 @@ GEM
     erubi (1.13.1)
     et-orbi (1.4.0)
       tzinfo
-    execjs (2.10.0)
     factory_bot (6.5.6)
       activesupport (>= 6.1.0)
     factory_bot_rails (6.5.1)
@@ -164,15 +149,6 @@ GEM
       raabro (~> 1.4)
     globalid (1.3.0)
       activesupport (>= 6.1)
-    haml (7.2.0)
-      temple (>= 0.8.2)
-      thor
-      tilt
-    haml-rails (3.0.0)
-      actionpack (>= 5.1)
-      activesupport (>= 5.1)
-      haml (>= 4.0.6)
-      railties (>= 5.1)
     hashdiff (1.2.1)
     http-accept (1.7.0)
     http-cookie (1.1.0)
@@ -189,31 +165,12 @@ GEM
     jbuilder (2.14.1)
       actionview (>= 7.0.0)
       activesupport (>= 7.0.0)
-    jquery-rails (4.6.1)
-      rails-dom-testing (>= 1, < 3)
-      railties (>= 4.2.0)
-      thor (>= 0.14, < 2.0)
     json (2.21.2)
     json-schema (6.1.0)
       addressable (~> 2.8)
       bigdecimal (>= 3.1, < 5)
-    kaminari (1.2.2)
-      activesupport (>= 4.1.0)
-      kaminari-actionview (= 1.2.2)
-      kaminari-activerecord (= 1.2.2)
-      kaminari-core (= 1.2.2)
-    kaminari-actionview (1.2.2)
-      actionview
-      kaminari-core (= 1.2.2)
-    kaminari-activerecord (1.2.2)
-      activerecord
-      kaminari-core (= 1.2.2)
-    kaminari-core (1.2.2)
     kgio (2.11.4)
     language_server-protocol (3.17.0.5)
-    libv8-node (24.12.0.1)
-    libv8-node (24.12.0.1-arm64-darwin)
-    libv8-node (24.12.0.1-x86_64-linux)
     lint_roller (1.1.0)
     listen (3.10.0)
       logger
@@ -295,10 +252,6 @@ GEM
       rack (< 3)
     rack-test (2.2.0)
       rack (>= 1.3)
-    rack-tracker (1.13.0)
-      activesupport (>= 3.0)
-      rack (>= 1.4)
-      tilt (>= 1.4)
     rackup (1.0.1)
       rack (< 3)
       webrick
@@ -316,10 +269,6 @@ GEM
       activesupport (= 8.0.5.2)
       bundler (>= 1.15.0)
       railties (= 8.0.5.2)
-    rails-controller-testing (1.0.5)
-      actionpack (>= 5.0.1.rc1)
-      actionview (>= 5.0.1.rc1)
-      activesupport (>= 5.0.1.rc1)
     rails-dom-testing (2.3.0)
       activesupport (>= 5.0.0)
       minitest
@@ -412,19 +361,6 @@ GEM
       rubocop (>= 1.75.0, < 2.0)
       rubocop-ast (>= 1.44.0, < 2.0)
     ruby-progressbar (1.13.0)
-    sass (3.7.4)
-      sass-listen (~> 4.0.0)
-    sass-listen (4.0.0)
-      rb-fsevent (~> 0.9, >= 0.9.4)
-      rb-inotify (~> 0.9, >= 0.9.7)
-    sass-rails (5.1.0)
-      railties (>= 5.2.0)
-      sass (~> 3.1)
-      sprockets (>= 2.8, < 4.0)
-      sprockets-rails (>= 2.0, < 4.0)
-      tilt (>= 1.1, < 3)
-    sassc (2.4.0)
-      ffi (~> 1.9)
     scrypt (3.1.0)
       ffi-compiler (>= 1.0, < 2.0)
       rake (~> 13)
@@ -455,14 +391,6 @@ GEM
     simplecov-html (0.13.2)
     simplecov-lcov (0.9.0)
     simplecov_json_formatter (0.1.4)
-    sprockets (3.7.5)
-      base64
-      concurrent-ruby (~> 1.0)
-      rack (> 1, < 3)
-    sprockets-rails (3.5.2)
-      actionpack (>= 6.1)
-      activesupport (>= 6.1)
-      sprockets (>= 3.0.0)
     sshkit (1.25.0)
       base64
       logger
@@ -477,11 +405,9 @@ GEM
       dante (>= 0.2.0)
       multi_json (~> 1.0)
       stripe (>= 1.31.0, <= 1.58.0)
-    temple (0.10.4)
     test-unit (3.7.7)
       power_assert
     thor (1.5.0)
-    tilt (2.7.0)
     timecop (0.9.10)
     timeout (0.6.0)
     tsort (0.2.0)
@@ -489,8 +415,6 @@ GEM
       concurrent-ruby (~> 1.0)
     tzinfo-data (1.2025.3)
       tzinfo (>= 1.0.0)
-    uglifier (4.2.1)
-      execjs (>= 0.3.0, < 3)
     unicode (0.4.4.5)
     unicode-display_width (3.2.0)
       unicode-emoji (~> 4.1)
@@ -532,34 +456,24 @@ DEPENDENCIES
   authlogic (~> 6.0)
   awesome_print
   bootsnap
-  bootstrap-sass
-  bootswatch-rails
   brakeman
   bundler-audit
   byebug
   cancancan (~> 3.0)
   capistrano
-  coffee-rails
   commonmarker (~> 2.0)
   csv
   dotenv-rails
   factory_bot_rails
-  haml
-  haml-rails
   httpclient
   jbuilder
-  jquery-rails
   json-schema
-  kaminari
-  libv8-node
   listen
   newrelic_rpm
   nokogiri
   oj
   pg
-  rack-tracker
   rails (~> 8.0.0)
-  rails-controller-testing
   rails_12factor
   responders
   role_model (~> 0.8.2)
@@ -567,7 +481,6 @@ DEPENDENCIES
   rspec-rails
   rspec_junit_formatter
   rubocop-rails
-  sass-rails (~> 5.0)
   scrypt
   sdoc
   sidekiq
@@ -582,7 +495,6 @@ DEPENDENCIES
   test-unit
   timecop
   tzinfo-data
-  uglifier (>= 1.3.0)
   unicorn
   web-console
   webmock

@@ -29,8 +29,6 @@
 # available at http://guides.rubyonrails.org/i18n.html.
 
 en:
-  website_title: dogtag
-  mush: mush!
   error_page:
     title: Page not found · CHIditarod Registration
     heading: Page not found
@@ -66,86 +64,8 @@ en:
             tiktok:
               invalid_handle: should look like @handle (2-24 letters, numbers, periods and underscores, not ending in a period)
 
-  create_failed: Create failed.
-  create_success: Successfully created.
-  update_failed: Update failed.
-  update_success: Successfully updated.
-  delete: Delete
-  delete_success: Deleted.
-  delete_failed: Deletion failed.
   destroy_failed: Deletion failed.
-  not_found: Not found.
-  requirement_not_found: Fee not found.
-  create: Create
-  save: Save
-  instagram: Instagram
-  tiktok: TikTok
-  new: New
-  edit: Edit
-  register: Register
-  global_questions: "Questions? Email <a href='mailto:%{email}'>%{email}</a>"
-
-  login: Login
-  signup: Signup
-  admin: Admin
-  users: Users
-  list: List
-  back: Back
-  refund: Refund
-  refunded: Refunded
   at: at
-  or: or
-  of: of
-  for: for
-  closed: Closed
-  status: 'Status:'
-  complete: Complete
-  completed: Completed
-  incomplete: Incomplete
-  name: Name
-  enabled: Enabled
-  details: Details
-  price: Price
-  begin_at: Begins
-  action_required: Action required
-
-  application:
-    navbar:
-      races: Races
-      users: Users
-      emails: Emails
-      my_teams: My Teams
-      register: Register
-      login: Login
-      forgot_password: Forgot Password?
-      edit_profile: Edit Profile
-      logout: Logout
-      email_us: Email us
-      report_a_bug: Report a Bug
-      payments: Payments
-      having_problems: Having Problems?
-      admin_functions: Admin Functions
-
-  users:
-    index:
-      users: Users
-      search: Search
-
-  tiers:
-    new:
-      new_tier: New Tier
-    create:
-      new_tier: New Tier
-    edit:
-      edit_tier: Edit Tier
-    update:
-      edit_tier: Edit Tier
-    form:
-      price: Price
-      begin_at: Begins at
-      price_instructions: "Enter the number in USD Cents.  e.g. For $50.00, enter 5000"
-      begin_at_instructions: "This is when this tier will become active over any prior tiers"
-
 
   charges:
     no_active_price: There is no active price for this payment requirement right now, so your card was not charged.
@@ -198,53 +118,6 @@ en:
     destroy:
       has_payments: This team has completed requirements and cannot be deleted. Please contact support if you need to delete this team.
 
-  requirements:
-    table:
-      tiers: tiers
-    new:
-      new_requirement: New Requirement
-    create:
-      new_requirement: New Requirement
-    edit:
-      edit_requirement: Edit Requirement
-    update:
-      edit_requirement: Edit Requirement
-    form:
-      name: Name
-      name_instructions: Racers see this name on the team page.
-      type: Type
-    payment_requirement_table:
-      payment_tiers: Payment Tiers
-      no_tiers_added: No tiers added yet
-
-  races:
-    update:
-      time_zone_changed: "Time zone changed from %{from} to %{to}. The dates on the form were read as %{to} times, so check that each one is still right."
-    form:
-      name: This race is called
-      race_datetime: Race start time
-      registration_open: Registration opens on
-      registration_close: Registration closes on
-      final_edits_close: Final edits close on
-      jsonform_data: JSONForm data
-      filter_field: Filter fields
-      time_zone: Time zone
-      time_zone_help: "Dates and times below are entered and shown to racers in this zone. Pick the zone before entering them."
-      max_teams: Maximum teams
-      people_per_team: People per team
-      manage_race: Manage Race
-      classy_campaign_id: Classy Campaign ID
-      classy_default_goal: Classy default goal in whole dollars
-      confirmation_text: Confirmation text
-      confirmation_text_help: "Markdown. Shown to captains when their team is fully registered: in a pop-up, in the confirmation email and on the team page."
-      experience_labels: Years-racing labels
-      experience_labels_help: One label per line. The first line is zero years, the second is one year, and so on. Leave blank for the defaults.
-    edit:
-      race_requirements: Race Requirements
-      no_requirements_added: No requirements added yet
-    destroy:
-      #todo figure out why an expect block needs this
-      delete_success: Deleted.
   user_mailer:
     registration_reminder:
       subject_tier_change: "Registration price changes %{date}"

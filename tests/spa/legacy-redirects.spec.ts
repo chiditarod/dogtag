@@ -2,14 +2,13 @@ import { test, expect, type Page } from '@playwright/test';
 import { seed, type Seed } from '../helpers/seed';
 
 /**
- * SPA end-to-end: old racer URLs land on the SPA, and the legacy staff pages
- * that are kept (the Users index, with its navbar) point back at it.
+ * SPA end-to-end: old racer and staff URLs land on the SPA.
  *
  * Seeded credentials (`test_seeds:legacy_redirects`, all @example.com):
  *   captain_email / captain_password  the owner of the team (racers cannot sign in to staff pages)
  *   team_id, team_name, race_id       the owner's team in an open race
  *   reset_token                       a second user's fresh password reset token
- *   admin_email / admin_password      an admin, for the kept legacy Users page
+ *   admin_email / admin_password      an admin, for the old staff URLs
  *   short                             the first 8 characters of the unique id (in the team and race names)
  */
 
@@ -90,58 +89,30 @@ test.describe('Legacy racer URLs', () => {
   });
 });
 
-test.describe('Kept legacy staff pages', () => {
+test.describe('Old staff URLs', () => {
   test.beforeAll(() => {
     seeded = seed<Credentials>('legacy_redirects');
   });
   test.afterAll(() => seeded.dispose());
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  /** Signs in through the SPA, then opens the legacy Users page the old Staff links reach. */
-  async function openLegacyUsers(page: Page) {
+  test('an admin lands on the SPA staff pages from the old bookmarks', async ({ page }) => {
     const c = seeded.credentials;
     await page.goto('/register/login');
     await login(page, c.admin_email, c.admin_password);
     await expect(page.getByRole('link', { name: 'My teams' }).or(page.getByRole('navigation', { name: 'Staff' }))).toBeVisible();
+
     await page.goto('/users');
-    await expect(page).toHaveURL(/\/users$/);
-    await expect(page.locator('.navbar')).toBeVisible();
-  }
+    await expect(page).toHaveURL(/\/register\/staff\/users$/);
+    await expect(page.getByRole('navigation', { name: 'Staff' })).toBeVisible();
 
-  test('the search on the Users page links the SPA user and team pages', async ({ page }) => {
-    const c = seeded.credentials;
-    await openLegacyUsers(page);
+    await page.goto('/sent_emails');
+    await expect(page).toHaveURL(/\/register\/staff\/emails$/);
 
-    // The legacy search form is a plain GET, so the SPA URL carries its field values as a query string.
-    await test.step('Picking a user opens the SPA staff user page', async () => {
-      await page.locator('.select2-container').first().click();
-      await page.locator('.select2-search__field').pressSequentially(c.captain_email);
-      await page.getByRole('treeitem', { name: new RegExp(c.captain_email) }).click();
-      await expect(page).toHaveURL(/\/register\/staff\/users\/\d+(\?|$)/);
-      await expect(page.getByText(c.captain_email).first()).toBeVisible();
-    });
+    await page.goto('/races/new');
+    await expect(page).toHaveURL(/\/register\/staff\/races\/new$/);
 
-    await test.step('Picking a team opens the SPA team page', async () => {
-      await page.goto('/users');
-      await page.locator('.select2-container').nth(1).click();
-      await page.locator('.select2-search__field').pressSequentially(c.short);
-      await page.getByRole('treeitem', { name: new RegExp(c.team_name) }).click();
-      await expect(page).toHaveURL(new RegExp(`/register/teams/${c.team_id}(\\?|$)`));
-      await expect(page.getByRole('heading', { name: c.team_name })).toBeVisible();
-    });
-  });
-
-  test('the legacy navbar links the SPA and logout lands on the race list', async ({ page }) => {
-    await openLegacyUsers(page);
-
-    const navbar = page.locator('.navbar');
-    await expect(navbar.getByRole('link', { name: 'Races' }).first()).toHaveAttribute('href', '/register');
-    await expect(navbar.locator('a[href="/register/staff/races"]')).toHaveCount(1);
-
-    page.once('dialog', (dialog) => dialog.accept());
-    await navbar.locator('a.dropdown-toggle:has(.fa-user)').click();
-    await navbar.getByRole('link', { name: 'Logout' }).click();
-    await expect(page).toHaveURL(/\/register\/?$/);
-    await expect(page.getByRole('heading', { name: 'Choose your race' })).toBeVisible();
+    await page.goto(`/races/${c.race_id}/edit`);
+    await expect(page).toHaveURL(new RegExp(`/register/staff/races/${c.race_id}/edit$`));
   });
 });

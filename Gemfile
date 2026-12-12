@@ -1,9 +1,6 @@
 source 'https://rubygems.org'
 ruby '3.4.13'
 
-gem 'bootstrap-sass'
-gem 'bootswatch-rails'
-
 # Reduces boot times through caching; required in config/boot.rb
 gem 'bootsnap', require: false
 
@@ -28,9 +25,6 @@ gem 'pg'
 gem 'json-schema'
 gem 'csv' # Required as bundled gem in Ruby 3.4+
 
-# google analytics
-gem 'rack-tracker'
-
 # pub/sub
 gem 'wisper-activerecord'
 
@@ -48,31 +42,9 @@ gem 'unicorn'
 
 gem 'responders' # responds_to support
 
-# Use SCSS for stylesheets
-gem 'sass-rails', '~> 5.0'
-
-# Use Uglifier as compressor for JavaScript assets
-gem 'uglifier', '>= 1.3.0'
-
-# Use CoffeeScript for .js.coffee assets and views
-gem 'coffee-rails'
-
-gem 'haml'
-gem 'haml-rails'
-gem 'kaminari'
-
 gem 'awesome_print'
 gem 'httpclient'
 
-# See https://github.com/sstephenson/execjs#readme for more supported runtimes
-#gem 'libv8'
-gem 'libv8-node'
-
-# Use jquery as the JavaScript library
-gem 'jquery-rails'
-
-# Turbolinks makes navigating your web application faster. Read more: https://github.com/turbolinks/turbolinks
-#gem 'turbolinks', '~> 5'
 # Build JSON APIs with ease. Read more: https://github.com/rails/jbuilder
 gem 'jbuilder'
 
@@ -91,7 +63,6 @@ group :development do
 end
 
 group :test do
-  gem 'rails-controller-testing'
   gem 'test-unit'
   gem 'wisper-rspec'
   gem 'webmock'

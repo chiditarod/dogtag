@@ -61,7 +61,7 @@ Staff with the refunder, operator or admin role can refund payments. Every refun
 
 - **Refunds** are done on the staff Payments page (below). The legacy team page's Refund and "Refund and invalidate" buttons were removed with the legacy team pages; old `/teams/...` URLs redirect to the SPA.
 - **Staff API** for the payments admin page: `GET /api/v1/staff/payments` (filters `race_id`, `payment_type`, `status`, `q`, `page`; 25 per page), `POST /api/v1/staff/refund_batches` (`completed_requirement_ids`, `confirmation` = `REFUND <count>`, `expected_total_cents`), `POST /api/v1/staff/refund_batches/:id/retry` and `GET /api/v1/staff/refund_batches/:id`. A batch is refunded in the background by a Sidekiq job on the `important` queue and holds at most `REFUND_BATCH_LIMIT` payments.
-- **Staff shell** in the SPA: staff (admin, refunder or operator) get a `Staff` link in the SPA header and a `Payments` item in the legacy admin menu, both going to `/register/staff/payments`. `GET /api/v1/me` now returns `roles`. Others see "Not allowed"; the server is the real gate. The Payments page opens in Browse mode, a read-only lookup: filters (race, payment type, status, search; all in the URL), a progress line (`37 of 142 refunded · $1,850 of $7,100`), a table (cards below `sm`) and pagination. `Refund payments` enters Refund mode: status is locked to Paid, staff tick up to the batch limit (the API's `refund_batch_limit`, from `REFUND_BATCH_LIMIT`; `Select next N` ticks the first rows), `Review and refund N…` opens a dialog that lists every payment and the total and needs `REFUND N` typed, then the results view polls the batch and shows `Refunded`, `Already refunded`, `Failed: <reason>` or `Stalled` per payment. `Retry K failed` re-queues all failed and stalled payments of that batch (retry is per batch, not per row). A refunded payment shows `Refunded` on the racer's fee card.
+- **Staff shell** in the SPA: staff (admin, refunder or operator) get a `Staff` link in the SPA header and a `Payments` item in the staff nav, both going to `/register/staff/payments`. `GET /api/v1/me` now returns `roles`. Others see "Not allowed"; the server is the real gate. The Payments page opens in Browse mode, a read-only lookup: filters (race, payment type, status, search; all in the URL), a progress line (`37 of 142 refunded · $1,850 of $7,100`), a table (cards below `sm`) and pagination. `Refund payments` enters Refund mode: status is locked to Paid, staff tick up to the batch limit (the API's `refund_batch_limit`, from `REFUND_BATCH_LIMIT`; `Select next N` ticks the first rows), `Review and refund N…` opens a dialog that lists every payment and the total and needs `REFUND N` typed, then the results view polls the batch and shows `Refunded`, `Already refunded`, `Failed: <reason>` or `Stalled` per payment. `Retry K failed` re-queues all failed and stalled payments of that batch (retry is per batch, not per row). A refunded payment shows `Refunded` on the racer's fee card.
 - Refunds are always full. A charge already refunded at Stripe is recorded as refunded, not as an error; a partly refunded charge is left for staff to finish in Stripe.
 
 ## Custom questions using jsonform
@@ -116,8 +116,7 @@ gem install bundler
 xcode-select --install
 softwareupdate --all --install --force
 
-brew install readline openssl v8 libpq
-gem install libv8 --platform="x86_64-darwin-20"
+brew install readline openssl libpq
 bundle config --local build.pg --with-opt-include="/opt/homebrew/opt/libpq/include" --with-opt-lib="/opt/homebrew/opt/libpq/lib"
 bundle install
 
@@ -132,8 +131,7 @@ rspec
 xcode-select --install
 softwareupdate --all --install --force
 
-brew install readline openssl v8 libpq
-gem install libv8 --platform="x86_64-darwin-20"
+brew install readline openssl libpq
 bundle install
 bundle exec bin/rails db:migrate RAILS_ENV=test
 rspec
@@ -224,7 +222,7 @@ npm --prefix frontend run build     # builds into public/register (gitignored)
 npm --prefix frontend run dev       # Vite dev server on :5173 (proxies /api to Rails on :3000)
 ```
 
-- `/` redirects (301) to `/register`, and every old racer URL (`/login`, `/teams/...`, `/races`, `/account`, `/password_resets/...`) redirects to its SPA page, so old bookmarks and emails keep working. Mail links are built with `SpaUrl.for` (host from `APP_HOST`). Only the staff pages remain in HAML (races new/edit/export, requirements, tiers, the users index, sent emails and the error pages) until reskin PR 10.
+- `/` redirects (301) to `/register`, and every old racer URL (`/login`, `/teams/...`, `/races`, `/account`, `/password_resets/...`) redirects to its SPA page, so old bookmarks and emails keep working. Mail links are built with `SpaUrl.for` (host from `APP_HOST`). Old staff bookmarks (`/users`, `/sent_emails`, `/races/new`, `/races/:id/edit`) redirect to the SPA staff pages. There is no server-rendered UI left apart from the 404 page and the mail templates (ERB), and no asset pipeline.
 - Set `VITE_DEV_SERVER=http://localhost:5173` so Rails redirects `/register/*` to the Vite dev server; without it Rails serves `public/register/index.html` (503 if not built).
 - Heroku builds the SPA via the `heroku-postbuild` script; `rails_12factor` serves `public/register/assets/*`. Missing assets return 404 (only extension-less paths get the SPA shell).
 
@@ -289,16 +287,6 @@ rbenv install 2.7.5
 
 ```sh
 bundle config build.thin --with-cflags="-Wno-error=implicit-function-declaration"
-
-gem install libv8 -v '8.4.255.0' -- --with-v8-lib
-
-bundle config build.libv8 --with-system-v8
-gem install libv8 -v '8.4.255.0' --with-system-v8
-
-CC='clang -fdeclspec' gem install libv8 -v '8.4.255.0'
-CC='clang -fdeclspec' gem install libv8 -v '8.4.255.0' --with-system-v8
-
-# bundle config build.libv8 --platform="x86_64-darwin-20"
 
 gem install bundler -v '2.1.4'
 ```

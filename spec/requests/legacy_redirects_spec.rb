@@ -78,15 +78,6 @@ describe "Legacy URLs that moved to the SPA", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it "GET /teams/search still answers staff JSON" do
-      # The search parameterizes the query ("Two Words" becomes "two-words"), so use a one-word name.
-      team = FactoryBot.create(:team, name: "Zephyrcarts")
-      api_login(FactoryBot.create(:operator_user))
-      get "/teams/search", params: { q: team.name }, as: :json
-      expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq([{ "id" => team.id, "text" => "#{team.name} - #{team.race.name}" }])
-    end
-
     it "the old team, payment and captain actions are 404" do
       post "/teams"
       expect(response).to have_http_status(:not_found)
@@ -134,47 +125,28 @@ describe "Legacy URLs that moved to the SPA", type: :request do
     end
   end
 
-  describe "kept race routes are not redirected" do
-    let(:race) { FactoryBot.create(:race) }
-
-    it "sends logged-out visitors to the SPA login" do
-      get "/races/new"
-      expect(response).to redirect_to("/register/login")
+  describe "staff pages that moved to the SPA" do
+    {
+      "/races/new" => "/register/staff/races/new",
+      "/races/12/edit" => "/register/staff/races/12/edit",
+      "/users" => "/register/staff/users",
+      "/sent_emails" => "/register/staff/emails"
+    }.each do |path, target|
+      it "#{path} moves to #{target}" do
+        expect_moved(path, target)
+      end
     end
 
-    it "serves the new, edit and export pages to an operator" do
-      api_login(FactoryBot.create(:operator_user))
-      get "/races/new"
-      expect(response).to have_http_status(:ok)
-      get "/races/#{race.id}/edit"
-      expect(response).to have_http_status(:ok)
-      get "/races/#{race.id}/export"
-      expect(response).to have_http_status(:ok)
-      expect(response.content_type).to start_with("text/csv")
-    end
-  end
-
-  describe "staff user routes that stay" do
-    let(:admin) { FactoryBot.create(:admin_user) }
-
-    before { api_login(admin) }
-
-    it "GET /users still lists users" do
-      get "/users"
-      expect(response).to have_http_status(:ok)
-    end
-
-    it "GET /users/search still answers JSON" do
-      get "/users/search", params: { q: "x" }, as: :json
-      expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to be_an(Array)
-    end
-
-    it "DELETE /users/:id still deletes a user with no teams" do
-      user = FactoryBot.create(:user)
-      delete "/users/#{user.id}"
-      expect(response).to redirect_to(users_path)
-      expect(User.exists?(user.id)).to be false
+    it "the old staff pages, searches and actions are gone" do
+      api_login(FactoryBot.create(:admin_user))
+      [
+        [:get, "/races/12/export"], [:get, "/races/12/requirements/new"], [:get, "/tiers/new"],
+        [:get, "/users/search"], [:get, "/teams/search"], [:delete, "/users/7"], [:post, "/races"],
+        [:delete, "/user_session"]
+      ].each do |verb, path|
+        public_send(verb, path)
+        expect(response).to have_http_status(:not_found), "#{verb} #{path} answered #{response.status}"
+      end
     end
   end
 

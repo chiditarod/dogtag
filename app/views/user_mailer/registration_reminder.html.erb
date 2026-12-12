@@ -1,0 +1,37 @@
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  </head>
+  <body>
+    <h1>dogtag  :::  Chiditarod registration BoT</h1>
+    <h4><%= t(".heading", team: @team.name) %></h4>
+    <% if @kind == "tier_change" %>
+      <p>
+        <b><%= t(".tier_change", price: @price, date: @date) %></b>
+      </p>
+    <% else %>
+      <p>
+        <b><%= t(".closing", date: @date) %></b>
+      </p>
+    <% end %>
+    <% if @missing.any? %>
+      <p><%= t(".missing_intro") %></p>
+      <ul>
+        <% @missing.each do |item| %>
+          <li><%= item %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <p>
+      <%= t(".link") %>
+      <a href="<%= @team_url %>"><%= @team_url %></a>
+    </p>
+    <p>
+      glory,
+      <br>
+      <a href="mailto:dogtag@chiditarod.org">
+        dogtag bot
+      </a>
+    </p>
+  </body>
+</html>
