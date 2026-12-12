@@ -1,5 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ChicagoStar } from '@/components/ui/chicago-star';
+import { HoverTip } from '@/components/ui/hover-tip';
+import { Icon } from '@/components/ui/icon';
 import { t } from '@/locales/en';
 import { THEME_CHOICES, type ThemeChoice } from '../theme';
 import { useThemeChoice } from '../use-theme-choice';
@@ -9,23 +11,6 @@ const LABEL_KEYS = {
   dark: 'theme.dark',
   system: 'theme.system',
 } as const;
-
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5 shrink-0"
-    >
-      {children}
-    </svg>
-  );
-}
 
 function ThemeIcon({ choice }: { choice: ThemeChoice }) {
   if (choice === 'light') {
@@ -128,6 +113,7 @@ export function ThemeMenu() {
 
   return (
     <div ref={rootRef} className="relative">
+      <HoverTip label={buttonLabel}>
       <button
         ref={buttonRef}
         type="button"
@@ -135,7 +121,6 @@ export function ThemeMenu() {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={buttonLabel}
-        title={buttonLabel}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
           if (open || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
@@ -147,6 +132,7 @@ export function ThemeMenu() {
       >
         <ThemeIcon choice={choice} />
       </button>
+      </HoverTip>
       {open && (
         <div
           id={menuId}

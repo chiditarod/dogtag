@@ -20,8 +20,9 @@ interface SiteHeaderProps {
  * squeeze the logo away or widen the page at 320px. The logo is cropped just
  * under its banner and sits on the header's bottom border (no bottom padding),
  * so the tower and the racer stand on the flag-blue line. Dark mode swaps in
- * logo-dark.png (light outlines, same banner and stars). The theme menu sits in
- * the top-right corner, above the user menu.
+ * logo-dark.png (light outlines, same banner and stars). The icon row (user
+ * links, then the theme button) sits in the top-right corner, in one line
+ * that wraps at 320px.
  */
 export function SiteHeader({ width, staffLink, children }: SiteHeaderProps) {
   const dark = useIsDark();
@@ -37,14 +38,13 @@ export function SiteHeader({ width, staffLink, children }: SiteHeaderProps) {
             className="block h-16 w-auto max-w-full object-contain object-left min-[400px]:h-20 sm:h-24"
           />
         </Link>
-        <div className="flex min-w-0 flex-col items-end self-stretch">
-          <div className="-mr-2">
-            <ThemeMenu />
-          </div>
-          <nav aria-label={t('layout.userMenu')} className="my-auto min-w-0 pb-3 pt-1 text-sm">
-            <UserMenu staffLink={staffLink} />
-          </nav>
-        </div>
+        <nav
+          aria-label={t('layout.userMenu')}
+          className="-mr-2 flex min-w-0 flex-wrap items-center justify-end gap-x-1 self-start"
+        >
+          <UserMenu staffLink={staffLink} />
+          <ThemeMenu />
+        </nav>
       </div>
       {children ? <div className="border-t-4 border-flag pt-2">{children}</div> : null}
     </header>

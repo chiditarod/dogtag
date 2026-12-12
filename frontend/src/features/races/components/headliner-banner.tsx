@@ -65,7 +65,7 @@ export function HeadlinerBanner({ race, teams = [] }: { race: Race; teams?: Team
       />
       {hasTeam && (
         <div className="text-left">
-          <RaceTeams teams={teams} />
+          <RaceTeams teams={teams} onDark />
         </div>
       )}
     </section>

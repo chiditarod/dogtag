@@ -18,7 +18,6 @@ describe('ThemeMenu', () => {
     render(<ThemeMenu />);
     const button = screen.getByRole('button', { name: 'Theme: System' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(button).toHaveAttribute('title', 'Theme: System');
     await user.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
     const items = screen.getAllByRole('menuitemradio');
