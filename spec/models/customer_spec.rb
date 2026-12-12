@@ -42,7 +42,7 @@ describe Customer do
     context 'when stripe cannot retrieve a customer' do
       let(:customer) do
         Stripe::Customer.create({
-          card: stripe_helper.generate_card_token,
+          source: stripe_helper.generate_card_token,
           email: 'email@foo.com'
         })
       end
@@ -59,14 +59,15 @@ describe Customer do
     context 'when user is not yet a stripe customer' do
       let(:customer) do
         Stripe::Customer.create({
-          card: stripe_helper.generate_card_token,
+          source: stripe_helper.generate_card_token,
           email: 'email@foo.com'
         })
       end
       let(:user) { FactoryBot.create :user }
 
       it 'creates a stripe customer, saves it to the user, and returns the customer' do
-        expect(Stripe::Customer).to receive(:create).and_return(customer)
+        expect(Stripe::Customer).to receive(:create)
+          .with(source: token, email: 'email', metadata: { user_id: user.id }).and_return(customer)
         result = Customer.get(user, token, 'email')
         expect(result).to eq(customer)
         expect(User.find(user.id).stripe_customer_id).to eq(customer.id)
@@ -76,7 +77,7 @@ describe Customer do
     context 'when the user already is a stripe customer' do
       let(:customer) do
         Stripe::Customer.create({
-          card: stripe_helper.generate_card_token,
+          source: stripe_helper.generate_card_token,
           email: 'email@foo.com'
         })
       end
@@ -84,7 +85,8 @@ describe Customer do
 
       it 'updates customer with new token, saves, and returns the customer' do
         expect(Stripe::Customer).to receive(:retrieve).with(user.stripe_customer_id).and_return(customer)
-        expect(customer).to receive(:card=).with(token)
+        expect(customer).to receive(:source=).with(token)
+        expect(customer).to receive(:email=).with('email')
         expect(customer).to receive(:save).and_return(customer)
         result = Customer.get(user, token, 'email')
         expect(result).to eq(customer)
@@ -115,7 +117,7 @@ describe Customer do
       end
 
       it 'creates a new customer when the retrieved customer is deleted' do
-        customer = Stripe::Customer.create(card: stripe_helper.generate_card_token, email: 'old@foo.com')
+        customer = Stripe::Customer.create(source: stripe_helper.generate_card_token, email: 'old@foo.com')
         customer.delete
         user.update!(stripe_customer_id: customer.id)
 
@@ -135,14 +137,19 @@ describe Customer do
     end
 
     context 'when the user already is a stripe customer (real stripe objects)' do
-      let(:customer) { Stripe::Customer.create(card: stripe_helper.generate_card_token, email: 'old@foo.com') }
+      let(:customer) { Stripe::Customer.create(source: stripe_helper.generate_card_token, email: 'old@foo.com') }
       let(:user) { FactoryBot.create :user, stripe_customer_id: customer.id }
 
       it 'updates the card and email and keeps the same customer id' do
+        old_card = customer.default_source
+        new_card = Stripe::Token.retrieve(token).card.id
+
         result = Customer.get(user, token, 'new@foo.com')
 
         expect(result.id).to eq(customer.id)
         expect(result.email).to eq('new@foo.com')
+        expect(result.default_source).to eq(new_card)
+        expect(new_card).not_to eq(old_card)
         expect(User.find(user.id).stripe_customer_id).to eq(customer.id)
       end
     end
