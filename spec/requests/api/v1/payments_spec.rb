@@ -19,7 +19,8 @@ describe "API v1 payments", type: :request do
 
   describe "POST /api/v1/teams/:team_id/payments" do
     it "charges the active tier, records a completed requirement and returns the checklist" do
-      expect(Stripe::Charge).to receive(:create).with(hash_including(amount: 5000)).and_call_original
+      expect(Stripe::Charge).to receive(:create)
+        .with(hash_including(amount: 5000), { idempotency_key: a_string_starting_with("charge-") }).and_call_original
 
       post path, params: params, as: :json
 
