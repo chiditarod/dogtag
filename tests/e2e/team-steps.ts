@@ -18,11 +18,15 @@ export async function signUp(page: Page, { id, email, password }: { id: string; 
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
 }
 
-/** From the race list: starts a team in the race ("Start a team", or "Start another team" for a captain who has one). Returns the team id. */
+/** From the race list: starts a team in the race ("Start a team", or "Start another team" for a captain who has one, which also answers the in-progress teams dialog). Returns the team id. */
 export async function startTeam(page: Page, raceName: string, teamName: string): Promise<number> {
   await page.goto('/register');
   const raceCard = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: raceName }) });
-  await raceCard.getByRole('link', { name: /^Start (a|another) team$/ }).click();
+  const start = raceCard.getByRole('link', { name: /^Start (a|another) team$/ });
+  const another = /another/.test(await start.innerText());
+  await start.click();
+  // A captain with an unfinalized team in this race gets the in-progress teams dialog; only its buttons close it.
+  if (another) await page.getByRole('button', { name: 'No, start a new team' }).click();
 
   await expect(page.getByRole('heading', { name: 'Create your team' })).toBeVisible();
   await page.getByLabel('Team name').fill(teamName);
