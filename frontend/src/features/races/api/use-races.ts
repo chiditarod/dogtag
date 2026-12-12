@@ -13,17 +13,29 @@ export const HERO_FAR_POLL_MS = 10 * 60_000;
 export const HERO_NEAR_MS = 15 * 60_000;
 
 /**
+ * Where in each 30-second poll this tab asks, picked once per page load. Without it every tab that
+ * was open before the 30-second polling starts would switch to it at the same instant, then poll in
+ * step, sending the whole crowd to the server at once every 30 seconds.
+ */
+const TAB_POLL_OFFSET_MS = Math.floor(Math.random() * HERO_POLL_MS);
+
+/**
  * While the countdown hero is showing, keep asking the server. The hero's own refetch fires at the
  * browser's zero, so a browser clock that runs behind would otherwise keep a visitor on the countdown,
  * with no way to start a team, until their clock caught up. The server decides when a race is open.
  *
- * Every 30 seconds from 15 minutes before the opening; before that every 10 minutes (which also picks
- * up a moved opening time), timed so the 30-second polling starts on time.
+ * Every 30 seconds from 15 minutes (plus this tab's `offset`, under 30 seconds) before the opening;
+ * before that every 10 minutes (which also picks up a moved opening time), timed so the 30-second
+ * polling starts on time. `offset` is for tests.
  */
-export function racesRefetchInterval(races: Race[] | undefined, now = Date.now()): number | false {
+export function racesRefetchInterval(
+  races: Race[] | undefined,
+  now = Date.now(),
+  offset = TAB_POLL_OFFSET_MS,
+): number | false {
   const hero = races && heroRace(races);
   if (!hero) return false;
-  const untilNear = Date.parse(hero.registration_open) - HERO_NEAR_MS - now;
+  const untilNear = Date.parse(hero.registration_open) - HERO_NEAR_MS - offset - now;
   if (!(untilNear > HERO_POLL_MS)) return HERO_POLL_MS;
   return Math.min(untilNear, HERO_FAR_POLL_MS);
 }
