@@ -1,6 +1,6 @@
 require "csv"
 
-# The team CSV for a race, shared by the legacy admin and the staff API.
+# The team CSV for a race, served by the staff API.
 class RaceExport
   TYPE = "text/csv; charset=utf-8; header=present".freeze
 

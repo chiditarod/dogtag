@@ -116,8 +116,7 @@ gem install bundler
 xcode-select --install
 softwareupdate --all --install --force
 
-brew install readline openssl v8 libpq
-gem install libv8 --platform="x86_64-darwin-20"
+brew install readline openssl libpq
 bundle config --local build.pg --with-opt-include="/opt/homebrew/opt/libpq/include" --with-opt-lib="/opt/homebrew/opt/libpq/lib"
 bundle install
 
@@ -132,8 +131,7 @@ rspec
 xcode-select --install
 softwareupdate --all --install --force
 
-brew install readline openssl v8 libpq
-gem install libv8 --platform="x86_64-darwin-20"
+brew install readline openssl libpq
 bundle install
 bundle exec bin/rails db:migrate RAILS_ENV=test
 rspec
@@ -289,16 +287,6 @@ rbenv install 2.7.5
 
 ```sh
 bundle config build.thin --with-cflags="-Wno-error=implicit-function-declaration"
-
-gem install libv8 -v '8.4.255.0' -- --with-v8-lib
-
-bundle config build.libv8 --with-system-v8
-gem install libv8 -v '8.4.255.0' --with-system-v8
-
-CC='clang -fdeclspec' gem install libv8 -v '8.4.255.0'
-CC='clang -fdeclspec' gem install libv8 -v '8.4.255.0' --with-system-v8
-
-# bundle config build.libv8 --platform="x86_64-darwin-20"
 
 gem install bundler -v '2.1.4'
 ```
