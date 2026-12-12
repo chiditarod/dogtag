@@ -1,17 +1,18 @@
 # Scaling dogtag for a registration opening (launch burst)
 
-Research notes, 2026-12-10. Read-only: nothing was scaled, no config was changed, nothing was committed. Every external fact has a source link (section 11). Anything I could not confirm is marked **(unverified)**. All performance numbers for dogtag itself are estimates and need measuring on staging before anyone relies on them.
+Research notes, 2026-12-10, updated 2026-12-12. The research itself was read-only: nothing was scaled and no config was changed. Measured facts are the ones in section 1 (read-only Heroku commands on 2026-12-10) and what the code says; everything about dogtag's performance is an estimate. Every external fact has a source link (section 11). Anything I could not confirm is marked **(unverified)**. All performance numbers for dogtag itself are estimates and need measuring on staging before anyone relies on them.
 
 ## 0. Summary
 
+- **Owner decision, 2026-12-12:** keep `web` and `worker` on **Standard-1X for registration season** (about +$36 a month over Basic) and scale by hand with the manual runbook, [`docs/runbooks/registration-season-scaling.md`](../runbooks/registration-season-scaling.md). The automatic reconciler (sections 6 and 7) is **deferred, not rejected**: the design stays here for a later season. See 7.7.
 - **Tier changes need anti-flap rules (section 7.5a).** Each Basic↔Standard move restarts every dyno, so the scaler moves up early and once, moves down only late at night with no window in the next 24 hours, and freezes on Standard after two tier changes in a day.
 - **Production cannot scale out today.** `dogtag` runs one **Basic** web dyno and one **Basic** worker dyno. Basic allows only one dyno per process type, and an app on the Basic tier must use the same dyno type for every process. So any scale-out means moving **both** `web` and `worker` to Standard (or Performance) for the window, then back. Each type change restarts those dynos.
 - **The database and Redis plans run out before the web dynos do.** Postgres `essential-0` allows **20 connections** and Redis `mini` allows **20 connections** (both measured on both apps today). Each Unicorn process holds one Postgres connection and, once it queues a job, one Redis connection. Sidekiq holds up to 5 of each, plus Sidekiq's own internal Redis connections. That limits the web tier to about **12 Unicorn processes (4 dynos × 3)** before something refuses connections. Anything bigger needs a plan change made ahead of time. Those changes are slow and manual, and cost little per month, so they belong on the owner's checklist, not in automation.
 - **The headliner countdown (PR #398) creates a synchronized spike.** At zero, every open tab refetches `GET /api/v1/races` in the same second, with no jitter, then again after 5, 10 and 20 s and every 30 s after that (the backoff from the PR #398 review fixes) until the server reports the race open. With 2,000 tabs that's about 80 Unicorn-seconds of work arriving at once. Today's 3 processes would need roughly 27 s to clear it, close to the router's 30 s H12 limit. Adding jitter and caching that one response would cut the load more cheaply than any number of dynos.
-- **Recommended approach:** an in-app reconciler that checks every minute. It computes the desired formation from the races (featured race first) and applies it through a small `Scaling::Adapter` (Heroku first). It always returns the app to the baseline outside a window. It runs from two independent places (sidekiq-cron on the worker, plus Heroku Scheduler in a one-off dyno), under hard caps, a dry-run mode, a pause switch that needs no restart, and a Rollbar audit trail. Reactive autoscaling (Judoscale) is an optional second layer once the scheduled floor works.
+- **Recommended approach (deferred on 2026-12-12; see the first bullet):** an in-app reconciler that checks every minute. It computes the desired formation from the races (featured race first) and applies it through a small `Scaling::Adapter` (Heroku first). It always returns the app to the baseline outside a window. It runs from two independent places (sidekiq-cron on the worker, plus Heroku Scheduler in a one-off dyno), under hard caps, a dry-run mode, a pause switch that needs no restart, and a Rollbar audit trail. Reactive autoscaling (Judoscale) is an optional second layer once the scheduled floor works.
 - **Rough cost for one 2.5-hour window: under $1 to about $3 of dyno time.** The real money risk is forgetting to scale down: about $75–$750 a month depending on the profile. That's what the always-on return to baseline is for. Heroku has no native spending cap that I could find.
-- **Owner decisions** are collected in section 7.6. The main ones: the dyno size and count for the headliner profile, whether to keep Standard as the permanent baseline, and the Postgres and Redis plans for registration season.
-- **Unrelated to scaling, but more likely once it's in place:** two correctness races in finalization (section 4.9), and Unicorn's 15 s timeout being shorter than the Stripe client's 80 s read timeout (section 4.8).
+- **Owner decisions** are collected in section 7.7. The main ones: the dyno size and count for the headliner profile, whether to keep Standard as the permanent baseline, and the Postgres and Redis plans for registration season.
+- **Unrelated to scaling, but more likely once it's in place:** correctness races in finalization (section 4.7; duplicate team numbers are fixed by PR #430, going over `max_teams` is now detected but still possible), and Unicorn's 15 s timeout being shorter than the Stripe client's 80 s read timeout (section 4.6; PR #434, pending merge, addresses it).
 
 ---
 
@@ -207,11 +208,14 @@ When Postgres runs out, new connections fail (`too many connections`) and reques
 - `config/unicorn.rb` sets `timeout 15`. Stripe-ruby 1.58 defaults to `open_timeout 30` and `read_timeout 80` (checked in the installed gem), with `max_network_retries 0`.
 - If a charge request takes more than 15 s, the Unicorn master SIGKILLs the process **after Stripe may have charged the card but before the payment is recorded**. That bypasses the `flag_unknown_charge_outcome` alert. The advisory lock is released when the connection drops.
 - This gets more likely when Stripe is slow or a dyno is overloaded. Possible fixes: set `Stripe.read_timeout` and `open_timeout` well below 15 s, or raise Unicorn's timeout to about 25 s, which still keeps it under the router's 30 s. Either is an initializer or config change, so ask first.
+- **Status (2026-12-12): addressed by PR #434, open, pending merge.** It sets the Stripe client to `open_timeout` 5 s, `read_timeout` 10 s and `max_network_retries` 1, raises Unicorn's `timeout` from 15 to 25 (still under the router's 30 s), and saves a `ChargeAttempt` row with an idempotency key before `Stripe::Charge.create`, so the next payment for that team and fee replays the same key and records the first charge instead of charging again. The config changes were approved by the owner in that PR. Its timeout values are a judgement call, not measured against live Stripe latency, and if every Stripe call stalls the total can still pass 25 s (the first attempt then shows an error, and the next Pay records the charge). Until it merges and deploys, production still runs `timeout 15` (`config/unicorn.rb` on `main`).
 
-### 4.7 Correctness races that more concurrency makes more likely (seen in the code, not tested)
-- `Team#finalize` checks `ready_to_finalize?` and saves. `Race#full?` counts finalized teams. **Nothing serializes finalization across teams in a race.** `ChargeTeam#waitlisted?` runs before the per-team+requirement lock. So two teams paying for the last place at the same moment can both finalize, giving `max_teams + k` teams.
-- `next_available_team_num` reads the used numbers and picks the lowest free one, and `teams.assigned_team_number` has **no unique index** (`db/schema.rb`). Concurrent finalizations can get the **same team number**.
-- More web processes means more true parallelism, so scaling up raises both risks. Possible fixes: a race-level lock around finalization (a row lock on the race, or `pg_advisory_xact_lock(race_id)`; the two-int and single-bigint advisory key spaces don't overlap in Postgres [PG advisory locks]), and a partial unique index on `(race_id, assigned_team_number)`. Not part of this topic, but worth fixing before a big launch.
+### 4.7 Correctness races that more concurrency makes more likely (read from the code, not load tested)
+Updated 2026-12-12 against `main` after PRs #430, #431 and #432 merged on 2026-12-11.
+
+- **Duplicate team numbers: fixed (PR #430).** `Team#finalize` now opens a transaction, takes `race.lock!("FOR NO KEY UPDATE")` on the race row, reloads the team, and only then calls `next_available_team_num` and saves. Two teams in one race finalize one at a time. The partial unique index `index_teams_on_race_and_team_number` on `(race_id, assigned_team_number) WHERE assigned_team_number IS NOT NULL` (`db/schema.rb`) backs it up. PR #430 added a two-thread spec that failed before the change.
+- **Going over `max_teams`: now detected, still possible.** PR #431 removed the waitlist: a full race is closed to racers, and `Payments::ChargeTeam` refuses payment (`race_full`) through `RegistrationAccess#allowed?(:pay)`. That check runs in `ChargeTeam#call` before the per-team+requirement advisory lock and outside the race row lock, and `ready_to_finalize?` doesn't look at capacity. So two teams paying for the last place at the same moment can both pass the check, both be charged and both finalize, giving `max_teams + k` teams. What changed is that it no longer goes unnoticed: after the commit, `Team#warn_if_over_limit` sends a Rollbar warning (unless staff or a Super Bonus Pass let the team in), and the staff race overview shows `Race#over_limit_by`. A Super Bonus Pass reservation (`RegistrationAccess#reserve_pass!`, PR #432) takes the same race row lock, but only on the pass path.
+- More web processes means more true parallelism, so scaling up makes the over-limit case more likely. A full fix would recheck capacity under the race row lock before charging, which holds the race lock across a Stripe call; that's a trade-off for the owner, not part of this topic.
 
 ### 4.8 What actually limits throughput during the rush, in order
 1. The Postgres and Redis **connection limits** (20/20). They cap W at about 12 no matter how much is spent on dynos.
@@ -256,13 +260,17 @@ When Postgres runs out, new connections fail (`too many connections`) and reques
 
 ## 6. Recommendation
 
-**Phase 1, before the next launch:** decide the data plans (7.6). Add the reconciler (option b) with the Heroku adapter, in `dry_run` on both apps first. Rehearse it on staging. Keep the manual runbook (section 9) as the fallback. Make the cheap load reductions (section 3) if the owner agrees.
+**Owner decision, 2026-12-12:** for this registration season, option (a) on a Standard baseline: `web` and `worker` stay on Standard-1X for the season, and web quantity is changed by hand with [`docs/runbooks/registration-season-scaling.md`](../runbooks/registration-season-scaling.md). Staying on Standard removes the Basic↔Standard restarts that made the manual approach risky, which was most of the case for automation. The reconciler below (option b) is **deferred, not rejected**: revisit it if openings become frequent enough that manual scaling is a burden, or if the runbook is missed. The phases below are the original recommendation, kept for that review.
+
+**Phase 1, before the next launch:** decide the data plans (7.7). Add the reconciler (option b) with the Heroku adapter, in `dry_run` on both apps first. Rehearse it on staging. Keep the manual runbook (section 9) as the fallback. Make the cheap load reductions (section 3) if the owner agrees.
 
 **Phase 2, optional:** if the staging load test shows demand could exceed the fixed profile, add Judoscale (White or Orange) and switch the reconciler to a "Judoscale floor" adapter for quantities (option d).
 
 ---
 
 ## 7. Design sketch
+
+**Status: deferred (owner decision, 2026-12-12).** Nothing in this section has been built. It is kept as the design to start from if the reconciler is picked up later.
 
 The approach is **desired-state reconciliation**, not "fire a scale-up job at T−30 and a scale-down job at T+120". Every minute the reconciler asks what the formation should be now, compares that with the actual formation, and patches the difference. That one loop covers late runs, missed runs, moved dates, overlapping races and the scale-down safety net.
 
@@ -532,10 +540,10 @@ Set config vars **days before** the launch. Each change creates a release and re
 
 ### 7.7 Owner decisions
 1. **Headliner profile:** dyno size and count (for example 8 × Standard-1X versus 3 × Performance-M), chosen after the staging load test. Plus a budget ceiling per launch.
-2. **Baseline tier:** stay on Basic (switching tier for each window restarts both dynos twice, and there's no preboot), or move production to **Standard-1X permanently** (+$36 a month for web and worker). That allows quantity-only changes, preboot and Judoscale.
+2. **Baseline tier:** stay on Basic (switching tier for each window restarts both dynos twice, and there's no preboot), or move production to **Standard-1X permanently** (+$36 a month for web and worker). That allows quantity-only changes, preboot and Judoscale. **Decided 2026-12-12:** Standard-1X for registration season, scaled by hand with the manual runbook; the automatic reconciler is deferred, not rejected. When the season ends, moving back to Basic is part of the runbook.
 3. **Data plans for registration season:** Postgres essential-2 ($20, in place) or standard-0 ($50, `pg:copy` with brief downtime; it isn't needed for the pooler, since that can't be used here). Redis premium-0 ($15, with persistence and HA) or premium-1 ($30). Upgrade **days** before, not inside the window.
 4. **Token ownership:** a bot account in a Heroku Team with Deploy on `dogtag` only. Who holds and rotates it.
-5. App-level load reductions (section 3) and the correctness fixes (sections 4.6 and 4.7).
+5. App-level load reductions (section 3) and the correctness fixes (sections 4.6 and 4.7). Status 2026-12-12: team numbers fixed (PR #430); over-limit detected but not prevented (4.7); the Stripe timeout fix is PR #434, pending merge.
 6. Whether to add Judoscale (a Gemfile change) and at which plan.
 7. A second SMTP sender or a transactional provider for launch day.
 8. Pausing `classy_org_member_cacher` during the window.
@@ -560,6 +568,8 @@ Data plan uplift if kept for the season (for example a month): essential-2 +$15,
 ---
 
 ## 9. Pre-launch runbook checklist
+
+This checklist assumes the reconciler. For the season the owner chose the manual path: use [`docs/runbooks/registration-season-scaling.md`](../runbooks/registration-season-scaling.md) instead.
 
 **About 6 weeks before**
 - [ ] Owner picks the profile, budget and data plans (7.7). If the expected volume could approach Stripe limits (it shouldn't), contact Stripe support at least 6 weeks ahead.
