@@ -53,6 +53,16 @@ describe Payments::StripeGateway do
       expect(charge.id).to eq("ch_1")
     end
 
+    it "sends the account's pinned API version (config/initializers/stripe.rb) as the Stripe-Version header" do
+      stub = stub_stripe(:post, "charges", { id: "ch_1", object: "charge" }) do |request|
+        request.headers["Stripe-Version"] == "2015-01-26"
+      end
+
+      gateway.create_charge({ customer: "cus_1", amount: 5000, currency: "usd" }, idempotency_key: "charge-v")
+
+      expect(stub).to have_been_requested.once
+    end
+
     it "lets a declined card through as Stripe::CardError" do
       stub_stripe(:post, "charges", error("card_error", "Your card was declined."), status: 402)
 
