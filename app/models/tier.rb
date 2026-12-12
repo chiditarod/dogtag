@@ -22,6 +22,7 @@ class Tier < ApplicationRecord
   belongs_to :requirement
 
   before_destroy :refuse_destroy_of_last_paid_price, prepend: true
+  after_commit { RaceListCache.clear }
 
   # A paid fee keeps at least one price, or its payments would have nothing to show. A list that
   # already knows whether the fee is paid and how many dated prices it has passes them in to skip the
