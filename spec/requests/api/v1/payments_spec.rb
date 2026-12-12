@@ -32,7 +32,7 @@ describe "API v1 payments", type: :request do
     end
 
     it "defaults stripe_email to the current user's email" do
-      expect(Customer).to receive(:get).with(user, token, user.email).and_call_original
+      expect(Customer).to receive(:get).with(user, token, user.email, gateway: an_instance_of(Payments::StripeGateway)).and_call_original
       post path, params: params.except(:stripe_email), as: :json
       expect(response).to have_http_status(:created)
     end

@@ -1,20 +1,24 @@
 require "spec_helper"
-require "stripe_mock"
 
+# Stripe is FakeStripeGateway (spec/support), which keeps Stripe's idempotency; what reaches Stripe on the wire is
+# in stripe_gateway_spec.rb and charge_team_network_spec.rb.
 describe Payments::ChargeTeam do
-  let(:stripe_helper) { StripeMock.create_test_helper }
+  let(:gateway) { FakeStripeGateway.new }
   let(:requirement) { FactoryBot.create(:payment_requirement_with_tier) }
   let(:team) { FactoryBot.create(:team, :with_enough_people, race: requirement.race) }
   let(:user) { team.user }
-  let(:token) { stripe_helper.generate_card_token }
-
-  before { StripeMock.start }
-  after { StripeMock.stop }
+  let(:token) { "tok_visa" }
 
   def call(overrides = {})
     described_class.call(
-      **{ user: user, team: team, requirement: requirement, stripe_token: token, stripe_email: user.email }.merge(overrides)
+      **{ user: user, team: team, requirement: requirement, stripe_token: token, stripe_email: user.email,
+          gateway: gateway }.merge(overrides)
     )
+  end
+
+  it "charges through Payments::StripeGateway unless given another gateway" do
+    expect(described_class.new(user: user, team: team, requirement: requirement, stripe_token: token,
+                               stripe_email: user.email).send(:gateway)).to be_a(Payments::StripeGateway)
   end
 
   describe ".staff_payer?" do
@@ -27,10 +31,10 @@ describe Payments::ChargeTeam do
   end
 
   it "charges the active tier amount and records a completed requirement" do
-    expect(Stripe::Charge).to receive(:create)
+    expect(gateway).to receive(:create_charge)
       .with(
         hash_including(amount: 5000, currency: "usd", metadata: hash_including("team_id" => team.id, "requirement_id" => requirement.id)),
-        { idempotency_key: a_string_starting_with("charge-") }
+        idempotency_key: a_string_starting_with("charge-")
       )
       .and_call_original
 
@@ -43,7 +47,8 @@ describe Payments::ChargeTeam do
     expect(cr.team).to eq(team)
     expect(cr.requirement).to eq(requirement)
     expect(cr.user).to eq(user)
-    expect(cr.metadata).to include("amount" => 5000, "charge_id" => a_string_starting_with("test_ch"), "customer_id" => user.reload.stripe_customer_id)
+    expect(cr.metadata).to include("amount" => 5000, "charge_id" => gateway.charge_ids.sole, "customer_id" => user.reload.stripe_customer_id)
+    expect(gateway.retrieve_customer(user.stripe_customer_id)).to have_attributes(default_source: token, email: user.email)
     expect(ChargeAttempt.count).to eq(0)
   end
 
@@ -56,7 +61,7 @@ describe Payments::ChargeTeam do
 
     expect(result.ok).to be(true)
     expect(result.completed_requirement).to be_persisted
-    expect(result.completed_requirement.reload.metadata).to include("amount" => 5000, "charge_id" => a_string_starting_with("test_ch"))
+    expect(result.completed_requirement.reload.metadata).to include("amount" => 5000, "charge_id" => gateway.charge_ids.sole)
   end
 
   it "creates a new Stripe customer when the saved one no longer exists" do
@@ -74,7 +79,7 @@ describe Payments::ChargeTeam do
   it "does not call Stripe and returns :already_paid when the requirement is already completed" do
     expect(call.ok).to be(true)
 
-    expect(Stripe::Charge).not_to receive(:create)
+    expect(gateway).not_to receive(:create_charge)
     expect(Customer).not_to receive(:get)
     result = call
 
@@ -88,7 +93,7 @@ describe Payments::ChargeTeam do
     before { requirement.race.update_column(:registration_close, 1.week.ago) }
 
     it "returns :registration_closed without calling Stripe" do
-      expect(Stripe::Charge).not_to receive(:create)
+      expect(gateway).not_to receive(:create_charge)
       expect(Customer).not_to receive(:get)
 
       result = call
@@ -113,7 +118,7 @@ describe Payments::ChargeTeam do
     let(:team) { FactoryBot.create(:team, race: requirement.race) }
 
     it "returns :roster_incomplete without calling Stripe" do
-      expect(Stripe::Charge).not_to receive(:create)
+      expect(gateway).not_to receive(:create_charge)
 
       result = call
 
@@ -133,7 +138,7 @@ describe Payments::ChargeTeam do
 
     it "returns :race_full without calling Stripe" do
       expect(requirement.race.reload).to be_full
-      expect(Stripe::Charge).not_to receive(:create)
+      expect(gateway).not_to receive(:create_charge)
       expect(Customer).not_to receive(:get)
 
       result = call
@@ -163,7 +168,7 @@ describe Payments::ChargeTeam do
 
   describe "expected_amount_cents" do
     it "returns :price_changed with the current price when it differs, without calling Stripe" do
-      expect(Stripe::Charge).not_to receive(:create)
+      expect(gateway).not_to receive(:create_charge)
       expect(Customer).not_to receive(:get)
 
       result = call(expected_amount_cents: 4000)
@@ -188,7 +193,7 @@ describe Payments::ChargeTeam do
 
   it "rejects a requirement from another race without calling Stripe" do
     other = FactoryBot.create(:payment_requirement_with_tier)
-    expect(Stripe::Charge).not_to receive(:create)
+    expect(gateway).not_to receive(:create_charge)
     expect(Customer).not_to receive(:get)
 
     result = call(requirement: other)
@@ -200,7 +205,7 @@ describe Payments::ChargeTeam do
 
   it "returns :no_active_tier without calling Stripe when no tier is active" do
     bare = FactoryBot.create(:payment_requirement, race: team.race)
-    expect(Stripe::Charge).not_to receive(:create)
+    expect(gateway).not_to receive(:create_charge)
     expect(Customer).not_to receive(:get)
 
     result = call(requirement: bare)
@@ -211,7 +216,7 @@ describe Payments::ChargeTeam do
 
   it "returns :customer_failed when no Stripe customer can be found or created" do
     allow(Customer).to receive(:get).and_return(nil)
-    expect(Stripe::Charge).not_to receive(:create)
+    expect(gateway).not_to receive(:create_charge)
 
     result = call
 
@@ -220,7 +225,7 @@ describe Payments::ChargeTeam do
   end
 
   it "returns :card_error with Stripe's message and records nothing" do
-    StripeMock.prepare_card_error(:card_declined)
+    gateway.decline_next_charge
 
     result = call
 
@@ -236,7 +241,7 @@ describe Payments::ChargeTeam do
     "a generic Stripe error" => [Stripe::StripeError.new("boom"), /error occured connecting to Stripe/]
   }.each do |name, (error, message)|
     it "returns :stripe_error for #{name}" do
-      allow(Stripe::Charge).to receive(:create).and_raise(error)
+      allow(gateway).to receive(:create_charge).and_raise(error)
 
       result = call
 
@@ -250,7 +255,7 @@ describe Payments::ChargeTeam do
     before { allow(Rails.logger).to receive(:error) }
 
     it "logs the team, requirement and user so the charge can be reconciled" do
-      allow(Stripe::Charge).to receive(:create).and_raise(Stripe::APIConnectionError.new("timed out"))
+      allow(gateway).to receive(:create_charge).and_raise(Stripe::APIConnectionError.new("timed out"))
 
       expect(call.error_code).to eq(:stripe_error)
       expect(Rails.logger).to have_received(:error)
@@ -265,7 +270,7 @@ describe Payments::ChargeTeam do
     end
 
     it "does not flag a declined card" do
-      StripeMock.prepare_card_error(:card_declined)
+      gateway.decline_next_charge
 
       expect(call.error_code).to eq(:card_error)
       expect(Rails.logger).not_to have_received(:error).with(/Charge outcome unknown/)
@@ -275,48 +280,22 @@ describe Payments::ChargeTeam do
   # The "second payment" bug: Stripe charges the card but the answer never reaches the app (a read timeout,
   # or Unicorn killing the worker mid-request), so nothing is recorded, and the racer's next Pay charged again.
   describe "when Stripe charged the card but the app never saw the answer" do
-    let(:charges_made) { [] }
-    let(:lost_answers) { [] }
-
     before { allow(Rails.logger).to receive(:error) }
 
-    # Stands in for Stripe's idempotency layer, which stripe-ruby-mock lacks: within 24 hours a request with a
-    # key Stripe has seen returns the saved answer, an error included, without running again.
-    # `lose:` raises that error to the app after the charge has run at Stripe.
-    def stripe_with_idempotency(lose: [])
-      saved = {}
-      lost_answers.concat(lose)
-      allow(Stripe::Charge).to receive(:create).and_wrap_original do |original, params, opts = {}|
-        key = opts[:idempotency_key]
-        outcome = saved[key] if key
-        unless outcome
-          outcome = begin
-            charge = original.call(params, opts)
-            charges_made << charge
-            [:ok, charge]
-          rescue Stripe::StripeError => e
-            [:error, e]
-          end
-          saved[key] = outcome if key
-        end
-        raise lost_answers.shift if lost_answers.any?
-        raise outcome.last if outcome.first == :error
-
-        outcome.last
-      end
-    end
-
-    def stripe_charges = charges_made.map(&:id)
+    # The charges Stripe made. FakeStripeGateway keeps Stripe's idempotency: within 24 hours a request with a key
+    # Stripe has seen returns the saved answer, an error included, without running again, and
+    # lose_next_answers raises an error to the app after the charge has run at Stripe.
+    def stripe_charges = gateway.charge_ids
 
     it "records the first charge on the next attempt instead of charging the card again" do
-      stripe_with_idempotency(lose: [Stripe::APIConnectionError.new("Timed out reading data from server")])
+      gateway.lose_next_answers(Stripe::APIConnectionError.new("Timed out reading data from server"))
 
       first = call
       expect(first.error_code).to eq(:stripe_error)
       expect(CompletedRequirement.count).to eq(0)
       expect(stripe_charges.size).to eq(1)
 
-      second = call(stripe_token: stripe_helper.generate_card_token)
+      second = call(stripe_token: "tok_mastercard")
 
       expect(second.ok).to be(true)
       expect(stripe_charges.size).to eq(1)
@@ -326,13 +305,13 @@ describe Payments::ChargeTeam do
 
     it "records the first charge when the worker was killed before it could save anything" do
       # SignalException is not a StandardError, so no rescue runs: like Unicorn's SIGKILL after its timeout.
-      stripe_with_idempotency(lose: [SignalException.new("KILL")])
+      gateway.lose_next_answers(SignalException.new("KILL"))
 
       expect { call }.to raise_error(SignalException)
       expect(stripe_charges.size).to eq(1)
       expect(CompletedRequirement.count).to eq(0)
 
-      result = call(stripe_token: stripe_helper.generate_card_token)
+      result = call(stripe_token: "tok_mastercard")
 
       expect(result.ok).to be(true)
       expect(stripe_charges.size).to eq(1)
@@ -340,7 +319,7 @@ describe Payments::ChargeTeam do
     end
 
     it "records the earlier charge for the payer who made it when someone else tries next" do
-      stripe_with_idempotency(lose: [Stripe::APIConnectionError.new("timed out")])
+      gateway.lose_next_answers(Stripe::APIConnectionError.new("timed out"))
       expect(call.error_code).to eq(:stripe_error)
 
       operator = FactoryBot.create(:operator_user)
@@ -353,22 +332,22 @@ describe Payments::ChargeTeam do
     end
 
     it "records the earlier charge even after registration has closed" do
-      stripe_with_idempotency(lose: [Stripe::APIConnectionError.new("timed out")])
+      gateway.lose_next_answers(Stripe::APIConnectionError.new("timed out"))
       expect(call.error_code).to eq(:stripe_error)
       requirement.race.update_column(:registration_close, 1.minute.ago)
 
-      result = call(stripe_token: stripe_helper.generate_card_token)
+      result = call(stripe_token: "tok_mastercard")
 
       expect(result.ok).to be(true)
       expect(stripe_charges.size).to eq(1)
     end
 
     it "records the earlier charge at the price it was made, even if the price changed since" do
-      stripe_with_idempotency(lose: [Stripe::APIConnectionError.new("timed out")])
+      gateway.lose_next_answers(Stripe::APIConnectionError.new("timed out"))
       expect(call.error_code).to eq(:stripe_error)
       requirement.tiers.first.update_column(:price, 6000)
 
-      result = call(stripe_token: stripe_helper.generate_card_token, expected_amount_cents: 6000)
+      result = call(stripe_token: "tok_mastercard", expected_amount_cents: 6000)
 
       expect(result.ok).to be(true)
       expect(stripe_charges.size).to eq(1)
@@ -376,21 +355,20 @@ describe Payments::ChargeTeam do
     end
 
     it "keeps answering :stripe_error, without charging, while Stripe stays unreachable" do
-      stripe_with_idempotency(lose: Array.new(3) { Stripe::APIConnectionError.new("timed out") })
+      gateway.lose_next_answers(*Array.new(3) { Stripe::APIConnectionError.new("timed out") })
 
-      3.times { expect(call(stripe_token: stripe_helper.generate_card_token).error_code).to eq(:stripe_error) }
+      3.times { expect(call(stripe_token: "tok_mastercard").error_code).to eq(:stripe_error) }
 
       expect(stripe_charges.size).to eq(1)
-      expect(call(stripe_token: stripe_helper.generate_card_token).ok).to be(true)
+      expect(call(stripe_token: "tok_mastercard").ok).to be(true)
       expect(stripe_charges.size).to eq(1)
     end
 
     it "charges a new card after the earlier attempt was declined (the saved decline is not a dead end)" do
-      StripeMock.prepare_card_error(:card_declined)
-      stripe_with_idempotency
+      gateway.decline_next_charge
       expect(call.error_code).to eq(:card_error)
 
-      result = call(stripe_token: stripe_helper.generate_card_token)
+      result = call(stripe_token: "tok_mastercard")
 
       expect(result.ok).to be(true)
       expect(stripe_charges.size).to eq(1)
@@ -398,27 +376,29 @@ describe Payments::ChargeTeam do
     end
 
     it "replays the first request's key and parameters, and keeps the attempt until the charge is recorded" do
-      stripe_with_idempotency(lose: [Stripe::APIConnectionError.new("timed out")])
+      allow(gateway).to receive(:create_charge).and_call_original
+      gateway.lose_next_answers(Stripe::APIConnectionError.new("timed out"))
       expect(call.error_code).to eq(:stripe_error)
       attempt = ChargeAttempt.find_by!(team: team, requirement: requirement)
       expect(attempt.user).to eq(user)
       expect(Rails.logger).to have_received(:error).with(/Charge outcome unknown.*Paying again records the charge/)
 
       expect(Customer).not_to receive(:get)
-      expect(call(stripe_token: stripe_helper.generate_card_token).ok).to be(true)
+      expect(call(stripe_token: "tok_mastercard").ok).to be(true)
 
-      expect(Stripe::Charge).to have_received(:create).with(attempt.charge_params, { idempotency_key: attempt.idempotency_key }).twice
+      expect(gateway).to have_received(:create_charge).with(attempt.charge_params, idempotency_key: attempt.idempotency_key).twice
+      expect(gateway.charge_ids.size).to eq(1)
       expect(ChargeAttempt.count).to eq(0)
     end
 
     it "keeps the attempt and alerts when Stripe refuses the replay (idempotency_error)" do
-      stripe_with_idempotency(lose: [Stripe::APIConnectionError.new("timed out")])
+      gateway.lose_next_answers(Stripe::APIConnectionError.new("timed out"))
       expect(call.error_code).to eq(:stripe_error)
       error = Stripe::InvalidRequestError.new("Keys for idempotent requests can only be used with the same parameters", nil, 400,
                                               nil, { error: { type: "idempotency_error" } })
-      allow(Stripe::Charge).to receive(:create).and_raise(error)
+      allow(gateway).to receive(:create_charge).and_raise(error)
 
-      result = call(stripe_token: stripe_helper.generate_card_token)
+      result = call(stripe_token: "tok_mastercard")
 
       expect(result.error_code).to eq(:stripe_error)
       expect(ChargeAttempt.count).to eq(1)
@@ -427,13 +407,13 @@ describe Payments::ChargeTeam do
 
     describe "an attempt older than Stripe keeps idempotency keys" do
       before do
-        stripe_with_idempotency(lose: [Stripe::APIConnectionError.new("timed out")])
+        gateway.lose_next_answers(Stripe::APIConnectionError.new("timed out"))
         expect(call.error_code).to eq(:stripe_error)
         ChargeAttempt.update_all(created_at: 2.days.ago)
       end
 
       it "finds the earlier charge at Stripe and records it without charging again" do
-        result = call(stripe_token: stripe_helper.generate_card_token)
+        result = call(stripe_token: "tok_mastercard")
 
         expect(result.ok).to be(true)
         expect(stripe_charges.size).to eq(1)
@@ -442,10 +422,24 @@ describe Payments::ChargeTeam do
       end
 
       it "charges afresh when Stripe has no unrecorded charge for this payment" do
-        allow(Stripe::Charge).to receive(:list).and_return(Stripe::ListObject.construct_from(data: [], has_more: false))
+        allow(gateway).to receive(:charges_since).and_return([].each)
 
-        result = call(stripe_token: stripe_helper.generate_card_token)
+        result = call(stripe_token: "tok_mastercard")
 
+        expect(result.ok).to be(true)
+        expect(stripe_charges.size).to eq(2)
+        expect(result.completed_requirement.charge_id).to eq(stripe_charges.last)
+      end
+
+      it "looks only at the customer's charges since the attempt, and not at a refunded one" do
+        allow(gateway).to receive(:charges_since).and_call_original
+        gateway.refund_outside(stripe_charges.first)
+        attempt = ChargeAttempt.sole
+
+        result = call(stripe_token: "tok_mastercard")
+
+        expect(gateway).to have_received(:charges_since)
+          .with(customer: attempt.customer_id, created_gte: (attempt.created_at - 5.minutes).to_i)
         expect(result.ok).to be(true)
         expect(stripe_charges.size).to eq(2)
         expect(result.completed_requirement.charge_id).to eq(stripe_charges.last)
@@ -453,7 +447,6 @@ describe Payments::ChargeTeam do
     end
 
     it "drops an attempt left over once the fee is paid, with an alert, so a later payment does not replay it" do
-      stripe_with_idempotency
       expect(call.ok).to be(true)
       ChargeAttempt.create!(team: team, requirement: requirement, user: user, idempotency_key: "charge-left", stripe_params: "{}")
 
@@ -474,11 +467,10 @@ describe Payments::ChargeTeam do
     end
 
     it "charges again after a refunded payment was reopened" do
-      stripe_with_idempotency
       first = call.completed_requirement
       first.update_columns(refunded_at: Time.current, reopened_at: Time.current)
 
-      result = call(stripe_token: stripe_helper.generate_card_token)
+      result = call(stripe_token: "tok_mastercard")
 
       expect(result.ok).to be(true)
       expect(stripe_charges.size).to eq(2)
@@ -487,7 +479,7 @@ describe Payments::ChargeTeam do
   end
 
   it "returns :unexpected for any other error" do
-    allow(Stripe::Charge).to receive(:create).and_raise("kaboom")
+    allow(gateway).to receive(:create_charge).and_raise("kaboom")
 
     result = call
 
@@ -505,7 +497,7 @@ describe Payments::ChargeTeam do
       expect(result.ok).to be(false)
       expect(result.error_code).to eq(:duplicate_charge)
       expect(result.message).to eq(I18n.t("charges.duplicate_charge"))
-      expect(Rails.logger).to have_received(:error).with(/duplicate charge.*test_ch/i)
+      expect(Rails.logger).to have_received(:error).with(/Duplicate charge #{gateway.charge_ids.sole} /)
     end
 
     it "returns :duplicate_charge when a concurrent request recorded the requirement first" do
@@ -517,7 +509,7 @@ describe Payments::ChargeTeam do
 
       expect(result.error_code).to eq(:duplicate_charge)
       expect(result.message).to eq(I18n.t("charges.duplicate_charge"))
-      expect(Rails.logger).to have_received(:error).with(/duplicate charge.*test_ch/i)
+      expect(Rails.logger).to have_received(:error).with(/Duplicate charge #{gateway.charge_ids.sole} /)
     end
 
     it "returns :unexpected and logs the charge id when the record is not saved for another reason" do
@@ -527,7 +519,7 @@ describe Payments::ChargeTeam do
       result = call
 
       expect(result.error_code).to eq(:unexpected)
-      expect(Rails.logger).to have_received(:error).with(/charged but not recorded.*test_ch/i)
+      expect(Rails.logger).to have_received(:error).with(/Charged but not recorded: charge #{gateway.charge_ids.sole} /)
     end
   end
 
@@ -541,7 +533,7 @@ describe Payments::ChargeTeam do
       expect(result.ok).to be(true)
       expect(result.completed_requirement).to eq(CompletedRequirement.find_by!(team: team, requirement: requirement))
       expect(CompletedRequirement.count).to eq(1)
-      expect(Rails.logger).to have_received(:error).with(/charge test_ch\w* was recorded.*redis down/i)
+      expect(Rails.logger).to have_received(:error).with(/Charge #{gateway.charge_ids.sole} was recorded.*redis down/)
       expect(Rails.logger).not_to have_received(:error).with(/refund/i)
     end
   end
@@ -550,7 +542,7 @@ describe Payments::ChargeTeam do
     it "returns :not_payable for a plain requirement without touching Stripe" do
       plain = FactoryBot.create(:requirement, race: team.race)
       expect(Customer).not_to receive(:get)
-      expect(Stripe::Charge).not_to receive(:create)
+      expect(gateway).not_to receive(:create_charge)
 
       result = call(requirement: plain)
 
@@ -562,7 +554,7 @@ describe Payments::ChargeTeam do
       mock = MockPaymentRequirement.create!(name: "Mock", race: team.race)
       FactoryBot.create(:tier, requirement_id: mock.id)
       expect(Customer).not_to receive(:get)
-      expect(Stripe::Charge).not_to receive(:create)
+      expect(gateway).not_to receive(:create_charge)
 
       expect(call(requirement: mock).error_code).to eq(:not_payable)
     end
@@ -575,7 +567,7 @@ describe Payments::ChargeTeam do
       begin
         expect(other.exec("SELECT pg_try_advisory_lock(#{team.id}, #{requirement.id})").getvalue(0, 0)).to eq("t")
         expect(Customer).not_to receive(:get)
-        expect(Stripe::Charge).not_to receive(:create)
+        expect(gateway).not_to receive(:create_charge)
 
         result = call
 
@@ -618,7 +610,7 @@ describe Payments::ChargeTeam do
     end
 
     it "releases the lock after a failed charge" do
-      StripeMock.prepare_card_error(:card_declined)
+      gateway.decline_next_charge
       expect(call.error_code).to eq(:card_error)
 
       other = PG.connect(ActiveRecord::Base.connection.raw_connection.conninfo_hash.compact)

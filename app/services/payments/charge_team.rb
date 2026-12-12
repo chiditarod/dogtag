@@ -17,8 +17,10 @@ module Payments
     # Admins and operators may take payment when a racer could not (closed, full, short roster).
     def self.staff_payer?(user) = user.is_any_of?(:admin, :operator)
 
-    def initialize(user:, team:, requirement:, stripe_token:, stripe_email:, expected_amount_cents: nil)
+    def initialize(user:, team:, requirement:, stripe_token:, stripe_email:, expected_amount_cents: nil,
+                   gateway: Payments::StripeGateway.new)
       @user = user
+      @gateway = gateway
       @expected_amount_cents = expected_amount_cents
       @team = team
       @requirement = requirement
@@ -53,7 +55,7 @@ module Payments
 
     private
 
-    attr_reader :user, :team, :requirement, :stripe_token, :stripe_email, :expected_amount_cents
+    attr_reader :user, :team, :requirement, :stripe_token, :stripe_email, :expected_amount_cents, :gateway
 
     # Only real payment requirements are charged; mock requirements never reach Stripe.
     def chargeable?
@@ -151,8 +153,7 @@ module Payments
     def find_unrecorded_charge(attempt)
       recorded = team.all_completed_requirements.where(requirement:).map(&:charge_id)
       since = (attempt.created_at - 5.minutes).to_i
-      charges = Stripe::Charge.list(customer: attempt.customer_id, created: { gte: since }, limit: 100)
-      charges.auto_paging_each.find do |charge|
+      gateway.charges_since(customer: attempt.customer_id, created_gte: since).find do |charge|
         charge.paid && !charge.refunded && recorded.exclude?(charge.id) && for_this_payment?(charge)
       end
     end
@@ -168,7 +169,7 @@ module Payments
       return failure(:price_changed, I18n.t("charges.price_changed", amount: format_cents(amount))) if price_changed?(amount)
       return refused_payment unless pass_reserved?
 
-      customer = Customer.get(user, stripe_token, stripe_email)
+      customer = Customer.get(user, stripe_token, stripe_email, gateway: gateway)
       unless customer
         Rails.logger.error "Unable to create/retrieve customer from Stripe, User ID: #{user.id}"
         return failure(:customer_failed)
@@ -193,7 +194,7 @@ module Payments
     # (another card). Any other error leaves the outcome unknown and the attempt in place.
     def send_charge(attempt)
       @charge_attempted = true
-      Stripe::Charge.create(attempt.charge_params, idempotency_key: attempt.idempotency_key)
+      gateway.create_charge(attempt.charge_params, idempotency_key: attempt.idempotency_key)
     rescue Stripe::CardError, Stripe::InvalidRequestError => e
       raise if idempotency_error?(e)
 
@@ -259,7 +260,7 @@ module Payments
       nil
     end
 
-    # A timeout or connection error during Stripe::Charge.create does not tell us whether the card was
+    # A timeout or connection error while creating the charge does not tell us whether the card was
     # charged. The charge attempt stays, so the next payment for this team and fee replays its idempotency
     # key and records the charge if there was one; until then, log enough to reconcile in Stripe.
     def flag_unknown_charge_outcome(exception)
