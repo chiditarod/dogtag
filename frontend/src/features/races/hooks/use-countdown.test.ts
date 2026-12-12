@@ -74,24 +74,26 @@ describe('useCountdown', () => {
     expect(result.current).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 0, done: true });
   });
 
-  it('calls onZero at zero, then after 5, 10 and 20 seconds, then every 30 seconds', () => {
-    const onZero = vi.fn();
-    renderHook(() => useCountdown(target(2 * SECOND), { onZero }));
-    expect(onZero).not.toHaveBeenCalled();
-
+  const advance = (ms: number) =>
     act(() => {
-      vi.advanceTimersByTime(2 * SECOND);
+      vi.advanceTimersByTime(ms);
     });
+  // The middle of every jitter range: the first call 1.5 s after zero, retries on their base delays.
+  const middle = () => 0.5;
+
+  it('calls onZero shortly after zero, then after 5, 10 and 20 seconds, then every 30 seconds', () => {
+    const onZero = vi.fn();
+    renderHook(() => useCountdown(target(2 * SECOND), { onZero, random: middle }));
+    advance(2 * SECOND);
+    advance(1499);
+    expect(onZero).not.toHaveBeenCalled();
+    advance(1);
     expect(onZero).toHaveBeenCalledTimes(1);
 
     const callsAfter = (ms: number) => {
-      act(() => {
-        vi.advanceTimersByTime(ms - 1);
-      });
+      advance(ms - 1);
       const before = onZero.mock.calls.length;
-      act(() => {
-        vi.advanceTimersByTime(1);
-      });
+      advance(1);
       return [before, onZero.mock.calls.length];
     };
     expect(callsAfter(5 * SECOND)).toEqual([1, 2]);
@@ -101,29 +103,45 @@ describe('useCountdown', () => {
     expect(callsAfter(30 * SECOND)).toEqual([5, 6]);
   });
 
+  it('spreads the calls of tabs that reach zero together over the jitter range', () => {
+    const callTimes = (random: () => number) => {
+      const mounted = Date.now();
+      const calls: number[] = [];
+      const onZero = () => calls.push(Date.now() - mounted);
+      const iso = new Date(mounted + SECOND).toISOString();
+      const { unmount } = renderHook(() => useCountdown(iso, { onZero, random }));
+      advance(SECOND);
+      advance(15 * SECOND);
+      unmount();
+      return calls;
+    };
+    // The earliest tab asks at zero, then 3.75 and 7.5 s later; the latest 3 s after zero, then
+    // 6.25 s later. Out-of-range values from the random source are clamped.
+    expect(callTimes(() => 0)).toEqual([SECOND, 4750, 12_250]);
+    expect(callTimes(() => 1)).toEqual([4 * SECOND, 10_250]);
+    expect(callTimes(() => 7)).toEqual(callTimes(() => 1));
+    expect(callTimes(() => Number.NaN)).toEqual(callTimes(() => 0));
+  });
+
   it('stops calling onZero once the target moves into the future', () => {
     const onZero = vi.fn();
-    const { rerender } = renderHook(({ iso }) => useCountdown(iso, { onZero }), {
+    const { rerender } = renderHook(({ iso }) => useCountdown(iso, { onZero, random: () => 0 }), {
       initialProps: { iso: target(SECOND) },
     });
-    act(() => {
-      vi.advanceTimersByTime(SECOND);
-    });
+    advance(SECOND);
+    advance(0);
     expect(onZero).toHaveBeenCalledTimes(1);
 
     rerender({ iso: target(DAY) });
-    act(() => {
-      vi.advanceTimersByTime(30 * SECOND);
-    });
+    advance(30 * SECOND);
     expect(onZero).toHaveBeenCalledTimes(1);
   });
 
   it('clears its timers on unmount', () => {
     const onZero = vi.fn();
-    const { unmount } = renderHook(() => useCountdown(target(SECOND), { onZero }));
-    act(() => {
-      vi.advanceTimersByTime(SECOND);
-    });
+    const { unmount } = renderHook(() => useCountdown(target(SECOND), { onZero, random: () => 0 }));
+    advance(SECOND);
+    advance(0);
     unmount();
 
     vi.advanceTimersByTime(30 * SECOND);

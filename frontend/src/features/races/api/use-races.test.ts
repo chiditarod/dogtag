@@ -16,10 +16,22 @@ describe('racesRefetchInterval', () => {
   });
 
   it('polls rarely further out, timed to start the 30-second polling on time', () => {
-    expect(racesRefetchInterval(heroOpeningIn(3 * 24 * 60 * MINUTE), now)).toBe(HERO_FAR_POLL_MS);
-    expect(racesRefetchInterval(heroOpeningIn(20 * MINUTE), now)).toBe(5 * MINUTE);
+    expect(racesRefetchInterval(heroOpeningIn(3 * 24 * 60 * MINUTE), now, 0)).toBe(HERO_FAR_POLL_MS);
+    expect(racesRefetchInterval(heroOpeningIn(20 * MINUTE), now, 0)).toBe(5 * MINUTE);
     // Never more often than every 30 seconds, even just before the window.
-    expect(racesRefetchInterval(heroOpeningIn(15 * MINUTE + 10_000), now)).toBe(HERO_POLL_MS);
+    expect(racesRefetchInterval(heroOpeningIn(15 * MINUTE + 10_000), now, 0)).toBe(HERO_POLL_MS);
+  });
+
+  it("starts this tab's 30-second polling up to 30 seconds early, so tabs do not poll in step", () => {
+    // Every tab that was open 20 minutes out lands on its own moment in the 30 seconds before the window.
+    expect(racesRefetchInterval(heroOpeningIn(20 * MINUTE), now, 0)).toBe(5 * MINUTE);
+    expect(racesRefetchInterval(heroOpeningIn(20 * MINUTE), now, 12_345)).toBe(5 * MINUTE - 12_345);
+    expect(racesRefetchInterval(heroOpeningIn(20 * MINUTE), now, HERO_POLL_MS - 1)).toBe(5 * MINUTE - HERO_POLL_MS + 1);
+    // The default offset is fixed for the page load and inside the 30 seconds.
+    const first = racesRefetchInterval(heroOpeningIn(20 * MINUTE), now) as number;
+    expect(racesRefetchInterval(heroOpeningIn(20 * MINUTE), now)).toBe(first);
+    expect(first).toBeGreaterThan(5 * MINUTE - HERO_POLL_MS);
+    expect(first).toBeLessThanOrEqual(5 * MINUTE);
   });
 
   it('does not poll once the headliner is open, or with no headliner, or before the first response', () => {

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { racesQueryKey } from '@/features/races/api/use-races';
+import { FIRST_CALL_JITTER_MS } from '@/features/races/hooks/use-countdown';
 import { buildRace } from '@/test/fixtures';
 import { CountdownChip, compactCountdown, spokenCountdown } from './countdown-chip';
 
@@ -67,6 +68,9 @@ describe('CountdownChip', () => {
 
     act(() => {
       vi.advanceTimersByTime(2000);
+    });
+    act(() => {
+      vi.advanceTimersByTime(FIRST_CALL_JITTER_MS);
     });
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: racesQueryKey }, { cancelRefetch: false });
