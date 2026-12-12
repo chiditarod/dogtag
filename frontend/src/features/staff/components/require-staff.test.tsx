@@ -26,7 +26,7 @@ describe('staff routes', () => {
     expect(await screen.findByRole('heading', { name: t('staff.payments.heading') })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: t('staff.nav') });
     expect(nav).toHaveTextContent(t('staff.nav.payments'));
-    expect(screen.getByRole('link', { name: t('staff.nav.legacy') })).toHaveAttribute('href', '/users');
+    expect(within(nav).queryByRole('link', { name: /legacy/i })).not.toBeInTheDocument();
   });
 
   it('logged out is sent to login with the return path', async () => {

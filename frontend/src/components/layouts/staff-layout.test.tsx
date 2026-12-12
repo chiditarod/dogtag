@@ -43,7 +43,6 @@ describe('StaffLayout', () => {
       t('staff.nav.users'),
       t('staff.nav.emails'),
       t('staff.nav.payments'),
-      t('staff.nav.legacy'),
     ]);
     expect(within(nav).getByRole('link', { name: t('staff.nav.races') })).toHaveAttribute(
       'href',

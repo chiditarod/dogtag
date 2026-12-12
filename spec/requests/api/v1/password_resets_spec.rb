@@ -94,14 +94,15 @@ describe "API v1 password resets", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it "keeps the token valid after an authenticated legacy page request" do
+    it "keeps the token valid after an authenticated page request" do
       admin = FactoryBot.create(:admin_user)
       api_login(admin)
       admin.reset_perishable_token!
       token = admin.perishable_token
 
-      get "/users"
-      expect(response).to have_http_status(:ok)
+      # The 404 page reads the session (for its nav) through ApplicationController.
+      get "/no-such-page"
+      expect(response).to have_http_status(:not_found)
       get "/api/v1/password_resets/#{token}"
       expect(response).to have_http_status(:ok)
     end

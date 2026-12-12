@@ -26,9 +26,6 @@ export function StaffLayout() {
                 {t(item.labelKey)}
               </NavLink>
             ))}
-            <a href="/users" className={navLink}>
-              {t('staff.nav.legacy')}
-            </a>
           </nav>
         )}
       </SiteHeader>

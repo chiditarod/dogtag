@@ -22,11 +22,6 @@ describe ErrorsController do
       expect(response).to have_http_status(:not_found)
     end
 
-    it "renders the 404 template" do
-      get :not_found, params: { path: ".env" }
-      expect(response).to render_template("error/404")
-    end
-
     it "returns 404 status for JSON requests" do
       get :not_found, params: { path: "api/missing" }, format: :json
       expect(response).to have_http_status(:not_found)

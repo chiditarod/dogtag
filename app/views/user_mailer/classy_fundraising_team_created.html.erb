@@ -1,66 +1,91 @@
-%html
-  %head
-    %meta{"http-equiv" => "Content-Type", :content => "text/html; charset=utf-8"}
-  %body
-    %h1 dogtag
-    %h4
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  </head>
+  <body>
+    <h1>dogtag</h1>
+    <h4>
       Good news!  Your team fundraising page has been successfully created and pre-populated with
       your team details on the Classy fundraising platform. While fundraising is not required to participate in CHIditarod, it's the
       epicness of our teams and their fundraising powers that give CHIditarod such a powerful impact
       fighting hunger in Chicago.  We hope you will join us on this quest!
+    </h4>
 
-    %p
+    <p>
       If you don't have a Classy account yet, you should see a
       "Claim Your Account" email from Classy in your inbox. Please open that email and follow the instructions
       to setup your Classy account, which will give you access to your fundraising page.
       If you were already a Classy user, simply go to
-      %a{:href=>"http://classy.org"}
+      <a href="http://classy.org">
         http://classy.org
+      </a>
       and login.
+    </p>
 
-    %p
+    <p>
       Once you have logged in, you have 2 missions:
 
-      %ol
-        %li
-          %h3
+      <ol>
+        <li>
+          <h3>
             Create a Classy fundraising page
-          %p
+          </h3>
+          <p>
             Visit the
-            %a{:href => "https://www.chiditarod.org/fundraising/fundraising-setup-for-racers/"}
+            <a href="https://www.chiditarod.org/fundraising/fundraising-setup-for-racers/">
               Fundraising Setup page
+            </a>
             on our website for instructions.
+          </p>
+        </li>
 
-        %li
-          %h3
+        <li>
+          <h3>
             Customize your Classy fundraising team
-          %p
+          </h3>
+          <p>
             Your
-            %a{:href=>"https://www.classy.org/team/#{@team.classy_id}?campaignId=#{@team.race.classy_campaign_id}"}
+            <a href="https://www.classy.org/team/<%= @team.classy_id %>?campaignId=<%= @team.race.classy_campaign_id %>">
               fundraising team
+            </a>
             is listed on your profile page.
             This is your Classy Team fundraising profile. There are many ways to customize your team profile.
             You can (and probably should) invite your teammates to join your team
             and help fundraise with their own fundraising pages. All they need to do is visit your Team page and click "Join Team".
             Your team page will calculate how much your team has raised in total.  Complete with your fellow teams for
             Most Epic Fundraiser and show the world via the leaderboard!
+          </p>
 
-          %ul
-            %li
-              %a{:href=>"https://www.classy.org/team/#{@team.classy_id}"}
+          <ul>
+            <li>
+              <a href="https://www.classy.org/team/<%= @team.classy_id %>">
                 Your Team Page
-            %li
-              %a{:href=> "https://www.chiditarod.org/fundraising/fundraising-setup-for-racers/"}
+              </a>
+            </li>
+            <li>
+              <a href="https://www.chiditarod.org/fundraising/fundraising-setup-for-racers/">
                 Fundraising Set Up Instructions
+              </a>
+            </li>
+          </ul>
+        </li>
+      </ol>
+    </p>
 
-    %p
+    <p>
       Please try claiming your Classy account and rock that fundraiser!  If you have issues, questions, or concerns,
       we are here to help.. please email us at
-      %a{:href=>"mailto:fundraising@chiditarod.org"}
+      <a href="mailto:fundraising@chiditarod.org">
         fundraising@chiditarod.org
+      </a>
+    </p>
 
-    %p
+    <p>
       xoxo,
-      %br
-      %a{:href=>"mailto:dogtag@chiditarod.org"}
+      <br>
+      <a href="mailto:dogtag@chiditarod.org">
         dogtag bot
+      </a>
+    </p>
+  </body>
+</html>

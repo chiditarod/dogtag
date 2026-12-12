@@ -31,7 +31,6 @@ export const en = {
   'staff.nav.users': 'Users',
   'staff.nav.emails': 'Emails',
   'staff.nav.payments': 'Payments',
-  'staff.nav.legacy': 'Legacy admin',
   'staff.races.heading': 'Races',
   'staff.races.new': 'New race',
   'staff.races.list': 'Races',

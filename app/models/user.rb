@@ -34,8 +34,6 @@ class User < ApplicationRecord
 
   default_scope ->{ order(:last_name) }
 
-  paginates_per 35
-
   # authlogic
   acts_as_authentic do |c|
     c.login_field = :email

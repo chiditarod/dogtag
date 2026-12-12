@@ -12,7 +12,7 @@ type ButtonLinkProps = { variant?: Variant; className?: string } & (
 
 /**
  * A link that looks like a `Button`. Pass `to` for a route inside the SPA, or `href` for a plain anchor
- * (legacy pages, API downloads, mailto), which the router must not handle.
+ * (API downloads, mailto), which the router must not handle.
  */
 export function ButtonLink({ variant = 'primary', className = '', ...props }: ButtonLinkProps) {
   const classes = buttonClasses(variant, className);
