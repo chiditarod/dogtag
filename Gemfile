@@ -25,9 +25,6 @@ gem 'pg'
 gem 'json-schema'
 gem 'csv' # Required as bundled gem in Ruby 3.4+
 
-# google analytics
-gem 'rack-tracker'
-
 # pub/sub
 gem 'wisper-activerecord'
 
