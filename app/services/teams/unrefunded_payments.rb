@@ -13,5 +13,10 @@ module Teams
       rows = rows.select("completed_requirements.*", "#{status} AS payment_status")
       rows.includes(:requirement).order(:id).group_by(&:team_id)
     end
+
+    # What a payment took, in cents: the column, else the legacy metadata amount (0 when neither is there).
+    def self.amount_cents(payment)
+      (payment.amount_cents || (payment.metadata.is_a?(Hash) ? payment.metadata["amount"] : nil)).to_i
+    end
   end
 end

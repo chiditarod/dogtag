@@ -42,7 +42,7 @@ describe "API v1 registrations", type: :request do
     expect(ids(json["registering"])).to eq([started.id])
     expect(json["finalized"] + json["registering"]).to all(include("staff" => nil))
     expect(json["emails"]).to be_nil
-    expect(json["viewer"]).to eq("staff" => false, "can_email" => false)
+    expect(json["viewer"]).to eq("staff" => false, "can_email" => false, "can_force_destroy" => false)
     expect(json["registering"].first["description"]).to be_nil
     expect(json["race"]).to eq(
       "id" => race.id, "name" => race.name, "time_zone" => "America/Chicago", "max_teams" => 10,
@@ -150,7 +150,79 @@ describe "API v1 registrations", type: :request do
     expect(json["registering"].first["staff"]).to include("assigned_team_number" => nil, "payments_paid" => 0, "new_team" => nil)
     expect(json["registering"].first["id"]).to eq(other.id)
     expect(json["emails"]).to be_nil
-    expect(json["viewer"]).to eq("staff" => true, "can_email" => false)
+    expect(json["viewer"]).to eq("staff" => true, "can_email" => false, "can_force_destroy" => false)
+    expect(row["staff"]["unrefunded_payments"]).to eq([])
+    expect(row["staff"]).to include("payment_rows" => 2, "finalized" => true, "racers" => 0)
+  end
+
+  describe "unrefunded payments for staff" do
+    let!(:fee) { FactoryBot.create(:payment_requirement_with_tier, race: race, name: "Cart Deposit") }
+    let(:paid_at) { ActiveSupport::TimeZone["Pacific/Auckland"].local(2026, 12, 9, 12) }
+
+    def pay(team, attrs = {})
+      FactoryBot.create(:completed_requirement, { requirement: fee, team: team, charge_id: "ch_#{SecureRandom.hex(6)}",
+                                                  amount_cents: 7500 }.merge(attrs))
+    end
+
+    def team_row(id) = (json["finalized"] + json["registering"]).find { |row| row["id"] == id }
+
+    it "gives an admin each unrefunded payment, the history count, finalized and racers" do
+      api_login(FactoryBot.create(:admin_user))
+      paid = finalized_team
+      FactoryBot.create_list(:person, 2, team: paid)
+      payment = pay(paid, created_at: paid_at)
+      refunded = FactoryBot.create(:team, race: race)
+      pay(refunded, refunded_at: Time.utc(2026, 12, 10))
+      pay(refunded, reopened_at: Time.utc(2026, 12, 11), refunded_at: Time.utc(2026, 12, 10))
+
+      get path
+
+      staff = team_row(paid.id)["staff"]
+      expect(staff["unrefunded_payments"].size).to eq(1)
+      line = staff["unrefunded_payments"].first
+      expect(line).to include("amount_cents" => 7500, "fee_name" => "Cart Deposit", "status" => "paid",
+                              "payments_path" => "/staff/payments?race_id=#{race.id}&team_id=#{paid.id}&status=paid")
+      expect(Time.zone.parse(line["paid_at"])).to be_within(1.second).of(payment.created_at)
+      expect(staff).to include("payment_rows" => 1, "finalized" => true, "racers" => 2)
+      refunded_staff = team_row(refunded.id)["staff"]
+      expect(refunded_staff["unrefunded_payments"]).to eq([])
+      expect(refunded_staff).to include("payment_rows" => 2, "finalized" => false, "racers" => 0)
+      expect(json["viewer"]["can_force_destroy"]).to be(true)
+    end
+
+    it "reports a queued refund as refunding" do
+      api_login(FactoryBot.create(:admin_user))
+      team = FactoryBot.create(:team, race: race)
+      queued = pay(team)
+      FactoryBot.create(:refund_batch_item, completed_requirement: queued, status: "queued")
+
+      get path
+
+      expect(team_row(team.id)["staff"]["unrefunded_payments"].first).to include("status" => "refunding")
+    end
+
+    it "shows operators and refunders the payments but not the force-delete flag" do
+      team = FactoryBot.create(:team, race: race)
+      pay(team)
+      %i[operator_user refunder_user].each do |role|
+        api_login(FactoryBot.create(role))
+
+        get path
+
+        expect(team_row(team.id)["staff"]["unrefunded_payments"].size).to eq(1)
+        expect(json["viewer"]["can_force_destroy"]).to be(false)
+      end
+    end
+
+    it "gives a racer no staff object" do
+      api_login(viewer)
+      pay(FactoryBot.create(:team, race: race))
+
+      get path
+
+      expect(json["registering"].first["staff"]).to be_nil
+      expect(json["viewer"]["can_force_destroy"]).to be(false)
+    end
   end
 
   it "gives an operator the bcc lists per tab, uniq and sorted" do
@@ -167,7 +239,7 @@ describe "API v1 registrations", type: :request do
 
     get path
 
-    expect(json["viewer"]).to eq("staff" => true, "can_email" => true)
+    expect(json["viewer"]).to eq("staff" => true, "can_email" => true, "can_force_destroy" => false)
     expect(json["emails"]).to eq(
       "to" => "dogtag@chiditarod.org",
       "finalized" => { "owners" => ["zed@example.com"], "racers" => ["racer-a@example.com", "racer-b@example.com"] },

@@ -15,6 +15,10 @@ if @staff
     json.payments_total @enabled_requirement_ids.size
     json.updated_at team.updated_at
     json.new_team team.new_team
+    json.unrefunded_payments unrefunded_for(team)
+    json.payment_rows team.all_completed_requirements.size
+    json.finalized team.finalized == true
+    json.racers team.people.size
   end
 else
   json.staff nil

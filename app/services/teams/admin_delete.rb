@@ -112,8 +112,7 @@ module Teams
     private_class_method :destroy_team
 
     def self.payment_line(race, team, payment)
-      cents = payment.amount_cents || (payment.metadata.is_a?(Hash) ? payment.metadata["amount"] : nil)
-      args = { team: label(team, numbered: true), amount: dollars(cents.to_i), fee: payment.requirement.name }
+      args = { team: label(team, numbered: true), amount: dollars(Teams::UnrefundedPayments.amount_cents(payment)), fee: payment.requirement.name }
       return t(:refunding_payment, **args) if payment.payment_status == "refunding"
 
       t(:unrefunded_payment, **args, date: race.local(payment.created_at).strftime("%b %-d"))
