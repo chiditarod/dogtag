@@ -93,7 +93,7 @@ class CompletedRequirement < ApplicationRecord
   scope :with_payment_status, ->(status) { where("#{payment_status_sql} = ?", status.to_s) }
 
   # Payments that still hold money: paid, or with a refund queued. Joins the requirement for the status.
-  scope :unrefunded, -> { joins(:requirement).where("#{payment_status_sql} IN ('paid', 'refunding')") }
+  scope :unrefunded, -> { joins(:requirement).merge(with_payment_status(:paid).or(with_payment_status(:refunding))) }
 
   # Rows loaded with `select(..., "#{payment_status_sql} AS payment_status")` already carry it; any other row
   # asks the database, so a loaded status can be stale after the row changes (reload it).
