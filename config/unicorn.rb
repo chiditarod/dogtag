@@ -14,7 +14,9 @@
 # You should have received a copy of the GNU General Public License
 # along with dogtag.  If not, see <http://www.gnu.org/licenses/>.
 worker_processes Integer(ENV["WEB_CONCURRENCY"] || 3)
-timeout 15
+# Under Heroku's 30 s router timeout, with room for a payment's Stripe calls (config/initializers/stripe.rb):
+# a worker killed mid-charge cannot record a charge Stripe already made.
+timeout 25
 preload_app true
 
 before_fork do |server, worker|

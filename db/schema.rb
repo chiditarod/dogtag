@@ -10,9 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_11_100213) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_11_221431) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
+
+  create_table "charge_attempts", force: :cascade do |t|
+    t.bigint "team_id", null: false
+    t.bigint "requirement_id", null: false
+    t.bigint "user_id"
+    t.text "idempotency_key", null: false
+    t.text "stripe_params", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["requirement_id"], name: "index_charge_attempts_on_requirement_id"
+    t.index ["team_id", "requirement_id"], name: "index_charge_attempts_on_team_id_and_requirement_id", unique: true
+    t.index ["user_id"], name: "index_charge_attempts_on_user_id"
+  end
 
   create_table "classy_cache_org_members", force: :cascade do |t|
     t.integer "classy_org_id"
@@ -228,6 +241,9 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_11_100213) do
     t.integer "classy_id"
   end
 
+  add_foreign_key "charge_attempts", "requirements", on_delete: :cascade
+  add_foreign_key "charge_attempts", "teams", on_delete: :cascade
+  add_foreign_key "charge_attempts", "users", on_delete: :nullify
   add_foreign_key "completed_requirements", "users", column: "refunded_by_id", on_delete: :nullify
   add_foreign_key "completed_requirements", "users", column: "reopened_by_id", on_delete: :nullify
   add_foreign_key "refund_batch_items", "completed_requirements", on_delete: :cascade

@@ -21,8 +21,9 @@ module Payments
 
     def self.call(**) = new(**).call
 
-    def initialize(user:, completed_requirement:)
+    def initialize(user:, completed_requirement:, gateway: Payments::StripeGateway.new)
       @user = user
+      @gateway = gateway
       @cr = completed_requirement
     end
 
@@ -45,7 +46,7 @@ module Payments
 
     private
 
-    attr_reader :user, :cr
+    attr_reader :user, :cr, :gateway
 
     # Runs inside the lock.
     def refund
@@ -53,7 +54,7 @@ module Payments
       return success(:already_refunded, "This payment was already refunded.") if cr.refunded?
       return refund_mock if cr.requirement.is_a?(MockPaymentRequirement)
 
-      charge = Stripe::Charge.retrieve(cr.charge_id)
+      charge = gateway.retrieve_charge(cr.charge_id)
       return record_outside_refund(charge) if charge.refunded
       return failure(:partially_refunded, partial_message(charge)) if charge.amount_refunded.to_i.positive?
 
@@ -61,7 +62,7 @@ module Payments
       return failure(:amount_mismatch, amount_message(charge)) unless charge.amount == cr.amount_cents
 
       @refund_attempted = true
-      @refund = Stripe::Refund.create({ charge: cr.charge_id }, { idempotency_key: "refund-#{cr.charge_id}" })
+      @refund = gateway.create_refund(charge: cr.charge_id, idempotency_key: "refund-#{cr.charge_id}")
       record(:refunded, "The refund has processed successfully.", @refund.id)
     end
 

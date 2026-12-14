@@ -66,7 +66,8 @@ describe Customer do
       let(:user) { FactoryBot.create :user }
 
       it 'creates a stripe customer, saves it to the user, and returns the customer' do
-        expect(Stripe::Customer).to receive(:create).and_return(customer)
+        expect(Stripe::Customer).to receive(:create)
+          .with(card: token, email: 'email', metadata: { user_id: user.id }).and_return(customer)
         result = Customer.get(user, token, 'email')
         expect(result).to eq(customer)
         expect(User.find(user.id).stripe_customer_id).to eq(customer.id)
@@ -85,6 +86,7 @@ describe Customer do
       it 'updates customer with new token, saves, and returns the customer' do
         expect(Stripe::Customer).to receive(:retrieve).with(user.stripe_customer_id).and_return(customer)
         expect(customer).to receive(:card=).with(token)
+        expect(customer).to receive(:email=).with('email')
         expect(customer).to receive(:save).and_return(customer)
         result = Customer.get(user, token, 'email')
         expect(result).to eq(customer)
