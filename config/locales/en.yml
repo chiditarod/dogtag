@@ -110,6 +110,21 @@ en:
       current_password_incorrect: is not correct
       reset_login_failed: Your password was changed, but we could not log you in. Please log in with your new password.
 
+  admin_delete_teams:
+    bad_request: team_ids must be a list of team ids.
+    empty_selection: Pick at least one team.
+    batch_too_large: "You picked %{count} teams; at most %{limit} can be deleted at once."
+    unknown_team: "Team %{id} isn't in %{race}."
+    confirmation_mismatch: "Type %{expected} to confirm. You typed '%{typed}'."
+    team: 'Team %{id} "%{name}"'
+    team_numbered: 'Team %{id} "%{name}" (#%{number})'
+    unrefunded_payment: "%{team} has an unrefunded %{amount} payment for %{fee}, paid %{date}. Refund it on the Payments page first."
+    refunding_payment: "%{team} has a %{amount} payment for %{fee} that is being refunded right now. Wait for the refund to finish, then try again."
+    selection_changed: "%{team} changed since you reviewed it (it had %{reviewed}, now %{current}). Review the selection again."
+    payments:
+      one: "%{count} payment"
+      other: "%{count} payments"
+
   people:
     destroy:
       team_complete: Cannot remove a racer from a complete team. Please contact support if needed.
