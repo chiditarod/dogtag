@@ -120,6 +120,22 @@ describe('apiFetch', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it('keeps the whole error body for endpoint-specific details', async () => {
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.post('/api/v1/things', () =>
+        HttpResponse.json(
+          { error: 'blocked', errors: {}, code: 'held', blocked_teams: [{ id: 1 }] },
+          { status: 422 },
+        ),
+      ),
+    );
+    await expect(apiFetch('/things', { method: 'POST', json: {} })).rejects.toMatchObject({
+      code: 'held',
+      body: { blocked_teams: [{ id: 1 }] },
+    });
+  });
+
   it('returns undefined for 204', async () => {
     server.use(
       http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),

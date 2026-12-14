@@ -1,4 +1,6 @@
-import type { RegistrationRow } from './types';
+import { formatMoney } from '@/lib/money';
+import { t } from '@/locales/en';
+import type { RegistrationRow, UnrefundedPayment } from './types';
 
 /** The distinct, non-blank answers for one filter field, sorted. */
 export function filterOptions(rows: RegistrationRow[], key: string): string[] {
@@ -37,4 +39,25 @@ export function filterRows(
 
 export function mailtoHref(to: string, bcc: string[]): string {
   return `mailto:${to}?bcc=${encodeURIComponent(bcc.join(','))}`;
+}
+
+/** What an admin types to delete `count` teams; the server checks the same phrase. */
+export function deleteConfirmationPhrase(count: number): string {
+  return `DELETE ${count} TEAMS`;
+}
+
+/** True when `typed` is the phrase for `count`, ignoring case and spaces around and between the words. */
+export function matchesDeleteConfirmation(typed: string, count: number): boolean {
+  return typed.trim().replace(/\s+/g, ' ').toUpperCase() === deleteConfirmationPhrase(count);
+}
+
+/** Why a team cannot be picked for deletion: the paid total to refund, and whether a refund is running. */
+export function blockedReasons(payments: UnrefundedPayment[]): string[] {
+  const paidCents = payments
+    .filter((payment) => payment.status === 'paid')
+    .reduce((sum, payment) => sum + payment.amount_cents, 0);
+  const reasons: string[] = [];
+  if (paidCents > 0) reasons.push(t('registrations.select.paidRefundFirst', { amount: formatMoney(paidCents) }));
+  if (payments.some((payment) => payment.status === 'refunding')) reasons.push(t('registrations.select.refundInProgress'));
+  return reasons;
 }

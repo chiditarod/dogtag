@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { RegistrationRow } from './types';
-import { activeAnswers, filterOptions, filterRows, mailtoHref } from './utils';
+import {
+  activeAnswers,
+  blockedReasons,
+  deleteConfirmationPhrase,
+  filterOptions,
+  filterRows,
+  mailtoHref,
+  matchesDeleteConfirmation,
+} from './utils';
+import { unrefunded } from './test-fixtures';
 
 function row(id: number, name: string, answers: Record<string, string | null> = {}): RegistrationRow {
   return {
@@ -65,5 +74,42 @@ describe('mailtoHref', () => {
     expect(mailtoHref('dogtag@chiditarod.org', ['a@x.com', 'b@y.com'])).toBe(
       'mailto:dogtag@chiditarod.org?bcc=a%40x.com%2Cb%40y.com',
     );
+  });
+});
+
+describe('matchesDeleteConfirmation', () => {
+  it('is DELETE, the count and TEAMS, ignoring case and spaces around and between the words', () => {
+    expect(deleteConfirmationPhrase(3)).toBe('DELETE 3 TEAMS');
+    expect(deleteConfirmationPhrase(1)).toBe('DELETE 1 TEAMS');
+    expect(matchesDeleteConfirmation('DELETE 3 TEAMS', 3)).toBe(true);
+    expect(matchesDeleteConfirmation('  delete   3 teams ', 3)).toBe(true);
+    expect(matchesDeleteConfirmation('Delete 1 Teams', 1)).toBe(true);
+  });
+
+  it('refuses a wrong count, a missing word or extra text', () => {
+    expect(matchesDeleteConfirmation('DELETE 2 TEAMS', 3)).toBe(false);
+    expect(matchesDeleteConfirmation('DELETE 30 TEAMS', 3)).toBe(false);
+    expect(matchesDeleteConfirmation('DELETE 3', 3)).toBe(false);
+    expect(matchesDeleteConfirmation('DELETE 1 TEAM', 1)).toBe(false);
+    expect(matchesDeleteConfirmation('DELETE3TEAMS', 3)).toBe(false);
+    expect(matchesDeleteConfirmation('DELETE 3 TEAMS now', 3)).toBe(false);
+  });
+});
+
+describe('blockedReasons', () => {
+  it('sums the paid amounts into one line', () => {
+    expect(blockedReasons([unrefunded(1), unrefunded(1, { amount_cents: 2500 })])).toEqual(['Paid $100, refund first']);
+  });
+
+  it('says a refund is in progress, alone or beside a paid amount', () => {
+    expect(blockedReasons([unrefunded(1, { status: 'refunding' })])).toEqual(['Refund in progress']);
+    expect(blockedReasons([unrefunded(1, { amount_cents: 7550 }), unrefunded(1, { status: 'refunding' })])).toEqual([
+      'Paid $75.50, refund first',
+      'Refund in progress',
+    ]);
+  });
+
+  it('is empty with nothing unrefunded', () => {
+    expect(blockedReasons([])).toEqual([]);
   });
 });

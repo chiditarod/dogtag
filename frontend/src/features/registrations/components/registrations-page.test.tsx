@@ -7,7 +7,8 @@ import { t } from '@/locales/en';
 import { user } from '@/test/fixtures';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
-import type { RegistrationRow, RegistrationsResponse } from '../types';
+import { staffInfo, unrefunded } from '../test-fixtures';
+import type { RegistrationRow, RegistrationStaffInfo, RegistrationsResponse } from '../types';
 import { mailtoHref } from '../utils';
 
 function row(overrides: Partial<RegistrationRow> = {}): RegistrationRow {
@@ -40,7 +41,7 @@ function response(overrides: Partial<RegistrationsResponse> = {}): Registrations
       open_for_registration: true,
     },
     filter_fields: [],
-    viewer: { staff: false, can_email: false },
+    viewer: { staff: false, can_email: false, can_force_destroy: false },
     finalized: [
       row({ id: 1, name: 'Doge Sled', answers: { 'racer-type': 'Racer' } }),
       row({ id: 2, name: 'Mush Hour', mine: true, can_show: true, answers: { 'racer-type': 'Art Cart' } }),
@@ -51,14 +52,7 @@ function response(overrides: Partial<RegistrationsResponse> = {}): Registrations
   };
 }
 
-const staff = (overrides = {}) => ({
-  assigned_team_number: 7,
-  payments_paid: 2,
-  payments_total: 2,
-  updated_at: '2026-01-08T15:00:00Z',
-  new_team: null,
-  ...overrides,
-});
+const staff = (overrides: Partial<RegistrationStaffInfo> = {}) => staffInfo(overrides);
 
 function serve(data: RegistrationsResponse | (() => RegistrationsResponse), roles: string[] = []) {
   server.use(
@@ -184,7 +178,7 @@ describe('RegistrationsPage', () => {
     };
     serve(
       response({
-        viewer: { staff: true, can_email: true },
+        viewer: { staff: true, can_email: true, can_force_destroy: false },
         emails,
         finalized: [
           row({ id: 1, name: 'Doge Sled', can_show: true, staff: staff({ new_team: true }) }),
@@ -241,7 +235,7 @@ describe('RegistrationsPage', () => {
   it('keeps one cell per column when a staff row has no new-team tag and another row is deletable', async () => {
     serve(
       response({
-        viewer: { staff: true, can_email: false },
+        viewer: { staff: true, can_email: false, can_force_destroy: false },
         finalized: [
           row({ id: 1, name: 'Doge Sled', staff: staff({ new_team: null }) }),
           row({ id: 2, name: 'Mush Hour', deletable: true, staff: staff({ new_team: true }) }),
@@ -274,7 +268,7 @@ describe('RegistrationsPage', () => {
   it('refunder sees staff columns but no email links', async () => {
     serve(
       response({
-        viewer: { staff: true, can_email: false },
+        viewer: { staff: true, can_email: false, can_force_destroy: false },
         emails: null,
         finalized: [row({ id: 1, name: 'Doge Sled', staff: staff() })],
       }),
@@ -350,7 +344,7 @@ describe('RegistrationsPage', () => {
       finalized: { owners: ['o1@example.com', 'o2@example.com'], racers: ['r1@example.com'] },
       registering: { owners: [], racers: [] },
     };
-    const operatorResponse = () => response({ viewer: { staff: true, can_email: true }, emails });
+    const operatorResponse = () => response({ viewer: { staff: true, can_email: true, can_force_destroy: false }, emails });
 
     it('copies the owner addresses and confirms in a polite live region', async () => {
       serve(operatorResponse(), ['operator']);
@@ -416,5 +410,211 @@ describe('RegistrationsPage', () => {
     expect(await screen.findByText(t('registrations.emptyRegistered'))).toBeInTheDocument();
     await click.click(screen.getByRole('tab', { name: 'Still registering (0)' }));
     expect(screen.getByText(t('registrations.emptyRegistering'))).toBeInTheDocument();
+  });
+});
+
+describe('RegistrationsPage select mode (admin team deletion)', () => {
+  const adminViewer = { staff: true, can_email: false, can_force_destroy: true };
+  const blockedPath = '/staff/payments?race_id=7&team_id=2&status=paid';
+
+  function adminResponse(overrides: Partial<RegistrationsResponse> = {}) {
+    return response({
+      viewer: adminViewer,
+      finalized: [
+        row({ id: 1, name: 'Doge Sled', can_show: true, staff: staff({ payment_rows: 1 }) }),
+        row({
+          id: 2,
+          name: 'Mush Hour',
+          can_show: true,
+          staff: staff({ assigned_team_number: 8, payment_rows: 1, unrefunded_payments: [unrefunded(2)] }),
+        }),
+        row({ id: 4, name: 'Cart Wheels', can_show: true, staff: staff({ assigned_team_number: 9, payment_rows: 3 }) }),
+      ],
+      registering: [
+        row({ id: 3, name: 'Late Starters', staff: staff({ assigned_team_number: null, finalized: false, racers: 2 }) }),
+      ],
+      ...overrides,
+    });
+  }
+
+  const checkbox = (name: string) => screen.getByRole('checkbox', { name: `Select ${name}` });
+
+  it('offers Select teams to an admin only', async () => {
+    serve(adminResponse(), ['admin']);
+    const first = renderApp('/races/7/registrations');
+    expect(await screen.findByRole('button', { name: t('registrations.select.enter') })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    first.unmount();
+
+    for (const role of ['operator', 'refunder']) {
+      serve(adminResponse({ viewer: { ...adminViewer, can_force_destroy: false } }), [role]);
+      const view = renderApp('/races/7/registrations');
+      await screen.findByText('Doge Sled');
+      expect(screen.queryByRole('button', { name: t('registrations.select.enter') })).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it('disables a blocked row with a visible reason and a Payments link tied to its checkbox', async () => {
+    serve(adminResponse(), ['admin']);
+    const click = userEvent.setup();
+    renderApp('/races/7/registrations');
+    await click.click(await screen.findByRole('button', { name: t('registrations.select.enter') }));
+
+    expect(screen.getAllByRole('columnheader')[0]).toHaveTextContent(t('registrations.select.column'));
+    const blocked = checkbox('Mush Hour');
+    expect(blocked).toBeDisabled();
+    expect(blocked).not.toHaveAttribute('title');
+    expect(blocked).toHaveAccessibleDescription('Paid $75, refund first');
+    expect(screen.getByText('Paid $75, refund first')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Payments for Mush Hour' })).toHaveAttribute(
+      'href',
+      `/register${blockedPath}`,
+    );
+    expect(checkbox('Doge Sled')).toBeEnabled();
+    // The select cell is never empty, so every row still has one cell per column.
+    const headers = screen.getAllByRole('columnheader');
+    for (const rowEl of screen.getAllByRole('row').slice(1)) {
+      expect(within(rowEl).getAllByRole('cell')).toHaveLength(headers.length);
+    }
+  });
+
+  it('Select all ticks only the unblocked rows on this view and says how many it skipped', async () => {
+    serve(adminResponse(), ['admin']);
+    const click = userEvent.setup();
+    renderApp('/races/7/registrations');
+    await click.click(await screen.findByRole('button', { name: t('registrations.select.enter') }));
+    await click.click(screen.getByRole('button', { name: t('registrations.select.all') }));
+
+    expect(checkbox('Doge Sled')).toBeChecked();
+    expect(checkbox('Cart Wheels')).toBeChecked();
+    expect(checkbox('Mush Hour')).not.toBeChecked();
+    expect(screen.getByText(/1 skipped/)).toBeInTheDocument();
+    expect(screen.getByText('2 teams selected')).toBeInTheDocument();
+    // The other tab was not on screen, so it was not ticked.
+    await click.click(screen.getByRole('tab', { name: 'Still registering (1)' }));
+    expect(checkbox('Late Starters')).not.toBeChecked();
+  });
+
+  it('lists a selected team that a search or another tab now hides', async () => {
+    serve(adminResponse(), ['admin']);
+    const click = userEvent.setup();
+    renderApp('/races/7/registrations');
+    await click.click(await screen.findByRole('button', { name: t('registrations.select.enter') }));
+    await click.click(checkbox('Doge Sled'));
+    await click.click(screen.getByRole('tab', { name: 'Still registering (1)' }));
+    await click.click(checkbox('Late Starters'));
+    await click.click(screen.getByRole('tab', { name: 'Registered (3)' }));
+    await click.type(screen.getByRole('searchbox', { name: t('registrations.search') }), 'cart');
+    await waitFor(() => expect(screen.queryByText('Doge Sled')).toBeNull(), { timeout: 1500 });
+    await click.click(checkbox('Cart Wheels'));
+
+    expect(screen.getByText('3 teams selected')).toBeInTheDocument();
+    await click.click(screen.getByRole('button', { name: 'Delete selected (3)' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete 3 teams?' });
+    const names = within(dialog).getAllByRole('listitem').map((item) => item.textContent ?? '');
+    expect(names.some((text) => text.includes('Doge Sled'))).toBe(true);
+    expect(names.some((text) => text.includes('Late Starters'))).toBe(true);
+    expect(names.some((text) => text.includes('Cart Wheels'))).toBe(true);
+  });
+
+  it('deletes the selection, then leaves select mode and refetches the list', async () => {
+    let deleted = false;
+    let body: unknown;
+    serve(
+      () =>
+        deleted
+          ? adminResponse({ finalized: [adminResponse().finalized[1]], registering: [] })
+          : adminResponse(),
+      ['admin'],
+    );
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.post('/api/v1/staff/team_deletions', async ({ request }) => {
+        body = await request.json();
+        deleted = true;
+        return HttpResponse.json({
+          deleted: [
+            { id: 1, name: 'Doge Sled' },
+            { id: 4, name: 'Cart Wheels' },
+            { id: 3, name: 'Late Starters' },
+          ],
+        });
+      }),
+    );
+    const click = userEvent.setup();
+    renderApp('/races/7/registrations');
+    await click.click(await screen.findByRole('button', { name: t('registrations.select.enter') }));
+    await click.click(screen.getByRole('button', { name: t('registrations.select.all') }));
+    await click.click(screen.getByRole('tab', { name: 'Still registering (1)' }));
+    await click.click(checkbox('Late Starters'));
+    await click.click(screen.getByRole('button', { name: 'Delete selected (3)' }));
+    await click.click(screen.getByRole('button', { name: t('registrations.deleteTeams.continue') }));
+    await click.type(screen.getByLabelText('Type DELETE 3 TEAMS to confirm'), 'delete 3 teams');
+    await click.click(screen.getByRole('button', { name: 'Delete 3 teams' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(body).toEqual({
+      race_id: 7,
+      team_ids: [1, 4, 3],
+      reviewed: { '1': 1, '4': 3, '3': 0 },
+      confirmation: 'DELETE 3 TEAMS',
+    });
+    expect(await screen.findByText('Deleted 3 teams.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByRole('button', { name: t('registrations.select.enter') })).toBeInTheDocument();
+    await click.click(screen.getByRole('tab', { name: /^Registered/ }));
+    await waitFor(() => expect(screen.queryByText('Doge Sled')).toBeNull());
+    expect(screen.getByText('Mush Hour')).toBeInTheDocument();
+
+    // Starting again begins with nothing ticked.
+    await click.click(screen.getByRole('button', { name: t('registrations.select.enter') }));
+    expect(screen.getByText(t('registrations.select.none'))).toBeInTheDocument();
+  });
+
+  it('shows a refusal in the dialog with the blocked team linked to its payments', async () => {
+    const line = 'Team 1 "Doge Sled" (#7) has an unrefunded $75 payment for Race Registration, paid Dec 8. Refund it on the Payments page first.';
+    serve(adminResponse(), ['admin']);
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.post('/api/v1/staff/team_deletions', () =>
+        HttpResponse.json(
+          {
+            error: line,
+            errors: { team_ids: [line] },
+            code: 'teams_have_unrefunded_payments',
+            blocked_teams: [{ id: 1, payments_path: '/staff/payments?race_id=7&team_id=1&status=paid' }],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const click = userEvent.setup();
+    renderApp('/races/7/registrations');
+    await click.click(await screen.findByRole('button', { name: t('registrations.select.enter') }));
+    await click.click(checkbox('Doge Sled'));
+    await click.click(screen.getByRole('button', { name: 'Delete selected (1)' }));
+    await click.click(screen.getByRole('button', { name: t('registrations.deleteTeams.continue') }));
+    await click.type(screen.getByLabelText('Type DELETE 1 TEAMS to confirm'), 'DELETE 1 TEAMS');
+    await click.click(screen.getByRole('button', { name: 'Delete 1 team' }));
+
+    const alert = await within(screen.getByRole('dialog')).findByRole('alert');
+    expect(within(alert).getByText(line)).toBeInTheDocument();
+    expect(within(alert).getByRole('link', { name: 'Payments for Doge Sled' })).toHaveAttribute(
+      'href',
+      '/register/staff/payments?race_id=7&team_id=1&status=paid',
+    );
+  });
+
+  it('Stop selecting clears the selection', async () => {
+    serve(adminResponse(), ['admin']);
+    const click = userEvent.setup();
+    renderApp('/races/7/registrations');
+    await click.click(await screen.findByRole('button', { name: t('registrations.select.enter') }));
+    await click.click(checkbox('Doge Sled'));
+    await click.click(screen.getByRole('button', { name: t('registrations.select.exit') }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    await click.click(screen.getByRole('button', { name: t('registrations.select.enter') }));
+    expect(checkbox('Doge Sled')).not.toBeChecked();
   });
 });
