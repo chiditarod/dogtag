@@ -28,6 +28,7 @@
 #   rails test_seeds:staff_team_panel         (an operator, a refunder and an owner; a closed race (inside final edits) with a 3-of-5 team, a payment and two emails, a buddy team with its own payment, and an open race with a 2-of-3 team and a $50 fee)
 #   rails test_seeds:legacy_redirects         (an owner with a one-racer team in an open race, a user with a fresh reset token and an admin; old racer and staff URLs)
 #   rails test_seeds:bonus_pass               (an operator; a full open race and a closed race (inside final edits), one mock fee each; a latecomer with no team; a racer with an empty team in the closed race)
+#   rails test_seeds:admin_delete_teams       (an admin and an operator; a race with an unpaid, a finalized, a refunded-and-reopened and a paid team, and a race of two deletable teams)
 #   rails test_seeds:cleanup                   (clean up all test data)
 #
 # All tasks abort in production unless ALLOW_TEST_SEEDS_IN_PRODUCTION=true.
@@ -1508,6 +1509,98 @@ namespace :test_seeds do
     puts "✅ Seeded #{team.name} (ID: #{team.id}, closed) and #{open_team.name} (ID: #{open_team.id}, open)"
   end
 
+  desc "An admin and an operator; a race with an unpaid, a finalized, a refunded-and-reopened and a paid team, and a race of two deletable teams (admin team deletion)"
+  task admin_delete_teams: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "json"
+    require "securerandom"
+
+    puts "🌱 Seeding admin team deletion test..."
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+    short = unique_id[0..7]
+
+    make_user = lambda do |role, roles = []|
+      FactoryBot.create(:user,
+        first_name: role.to_s.capitalize,
+        last_name: "Purge",
+        email: "admin-delete-#{role}-#{unique_id}@example.com",
+        password: "password123",
+        password_confirmation: "password123",
+        roles: roles
+      )
+    end
+    admin = make_user.call(:admin, [:admin])
+    operator = make_user.call(:operator, [:operator])
+    owner = make_user.call(:owner)
+
+    # Open now, years out, so racers can be added (a person needs an open race).
+    open_race = lambda do |name|
+      FactoryBot.create(:race, name: name, race_datetime: 5.years.from_now, registration_open: 3.weeks.ago,
+        registration_close: 4.years.from_now, final_edits_close: 4.years.from_now + 1.week,
+        max_teams: 50, people_per_team: 2)
+    end
+    # One racer of two, so no payment or answer finalizes the team.
+    team_of_one = lambda do |race, label|
+      team = FactoryBot.create(:team, name: "Test Team Purge #{label} #{short}", race: race, user: owner)
+      FactoryBot.create(:person, team: team, email: "admin-delete-racer-#{label.downcase}-#{unique_id}@example.com")
+      team
+    end
+    payment = lambda do |team, fee, suffix, attrs = {}|
+      charge_id = "ch_seed_#{short}_#{suffix}"
+      CompletedRequirement.create!({
+        team: team, requirement: fee, user: owner, charge_id: charge_id, amount_cents: 7500,
+        metadata: { "charge_id" => charge_id, "amount" => 7500 }
+      }.merge(attrs))
+    end
+
+    # Race A: three deletable teams and one held by an unrefunded payment.
+    race_a = open_race.call("Race Purge #{short} Mixed")
+    # Finalize before the fee exists (it would otherwise need paying first).
+    finalized = FactoryBot.create(:finalized_team, name: "Test Team Purge Finalized #{short}", race: race_a, user: owner)
+    fee_a = MockPaymentRequirement.create!(name: "Registration", race: race_a)
+    Tier.create!(requirement: fee_a, price: 7500, begin_at: 4.weeks.ago)
+    unpaid = team_of_one.call(race_a, "Unpaid")
+    reopened = team_of_one.call(race_a, "Reopened")
+    payment.call(reopened, fee_a, "reopened",
+      refunded_at: 3.days.ago, refunded_by: admin, stripe_refund_id: "re_seed_#{short}",
+      reopened_at: 2.days.ago, reopened_by: admin)
+    paid = team_of_one.call(race_a, "Paid")
+    payment.call(paid, fee_a, "paid")
+
+    # Race B: only deletable teams (one unpaid, one refunded and kept), so it can be emptied and deleted.
+    race_b = open_race.call("Race Purge #{short} Empty")
+    fee_b = MockPaymentRequirement.create!(name: "Registration", race: race_b)
+    Tier.create!(requirement: fee_b, price: 7500, begin_at: 4.weeks.ago)
+    b_unpaid = team_of_one.call(race_b, "BUnpaid")
+    b_refunded = team_of_one.call(race_b, "BRefunded")
+    payment.call(b_refunded, fee_b, "b_refunded",
+      refunded_at: 1.day.ago, refunded_by: admin, stripe_refund_id: "re_seed_#{short}_b")
+
+    statuses = CompletedRequirement.joins(:requirement).where(team: [reopened, paid, b_refunded])
+                                   .pluck(:team_id, Arel.sql(CompletedRequirement.payment_status_sql)).to_h
+    expected = { reopened.id => "refunded", paid.id => "paid", b_refunded.id => "refunded" }
+    raise "unexpected payment statuses #{statuses.inspect}" unless statuses == expected
+    raise "finalized team did not finalize" unless finalized.reload.finalized
+
+    write_test_credentials(unique_id,
+      admin_email: admin.email,
+      operator_email: operator.email,
+      password: "password123",
+      short: short,
+      race_a_id: race_a.id,
+      race_a_name: race_a.name,
+      unpaid_name: unpaid.name,
+      finalized_name: finalized.name,
+      reopened_name: reopened.name,
+      paid_id: paid.id,
+      paid_name: paid.name,
+      race_b_id: race_b.id,
+      race_b_name: race_b.name,
+      b_team_names: [b_unpaid.name, b_refunded.name]
+    )
+    puts "✅ Seeded #{race_a.name} (ID: #{race_a.id}) and #{race_b.name} (ID: #{race_b.id})"
+  end
+
   desc "Clean up all test data"
   task cleanup: [:guard, :environment] do
     puts "🧹 Cleaning up test data..."
@@ -1529,7 +1622,7 @@ namespace :test_seeds do
     CompletedRequirement.where(requirement_id: Requirement.where(race_id: Race.where("name LIKE ?", "Race %").select(:id)).select(:id)).delete_all
     # Teams go before users: teams.user_id has a foreign key, so a user who still owns a team cannot be
     # deleted. Every seed names its races "Race ...", its teams "Test Team ..." and its users @example.com,
-    # so this sweep covers them all (racer_details included).
+    # so this sweep covers them all (racer_details and admin_delete_teams included).
     # Seeded teams with their own names (e.g. buddy_picker); team_buddies rows go by FK cascade.
     Team.where("name LIKE ?", "Test Team%").destroy_all
     Team.where(race_id: Race.where("name LIKE ?", "Race %").select(:id)).destroy_all
