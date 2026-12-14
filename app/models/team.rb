@@ -68,10 +68,14 @@ class Team < ApplicationRecord
   end
 
   # A team that never finished registering: nothing paid (not even a refunded or reopened payment, which
-  # stays as history) and not finalized. Only these can be deleted by their captain or by operators.
+  # stays as history), no card charge whose outcome is unsettled (a ChargeAttempt row, which deleting the
+  # team would erase along with the only trace of the charge) and not finalized. Only these can be deleted
+  # by their captain or by operators.
   def deletable?
-    !finalized && all_completed_requirements.none?
+    !finalized && all_completed_requirements.none? && !unsettled_charge?
   end
+
+  def unsettled_charge? = ChargeAttempt.available? && ChargeAttempt.exists?(team_id: id)
 
   def unfinalized
     ! finalized

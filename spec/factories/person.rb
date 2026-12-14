@@ -18,7 +18,8 @@ FactoryBot.define do
     sequence(:first_name) { |n| "Person#{n}" }
     sequence(:last_name) { |n| "Member#{n}" }
     sequence(:email) { |n| "person#{n}@example.com" }
-    sequence(:phone) { |n| "555-#{100 + n}-#{1000 + n}" }
+    # Wraps so the 900th person in a run still has a three-digit exchange (Person validates 555-867-5309).
+    sequence(:phone) { |n| "555-#{100 + (n % 900)}-#{1000 + (n % 9000)}" }
     experience { 3 }
     association :team, strategy: :build
   end

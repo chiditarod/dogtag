@@ -958,5 +958,15 @@ describe Team do
       expect(team.reload.completed_requirements).to be_empty
       expect(team).not_to be_deletable
     end
+
+    it "is false while a card charge is unsettled (a charge attempt), and true again once it is settled" do
+      requirement = FactoryBot.create(:payment_requirement_with_tier, race: team.race)
+      attempt = ChargeAttempt.create!(team: team, requirement: requirement, user: team.user, idempotency_key: "charge-x", stripe_params: "{}")
+
+      expect(team).not_to be_deletable
+
+      attempt.destroy!
+      expect(team).to be_deletable
+    end
   end
 end
