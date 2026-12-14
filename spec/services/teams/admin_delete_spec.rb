@@ -43,12 +43,31 @@ describe Teams::AdminDelete do
       expect_refusal(:bad_request, msg) { call(team_ids: [a.id, a.id]) }
       expect_refusal(:bad_request, msg) { call(team_ids: [a.id, "abc"]) }
       expect_refusal(:bad_request, msg) { call(team_ids: [1.5]) }
+      expect_refusal(:bad_request, msg) { call(team_ids: [1.5], reviewed: "1", confirmation: nil) }
+    end
+
+    it "refuses reviewed that is not a map of team ids to payment counts" do
+      a = team
+      msg = "reviewed must map each team id to its payment count."
+
       expect_refusal(:bad_request, msg) { call(team_ids: [a.id], reviewed: "1") }
       expect_refusal(:bad_request, msg) { call(team_ids: [a.id], reviewed: { a.id.to_s => "many" }) }
+      expect_refusal(:bad_request, msg) { call(team_ids: [a.id], reviewed: { "x" => 0 }) }
+    end
+
+    it "refuses a confirmation that is not text" do
+      a = team
+      msg = "confirmation must be text."
+
+      [nil, 1, ["DELETE 1 TEAMS"], { "text" => "DELETE 1 TEAMS" }].each do |confirmation|
+        expect_refusal(:bad_request, msg) { call(teams: [a], confirmation: confirmation) }
+      end
     end
 
     it "checks bad_request before an empty selection" do
-      expect_refusal(:bad_request, "team_ids must be a list of team ids.") { call(team_ids: [], reviewed: nil) }
+      expect_refusal(:bad_request, "reviewed must map each team id to its payment count.") do
+        call(team_ids: [], reviewed: nil)
+      end
     end
 
     it "refuses an empty selection" do
@@ -84,6 +103,17 @@ describe Teams::AdminDelete do
       end
     end
 
+    it "echoes the typed confirmation squished and cut to 60 characters" do
+      a = team
+      typed = "  DELETE\n  #{"x" * 80}  "
+      echo = "DELETE #{"x" * 50}..."
+      expect(echo.size).to eq(60)
+
+      expect_refusal(:confirmation_mismatch, "Type DELETE 1 TEAMS to confirm. You typed '#{echo}'.") do
+        call(teams: [a], confirmation: typed)
+      end
+    end
+
     it "ignores case and spacing in the confirmation" do
       a = team
       result = call(teams: [a], confirmation: "  delete   1 teams ")
@@ -114,6 +144,24 @@ describe Teams::AdminDelete do
         { id: unnumbered.id, payments_path: "/staff/payments?race_id=#{race.id}&team_id=#{unnumbered.id}&status=paid" }
       ])
       expect(Team.exists?(good.id)).to be(true)
+    end
+
+    it "gives one line per unrefunded payment and one blocked entry per team" do
+      a = team(name: "Two Fees")
+      payment(a, fee: "Race Registration", created_at: chicago.local(2026, 12, 8, 12))
+      payment(a, fee: "Cart Deposit", amount_cents: 2000, created_at: chicago.local(2026, 12, 9, 12))
+
+      result = call(teams: [a])
+
+      expect(result.code).to eq(:teams_have_unrefunded_payments)
+      expect(result.errors["team_ids"]).to eq([
+        "Team #{a.id} \"Two Fees\" has an unrefunded $75 payment for Race Registration, paid Dec 8. " \
+        "Refund it on the Payments page first.",
+        "Team #{a.id} \"Two Fees\" has an unrefunded $20 payment for Cart Deposit, paid Dec 9. " \
+        "Refund it on the Payments page first."
+      ])
+      expect(result.blocked_teams.pluck(:id)).to eq([a.id])
+      expect(Team.exists?(a.id)).to be(true)
     end
 
     it "does not block on refunded, reopened or not refundable payments" do
@@ -238,6 +286,64 @@ describe Teams::AdminDelete do
       a = team
       result = call(team_ids: [a.id.to_s], reviewed: { a.id.to_s => "0" }, confirmation: "DELETE 1 TEAMS")
       expect(result.ok).to be(true)
+    end
+  end
+
+  describe "rolling back" do
+    # Stands in for Payments::ChargeTeam committing a payment on another connection after the locked
+    # count: the row is inserted right after the grouped count query, before the team's rows are destroyed.
+    def insert_payment_after_locked_count(for_team, &)
+      inserted = false
+      callback = lambda do |*, payload|
+        next if inserted || !payload[:sql].match?(/COUNT.*FROM "completed_requirements".*GROUP BY/m)
+
+        inserted = true
+        payment(for_team, refunded_at: Time.current)
+      end
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &)
+    end
+
+    it "refuses and deletes nothing when a payment lands after the locked check" do
+      first = team
+      late = team(name: "Late Payer")
+      FactoryBot.create(:person, team: first)
+      payment(first, refunded_at: Time.current)
+      reviewed = reviewed_for(first, late)
+
+      result = nil
+      expect do
+        result = insert_payment_after_locked_count(late) { call(teams: [first, late], reviewed: reviewed) }
+      end.not_to change(Team, :count)
+
+      expect(result.code).to eq(:selection_changed)
+      expect(result.message).to eq(
+        "Team #{late.id} \"Late Payer\" changed since you reviewed it (it had 0 payments, now 1). " \
+        "Review the selection again."
+      )
+      expect(result.errors).to eq("team_ids" => [result.message])
+      expect(result.deleted).to eq([])
+      expect(first.reload.all_completed_requirements.count).to eq(1)
+      expect(first.people.count).to eq(1)
+    end
+
+    it "leaves the first team intact when destroying the second one raises" do
+      first = team
+      second = team
+      first_person = FactoryBot.create(:person, team: first)
+      first_payment = payment(first, refunded_at: Time.current)
+      first_email = FactoryBot.create(:sent_email, team_id: first.id)
+      allow(SentEmail).to receive(:where).and_wrap_original do |original, *args, **kwargs|
+        raise ActiveRecord::StatementInvalid, "boom" if [args.first, kwargs].include?({ team_id: second.id })
+
+        original.call(*args, **kwargs)
+      end
+
+      expect { call(teams: [first, second]) }.to raise_error(ActiveRecord::StatementInvalid, "boom")
+
+      expect(Team.where(id: [first.id, second.id]).count).to eq(2)
+      expect(first_person.reload).to be_present
+      expect(first_payment.reload).to be_present
+      expect(first_email.reload).to be_present
     end
   end
 end

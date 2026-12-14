@@ -15,12 +15,21 @@ module Teams
     Result = Data.define(:ok, :code, :message, :errors, :blocked_teams, :deleted)
 
     LIMIT = 50
+    CONFIRMATION_ECHO_LIMIT = 60
+
+    # Raised inside the transaction when a team's payment rows changed after the locked check, so the
+    # whole batch rolls back.
+    class Changed < StandardError; end
 
     # `reviewed` is { "<team_id>" => payment row count the admin saw } (all_completed_requirements.size).
     def self.call(user:, race:, team_ids:, reviewed:, confirmation:)
       ids = normalize_ids(team_ids)
+      return failure(:bad_request, t(:bad_request)) if ids.nil?
+
       counts = normalize_reviewed(reviewed)
-      return failure(:bad_request, t(:bad_request)) if ids.nil? || counts.nil?
+      return failure(:bad_request, t(:bad_reviewed)) if counts.nil?
+      return failure(:bad_request, t(:bad_confirmation)) unless confirmation.is_a?(String)
+
       return failure(:empty_selection, t(:empty_selection)) if ids.empty?
       return failure(:batch_too_large, t(:batch_too_large, count: ids.size, limit: LIMIT)) if ids.size > LIMIT
 
@@ -29,7 +38,8 @@ module Teams
 
       expected = confirmation_phrase(ids.size)
       unless normalize_confirmation(confirmation) == expected
-        return failure(:confirmation_mismatch, t(:confirmation_mismatch, expected: expected, typed: confirmation.to_s))
+        typed = confirmation.squish.truncate(CONFIRMATION_ECHO_LIMIT)
+        return failure(:confirmation_mismatch, t(:confirmation_mismatch, expected: expected, typed: typed))
       end
 
       delete_teams(user, race, ids, counts)
@@ -41,18 +51,22 @@ module Teams
     def self.payments_path(race, team_id) = "/staff/payments?race_id=#{race.id}&team_id=#{team_id}&status=paid"
 
     # The payment and review checks run only under the row locks, so a payment or refund that lands
-    # between the admin's click and the delete is seen.
+    # between the admin's click and the delete is seen. A payment commits under an advisory lock, not
+    # the team row, so one can still land after the check: destroy_team then finds more rows than were
+    # counted and the whole batch rolls back.
     def self.delete_teams(user, race, ids, counts)
       result = Team.transaction do
         teams = Team.where(id: ids, race_id: race.id).order(:id).lock.to_a
         refusal = locked_refusal(race, ids, teams, counts)
         next refusal if refusal
 
-        teams.each { |team| destroy_team(team) }
+        teams.each { |team| destroy_team(team, counts.fetch(team.id, 0)) }
         success(teams)
       end
       log(user, race, result.deleted) if result.ok
       result
+    rescue Changed => e
+      failure(:selection_changed, [e.message])
     end
     private_class_method :delete_teams
 
@@ -74,16 +88,24 @@ module Teams
         now = current.fetch(team.id, 0)
         next if was == now
 
-        t(:selection_changed, team: label(team), reviewed: t(:payments, count: was), current: now)
+        changed_line(team, was, now)
       end
       failure(:selection_changed, changed) if changed.any?
     end
     private_class_method :locked_refusal
 
+    def self.changed_line(team, was, now)
+      t(:selection_changed, team: label(team), reviewed: t(:payments, count: was), current: now)
+    end
+    private_class_method :changed_line
+
     # Payment rows first so their refund batch items go with them (dependent: :destroy); destroy! then
-    # takes the racers and buddy picks and releases a reserved pass.
-    def self.destroy_team(team)
-      team.all_completed_requirements.destroy_all
+    # takes the racers and buddy picks and releases a reserved pass. `expected` is the row count checked
+    # under the lock; any other number means a payment landed since, so nothing may be deleted.
+    def self.destroy_team(team, expected)
+      destroyed = team.all_completed_requirements.destroy_all.size
+      raise Changed, changed_line(team, expected, destroyed) if destroyed != expected
+
       SentEmail.where(team_id: team.id).delete_all
       team.destroy!
     end

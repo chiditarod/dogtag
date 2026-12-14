@@ -112,6 +112,8 @@ en:
 
   admin_delete_teams:
     bad_request: team_ids must be a list of team ids.
+    bad_reviewed: reviewed must map each team id to its payment count.
+    bad_confirmation: confirmation must be text.
     empty_selection: Pick at least one team.
     batch_too_large: "You picked %{count} teams; at most %{limit} can be deleted at once."
     unknown_team: "Team %{id} isn't in %{race}."
