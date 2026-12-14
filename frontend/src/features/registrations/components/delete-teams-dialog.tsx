@@ -105,6 +105,9 @@ export function DeleteTeamsDialog({ raceId, teams, onDeleted, onClose }: DeleteT
   const [step, setStep] = useState<Step>('review');
   const [typed, setTyped] = useState('');
   const remove = useDeleteTeams(raceId);
+  // isPending only changes on a later render, so two submits handled back to back would both post; the
+  // second would find the teams already gone and report "Nothing was deleted" after a real delete.
+  const inFlight = useRef(false);
   const submitting = remove.isPending;
   const count = teams.length;
   const phrase = deleteConfirmationPhrase(count);
@@ -126,14 +129,20 @@ export function DeleteTeamsDialog({ raceId, teams, onDeleted, onClose }: DeleteT
   }
 
   function confirm() {
-    if (!canDelete) return;
+    if (!canDelete || inFlight.current) return;
+    inFlight.current = true;
     remove.mutate(
       {
         teamIds: teams.map((team) => team.id),
         reviewed: Object.fromEntries(teams.map((team) => [String(team.id), team.staff?.payment_rows ?? 0])),
         confirmation: phrase,
       },
-      { onSuccess: ({ deleted }) => onDeleted(deleted) },
+      {
+        onSuccess: ({ deleted }) => onDeleted(deleted),
+        onSettled: () => {
+          inFlight.current = false;
+        },
+      },
     );
   }
 

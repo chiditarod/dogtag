@@ -59,5 +59,7 @@ export function blockedReasons(payments: UnrefundedPayment[]): string[] {
   const reasons: string[] = [];
   if (paidCents > 0) reasons.push(t('registrations.select.paidRefundFirst', { amount: formatMoney(paidCents) }));
   if (payments.some((payment) => payment.status === 'refunding')) reasons.push(t('registrations.select.refundInProgress'));
+  // A paid row of $0 adds no amount, but the team is still blocked and must say why.
+  if (reasons.length === 0 && payments.length > 0) reasons.push(t('registrations.select.paymentRecorded'));
   return reasons;
 }

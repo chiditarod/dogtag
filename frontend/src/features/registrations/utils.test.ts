@@ -109,6 +109,10 @@ describe('blockedReasons', () => {
     ]);
   });
 
+  it('falls back to a generic reason when a paid payment totals nothing', () => {
+    expect(blockedReasons([unrefunded(1, { amount_cents: 0 })])).toEqual(['Payment recorded, refund first']);
+  });
+
   it('is empty with nothing unrefunded', () => {
     expect(blockedReasons([])).toEqual([]);
   });

@@ -479,6 +479,29 @@ describe('RegistrationsPage select mode (admin team deletion)', () => {
     }
   });
 
+  it('gives a blocked row with a $0 paid payment a visible reason', async () => {
+    serve(
+      adminResponse({
+        finalized: [
+          row({
+            id: 5,
+            name: 'Zero Dollar',
+            can_show: true,
+            staff: staff({ payment_rows: 1, unrefunded_payments: [unrefunded(5, { amount_cents: 0 })] }),
+          }),
+        ],
+      }),
+      ['admin'],
+    );
+    const click = userEvent.setup();
+    renderApp('/races/7/registrations');
+    await click.click(await screen.findByRole('button', { name: t('registrations.select.enter') }));
+
+    expect(checkbox('Zero Dollar')).toBeDisabled();
+    expect(checkbox('Zero Dollar')).toHaveAccessibleDescription(t('registrations.select.paymentRecorded'));
+    expect(screen.getByText(t('registrations.select.paymentRecorded'))).toBeVisible();
+  });
+
   it('Select all ticks only the unblocked rows on this view and says how many it skipped', async () => {
     serve(adminResponse(), ['admin']);
     const click = userEvent.setup();

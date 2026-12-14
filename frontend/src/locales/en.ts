@@ -549,6 +549,7 @@ export const en = {
   'registrations.select.review': 'Delete selected ({n})',
   'registrations.select.paidRefundFirst': 'Paid {amount}, refund first',
   'registrations.select.refundInProgress': 'Refund in progress',
+  'registrations.select.paymentRecorded': 'Payment recorded, refund first',
   'registrations.select.paymentsLink': 'Payments',
   'registrations.select.paymentsFor': 'Payments for {name}',
   'registrations.deleteTeams.title_one': 'Delete 1 team?',

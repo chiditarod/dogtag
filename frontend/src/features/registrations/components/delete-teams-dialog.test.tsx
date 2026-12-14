@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -134,6 +134,55 @@ describe('DeleteTeamsDialog', () => {
       reviewed: { '11': 2, '12': 0, '13': 1 },
       confirmation: 'DELETE 3 TEAMS',
     });
+  });
+
+  it('posts once when two submits land in the same tick', async () => {
+    let calls = 0;
+    serveDelete(() => {
+      calls += 1;
+      return HttpResponse.json({ deleted: [{ id: 11, name: 'Cart Pushers' }] });
+    });
+    const { onDeleted } = setup();
+    const click = await toConfirmStep();
+    await click.type(phraseInput(), 'DELETE 3 TEAMS');
+
+    act(() => {
+      fireEvent.click(deleteButton());
+      fireEvent.click(deleteButton());
+      fireEvent.keyDown(phraseInput(), { key: 'Enter' });
+    });
+
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith([{ id: 11, name: 'Cart Pushers' }]));
+    expect(calls).toBe(1);
+  });
+
+  it('Enter does not post a phrase that does not match', async () => {
+    let calls = 0;
+    serveDelete(() => {
+      calls += 1;
+      return HttpResponse.json({ deleted: [] });
+    });
+    const { onDeleted } = setup();
+    const click = await toConfirmStep();
+    await click.type(phraseInput(), 'DELETE 2 TEAMS{Enter}');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(calls).toBe(0);
+    expect(onDeleted).not.toHaveBeenCalled();
+  });
+
+  it('Enter posts the canonical phrase for a match typed in lower case with extra spaces', async () => {
+    let body: { confirmation?: string } | undefined;
+    serveDelete(async ({ request }) => {
+      body = (await request.json()) as { confirmation?: string };
+      return HttpResponse.json({ deleted: [] });
+    });
+    const { onDeleted } = setup();
+    const click = await toConfirmStep();
+    await click.type(phraseInput(), '  delete   3  teams {Enter}');
+
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    expect(body?.confirmation).toBe('DELETE 3 TEAMS');
   });
 
   it('does nothing on Escape or Back while the request runs', async () => {
