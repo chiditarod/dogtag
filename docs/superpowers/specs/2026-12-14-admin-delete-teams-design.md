@@ -50,7 +50,7 @@ Body: `race_id`, `team_ids` (array), `reviewed` (object of `team_id` to payment 
 Order of checks, each with a stable `code` and a message that names the team:
 
 1. `empty_selection`: "Pick at least one team."
-2. `batch_too_large`: "You picked 60 teams; at most 50 can be deleted at once." (limit in one constant, `Teams::PurgeBatch::LIMIT`).
+2. `batch_too_large`: "You picked 60 teams; at most 50 can be deleted at once." (limit in one constant, `Teams::AdminDelete::LIMIT`).
 3. `unknown_teams`: "Team 1999 isn't in <race name>." (names every id not found or in another race; nothing is deleted).
 4. `confirmation_mismatch`: "Type DELETE 3 TEAMS to confirm. You typed 'DELETE 2 TEAMS'." Case and spacing ignored, canonical text posted (as `REFUND N`).
 5. `teams_have_unrefunded_payments` (422): one line per unrefunded payment in `errors.team_ids` (a team with two such payments gets two lines; `blocked_teams` lists each team once, so lines and teams do not line up by index), for example: `Team 1340 "Cart Pushers" (#12) has an unrefunded $75 payment for Race Registration, paid Dec 8. Refund it on the Payments page first.` A payment mid-refund says: `... is being refunded right now. Wait for the refund to finish, then try again.` Each line carries the Payments link path in the response so the SPA can link it.
