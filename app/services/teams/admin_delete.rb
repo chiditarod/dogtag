@@ -61,6 +61,7 @@ module Teams
         next refusal if refusal
 
         teams.each { |team| destroy_team(team, counts.fetch(team.id, 0)) }
+        refuse_late_payments(teams, counts)
         success(teams)
       end
       log(user, race, result.deleted) if result.ok
@@ -110,6 +111,19 @@ module Teams
       team.destroy!
     end
     private_class_method :destroy_team
+
+    # A payment that lands for a team after its rows were destroyed (completed_requirements has no foreign
+    # key to teams, so nothing else stops it) would be left without its team. Checked last, inside the
+    # transaction, so the whole batch rolls back. This narrows the window to the commit itself.
+    def self.refuse_late_payments(teams, counts)
+      late = CompletedRequirement.where(team_id: teams.map(&:id)).group(:team_id).count
+      team = teams.find { |candidate| late.key?(candidate.id) }
+      return unless team
+
+      expected = counts.fetch(team.id, 0)
+      raise Changed, changed_line(team, expected, expected + late[team.id])
+    end
+    private_class_method :refuse_late_payments
 
     def self.payment_line(race, team, payment)
       args = { team: label(team, numbered: true), amount: dollars(Teams::UnrefundedPayments.amount_cents(payment)), fee: payment.requirement.name }

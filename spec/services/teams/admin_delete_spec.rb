@@ -326,6 +326,40 @@ describe Teams::AdminDelete do
       expect(first.people.count).to eq(1)
     end
 
+    # Stands in for a payment committing for a team whose rows were already destroyed: the row is inserted
+    # right after that team's own DELETE, while the next team is still to go.
+    def insert_payment_after_team_deleted(for_team, &)
+      inserted = false
+      callback = lambda do |*, payload|
+        next if inserted || !payload[:sql].match?(/DELETE FROM "teams"/)
+
+        inserted = true
+        payment(for_team, refunded_at: Time.current)
+      end
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &)
+    end
+
+    it "refuses and deletes nothing when a payment lands for a team that was already deleted" do
+      first = team(name: "Early Gone")
+      second = team
+      FactoryBot.create(:person, team: first)
+      reviewed = reviewed_for(first, second)
+
+      result = nil
+      expect do
+        result = insert_payment_after_team_deleted(first) { call(teams: [first, second], reviewed: reviewed) }
+      end.not_to change(Team, :count)
+
+      expect(result.code).to eq(:selection_changed)
+      expect(result.message).to eq(
+        "Team #{first.id} \"Early Gone\" changed since you reviewed it (it had 0 payments, now 1). " \
+        "Review the selection again."
+      )
+      expect(result.deleted).to eq([])
+      expect(first.reload.people.count).to eq(1)
+      expect(CompletedRequirement.where(team_id: [first.id, second.id])).to be_empty
+    end
+
     it "leaves the first team intact when destroying the second one raises" do
       first = team
       second = team
