@@ -80,6 +80,17 @@ describe('RaceList', () => {
     ]);
   });
 
+  it("hides the Who's registered link on a race that has not opened", async () => {
+    mockRaces(
+      buildRace({ id: 3, name: 'Opens Later', open_for_registration: false, registration_status: 'not_yet_open' }),
+      buildRace({ id: 4, name: 'Open Now' }),
+    );
+    renderApp('/');
+    await screen.findByText('Opens Later');
+    const links = screen.getAllByRole('link', { name: t('races.whoRegistered') });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/register/races/4/registrations']);
+  });
+
   it('shows a closed race with the closed badge and no start button', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-01T12:00:00Z') });
     mockRaces(buildRace({ open_for_registration: false, registration_status: 'closed' }));

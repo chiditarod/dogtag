@@ -19,8 +19,7 @@ export function RaceList() {
   if (data.length === 0) return <p>{t('races.empty')}</p>;
 
   // The headliner has its own block above this list (the countdown hero until it opens, then the
-  // banner), with the race's teams and "who's registered" link. The route hides the list when
-  // nothing is left.
+  // banner), with the race's teams. The route hides the list when nothing is left.
   const hero = heroRace(data) ?? bannerRace(data);
   const listed = data.filter((race) => race !== hero);
   if (listed.length === 0) return null;
@@ -59,14 +58,16 @@ export function RaceList() {
                   {hasTeam ? t('races.startAnother') : t('races.start')}
                 </Link>
               )}
-              <div>
-                <Link
-                  to={`/races/${race.id}/registrations`}
-                  className="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:underline"
-                >
-                  {t('races.whoRegistered')}
-                </Link>
-              </div>
+              {race.registration_status !== 'not_yet_open' && (
+                <div>
+                  <Link
+                    to={`/races/${race.id}/registrations`}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:underline"
+                  >
+                    {t('races.whoRegistered')}
+                  </Link>
+                </div>
+              )}
             </Card>
           </li>
         );

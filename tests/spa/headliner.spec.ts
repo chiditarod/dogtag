@@ -62,9 +62,9 @@ test.describe('SPA headliner countdown', () => {
     }
     await expect(card.getByText(/^Registration opens /)).toBeVisible();
 
-    await test.step('The hero stands in for the headliner tile, with its who-registered link', async () => {
+    await test.step('The hero stands in for the headliner tile, with no who-registered link', async () => {
       await expect(tile(page, c.headliner_name)).toHaveCount(0);
-      await expect(card.getByRole('link', { name: "See who's registered" })).toBeVisible();
+      await expect(card.getByRole('link', { name: "See who's registered" })).toHaveCount(0);
     });
 
     await test.step('The logo stands beside the stars, not on top of them', async () => {
