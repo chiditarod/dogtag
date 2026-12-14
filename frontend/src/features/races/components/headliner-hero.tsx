@@ -1,5 +1,4 @@
 import { useId } from 'react';
-import { Link } from 'react-router-dom';
 import holdupLogo from '@/assets/hancock-holdup.png';
 import { RacePass } from '@/features/bonus-passes/components/race-pass';
 import { CountdownStar } from '@/features/races/components/countdown-star';
@@ -13,8 +12,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
  * The big countdown for the pinned race while it has not opened. It stands in for the race's tile,
- * so it also carries the viewer's teams in the race (staff can create them early) and the
- * "who's registered" link.
+ * so it also carries the viewer's teams in the race (staff can create them early). There is no
+ * "who's registered" link: nobody can have registered before the race opens.
  */
 export function HeadlinerHero({ race, teams = [] }: { race: Race; teams?: Team[] }) {
   const nameId = useId();
@@ -62,12 +61,6 @@ export function HeadlinerHero({ race, teams = [] }: { race: Race; teams?: Team[]
             race={race}
             linkClassName="inline-flex min-h-11 items-center justify-center rounded-md bg-star px-4 py-2 text-sm font-semibold text-white hover:bg-starHover"
           />
-          <Link
-            to={`/races/${race.id}/registrations`}
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline hover:no-underline"
-          >
-            {t('races.whoRegistered')}
-          </Link>
         </div>
       </div>
     </section>

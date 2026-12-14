@@ -85,15 +85,12 @@ describe('HeadlinerHero', () => {
     random.mockRestore();
   });
 
-  it("stands in for the race's tile: the viewer's teams and who's registered", () => {
+  it("stands in for the race's tile: the viewer's teams, and no who's registered link before opening", () => {
     renderHero('2026-12-13T16:31:09Z', [buildTeam({ id: 7, name: 'Early Birds' })]);
     const hero = screen.getByRole('region', { name: 'CHIditarod 2027' });
 
     expect(within(hero).getByRole('link', { name: /Early Birds/ })).toHaveAttribute('href', '/teams/7');
-    expect(within(hero).getByRole('link', { name: t('races.whoRegistered') })).toHaveAttribute(
-      'href',
-      `/races/${buildRace().id}/registrations`,
-    );
+    expect(within(hero).queryByRole('link', { name: t('races.whoRegistered') })).toBeNull();
   });
 
   it('shows no team list for a viewer with no team in the race', () => {
