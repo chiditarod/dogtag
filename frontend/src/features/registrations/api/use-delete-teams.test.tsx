@@ -3,6 +3,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { meQueryKey } from '@/features/auth/api/use-me';
+import { staffRaceKey, staffRacesKey } from '@/features/staff-races/api/use-staff-races';
+import { staffTeamQueryKey } from '@/features/staff-teams/api/use-staff-team';
+import { teamQueryKey } from '@/features/teams/api/use-team';
+import { teamsQueryKey } from '@/features/teams/api/use-teams';
 import { ApiError, clearCsrfToken } from '@/lib/api-client';
 import { server } from '@/test/server';
 import { blockedTeams, useDeleteTeams } from './use-delete-teams';
@@ -14,7 +19,7 @@ function setup() {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const view = renderHook(() => useDeleteTeams(7), { wrapper });
-  return { ...view, invalidate };
+  return { ...view, invalidate, client };
 }
 
 const variables = {
@@ -51,6 +56,40 @@ describe('useDeleteTeams', () => {
     expect(deleted).toEqual({ deleted: [{ id: 11, name: 'A' }, { id: 12, name: 'B' }] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['registrations', 7] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['races'] });
+  });
+
+  it('marks the cached staff race stale and drops the deleted teams, so Back to the race page refetches', async () => {
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.post('/api/v1/staff/team_deletions', () =>
+        HttpResponse.json({ deleted: [{ id: 11, name: 'A' }, { id: 12, name: 'B' }] }),
+      ),
+    );
+    const { result, client } = setup();
+    client.setQueryData(staffRaceKey(7), { race: { id: 7, has_teams: true } });
+    client.setQueryData(staffRacesKey, { races: [] });
+    client.setQueryData(['staff', 'payments', { race_id: '7' }], { payments: [] });
+    client.setQueryData(meQueryKey, { id: 1 });
+    client.setQueryData(teamsQueryKey, []);
+    for (const id of [11, 12, 13]) {
+      client.setQueryData(teamQueryKey(id), { id });
+      client.setQueryData(staffTeamQueryKey(id), { id });
+    }
+
+    await act(async () => {
+      await result.current.mutateAsync(variables);
+    });
+
+    for (const key of [staffRaceKey(7), staffRacesKey, ['staff', 'payments', { race_id: '7' }], meQueryKey, teamsQueryKey]) {
+      expect(client.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
+    }
+    for (const id of [11, 12]) {
+      expect(client.getQueryData(teamQueryKey(id))).toBeUndefined();
+      expect(client.getQueryData(staffTeamQueryKey(id))).toBeUndefined();
+    }
+    // A team that was not deleted keeps its cache.
+    expect(client.getQueryData(teamQueryKey(13))).toEqual({ id: 13 });
+    expect(client.getQueryData(staffTeamQueryKey(13))).toEqual({ id: 13 });
   });
 
   it('rejects with the code, the lines and the blocked teams, and refreshes the list', async () => {

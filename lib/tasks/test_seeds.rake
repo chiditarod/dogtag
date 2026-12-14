@@ -28,7 +28,7 @@
 #   rails test_seeds:staff_team_panel         (an operator, a refunder and an owner; a closed race (inside final edits) with a 3-of-5 team, a payment and two emails, a buddy team with its own payment, and an open race with a 2-of-3 team and a $50 fee)
 #   rails test_seeds:legacy_redirects         (an owner with a one-racer team in an open race, a user with a fresh reset token and an admin; old racer and staff URLs)
 #   rails test_seeds:bonus_pass               (an operator; a full open race and a closed race (inside final edits), one mock fee each; a latecomer with no team; a racer with an empty team in the closed race)
-#   rails test_seeds:admin_delete_teams       (an admin and an operator; a race with an unpaid, a finalized, a refunded-and-reopened and a paid team, and a race of two deletable teams)
+#   rails test_seeds:admin_delete_teams       (an admin and an operator; a race with an unpaid, a finalized and a paid team, and a race of three deletable teams (unpaid, refunded, refunded and reopened))
 #   rails test_seeds:cleanup                   (clean up all test data)
 #
 # All tasks abort in production unless ALLOW_TEST_SEEDS_IN_PRODUCTION=true.
@@ -1509,7 +1509,7 @@ namespace :test_seeds do
     puts "✅ Seeded #{team.name} (ID: #{team.id}, closed) and #{open_team.name} (ID: #{open_team.id}, open)"
   end
 
-  desc "An admin and an operator; a race with an unpaid, a finalized, a refunded-and-reopened and a paid team, and a race of two deletable teams (admin team deletion)"
+  desc "An admin and an operator; a race with an unpaid, a finalized and a paid team, and a race of three deletable teams (unpaid, refunded, refunded and reopened) (admin team deletion)"
   task admin_delete_teams: [:guard, :environment] do
     require "factory_bot_rails"
     require "json"
@@ -1553,21 +1553,18 @@ namespace :test_seeds do
       }.merge(attrs))
     end
 
-    # Race A: three deletable teams and one held by an unrefunded payment.
+    # Race A: two deletable teams (unpaid, finalized) and one held by an unrefunded payment.
     race_a = open_race.call("Race Purge #{short} Mixed")
     # Finalize before the fee exists (it would otherwise need paying first).
     finalized = FactoryBot.create(:finalized_team, name: "Test Team Purge Finalized #{short}", race: race_a, user: owner)
     fee_a = MockPaymentRequirement.create!(name: "Registration", race: race_a)
     Tier.create!(requirement: fee_a, price: 7500, begin_at: 4.weeks.ago)
     unpaid = team_of_one.call(race_a, "Unpaid")
-    reopened = team_of_one.call(race_a, "Reopened")
-    payment.call(reopened, fee_a, "reopened",
-      refunded_at: 3.days.ago, refunded_by: admin, stripe_refund_id: "re_seed_#{short}",
-      reopened_at: 2.days.ago, reopened_by: admin)
     paid = team_of_one.call(race_a, "Paid")
     payment.call(paid, fee_a, "paid")
 
-    # Race B: only deletable teams (one unpaid, one refunded and kept), so it can be emptied and deleted.
+    # Race B: only deletable teams (unpaid, refunded and kept, refunded and reopened), so it can be emptied
+    # and deleted.
     race_b = open_race.call("Race Purge #{short} Empty")
     fee_b = MockPaymentRequirement.create!(name: "Registration", race: race_b)
     Tier.create!(requirement: fee_b, price: 7500, begin_at: 4.weeks.ago)
@@ -1575,6 +1572,10 @@ namespace :test_seeds do
     b_refunded = team_of_one.call(race_b, "BRefunded")
     payment.call(b_refunded, fee_b, "b_refunded",
       refunded_at: 1.day.ago, refunded_by: admin, stripe_refund_id: "re_seed_#{short}_b")
+    reopened = team_of_one.call(race_b, "Reopened")
+    payment.call(reopened, fee_b, "reopened",
+      refunded_at: 3.days.ago, refunded_by: admin, stripe_refund_id: "re_seed_#{short}",
+      reopened_at: 2.days.ago, reopened_by: admin)
 
     statuses = CompletedRequirement.joins(:requirement).where(team: [reopened, paid, b_refunded])
                                    .pluck(:team_id, Arel.sql(CompletedRequirement.payment_status_sql)).to_h
@@ -1591,12 +1592,11 @@ namespace :test_seeds do
       race_a_name: race_a.name,
       unpaid_name: unpaid.name,
       finalized_name: finalized.name,
-      reopened_name: reopened.name,
       paid_id: paid.id,
       paid_name: paid.name,
       race_b_id: race_b.id,
       race_b_name: race_b.name,
-      b_team_names: [b_unpaid.name, b_refunded.name]
+      b_team_names: [b_unpaid.name, b_refunded.name, reopened.name]
     )
     puts "✅ Seeded #{race_a.name} (ID: #{race_a.id}) and #{race_b.name} (ID: #{race_b.id})"
   end

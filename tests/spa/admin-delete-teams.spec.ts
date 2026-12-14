@@ -7,9 +7,10 @@ import { seed, type Seed } from '../helpers/seed';
  * Seeded credentials (`test_seeds:admin_delete_teams`, all @example.com, one shared password):
  *   admin_email     an admin: sees Select teams and deletes
  *   operator_email  an operator: never sees Select teams
- *   race_a_*        a race with an unpaid team, a finalized team, a team refunded and reopened (all deletable)
- *                   and a team holding an unrefunded $75 payment (paid_*), which cannot be ticked
- *   race_b_*        a race of two deletable teams (b_team_names: one unpaid, one refunded and kept)
+ *   race_a_*        a race with an unpaid and a finalized team (deletable) and a team holding an unrefunded
+ *                   $75 payment (paid_*), which cannot be ticked
+ *   race_b_*        a race of three deletable teams (b_team_names: unpaid, refunded and kept, refunded and
+ *                   reopened)
  */
 
 interface Credentials {
@@ -21,7 +22,6 @@ interface Credentials {
   race_a_name: string;
   unpaid_name: string;
   finalized_name: string;
-  reopened_name: string;
   paid_id: number;
   paid_name: string;
   race_b_id: number;
@@ -92,12 +92,12 @@ for (const width of [1280, 320]) {
       await login(page, c.operator_email, c.password);
       await page.goto(`/register/races/${c.race_a_id}/registrations`);
       await expect(registeredTab(page, 1)).toBeVisible();
-      await expect(registeringTab(page, 3)).toBeVisible();
+      await expect(registeringTab(page, 2)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Select teams' })).toHaveCount(0);
       await expect(page.getByRole('checkbox')).toHaveCount(0);
     });
 
-    test('an admin deletes three teams of a race; the team holding a payment cannot be ticked', async ({ page }) => {
+    test('an admin deletes two teams of a race; the team holding a payment cannot be ticked', async ({ page }) => {
       const c = seeded.credentials;
       await login(page, c.admin_email, c.password);
       await page.goto(`/register/races/${c.race_a_id}/registrations`);
@@ -105,7 +105,7 @@ for (const width of [1280, 320]) {
 
       await page.getByRole('button', { name: 'Select teams' }).click();
       await expect(toolbar(page)).toContainText('No teams selected');
-      await registeringTab(page, 3).click();
+      await registeringTab(page, 2).click();
 
       // The paid team: a disabled box that says why, and a link to its payments.
       const paidBox = tickBox(page, c.paid_name);
@@ -122,23 +122,22 @@ for (const width of [1280, 320]) {
 
       // Select all on this tab skips the paid team; the finalized team is ticked on the other tab.
       await toolbar(page).getByRole('button', { name: 'Select all shown' }).click();
-      await expect(toolbar(page)).toContainText('2 teams selected');
+      await expect(toolbar(page)).toContainText('1 team selected');
       await expect(toolbar(page)).toContainText('1 skipped: refund its payments first.');
       await expect(tickBox(page, c.unpaid_name)).toBeChecked();
-      await expect(tickBox(page, c.reopened_name)).toBeChecked();
       await expect(paidBox).not.toBeChecked();
       await registeredTab(page, 1).click();
       await tickBox(page, c.finalized_name).check();
-      await expect(toolbar(page)).toContainText('3 teams selected');
+      await expect(toolbar(page)).toContainText('2 teams selected');
       await noSidewaysScroll(page, width);
 
-      await deleteSelected(page, [c.unpaid_name, c.reopened_name, c.finalized_name], width);
+      await deleteSelected(page, [c.unpaid_name, c.finalized_name], width);
 
       await expect(registeredTab(page, 0)).toBeVisible();
       await expect(registeringTab(page, 1)).toBeVisible();
       await registeringTab(page, 1).click();
       await expect(teamRow(page, c.paid_name)).toBeVisible();
-      for (const name of [c.unpaid_name, c.reopened_name, c.finalized_name]) {
+      for (const name of [c.unpaid_name, c.finalized_name]) {
         await expect(teamRow(page, name)).toHaveCount(0);
       }
 
@@ -149,28 +148,32 @@ for (const width of [1280, 320]) {
       await noSidewaysScroll(page, width);
     });
 
-    test('an admin empties a race of deletable teams and then deletes the race', async ({ page }) => {
+    test('an admin empties a race of deletable teams, goes Back to the race and deletes it', async ({ page }) => {
       const c = seeded.credentials;
       await login(page, c.admin_email, c.password);
 
-      // The race still has teams, so it cannot be deleted yet.
+      // The race still has teams, so it cannot be deleted yet (and its page is now cached).
       await page.goto(`/register/staff/races/${c.race_b_id}`);
       await expect(page.getByRole('heading', { name: c.race_b_name })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Delete race' })).toBeDisabled();
 
-      await page.goto(`/register/races/${c.race_b_id}/registrations`);
+      // In-app navigation keeps the query cache, so Back below shows whether the delete refreshed it.
+      await page.getByRole('link', { name: "Who's registered" }).click();
+      await expect(page).toHaveURL(new RegExp(`/register/races/${c.race_b_id}/registrations`));
       await expect(registeredTab(page, 0)).toBeVisible();
-      await registeringTab(page, 2).click();
+      await registeringTab(page, 3).click();
       await page.getByRole('button', { name: 'Select teams' }).click();
       await toolbar(page).getByRole('button', { name: 'Select all shown' }).click();
-      await expect(toolbar(page)).toContainText('2 teams selected');
+      await expect(toolbar(page)).toContainText('3 teams selected');
       await expect(toolbar(page)).not.toContainText('skipped');
 
       await deleteSelected(page, c.b_team_names, width);
       await expect(registeringTab(page, 0)).toBeVisible();
 
-      await page.goto(`/register/staff/races/${c.race_b_id}`);
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`/register/staff/races/${c.race_b_id}$`));
       await expect(page.getByRole('heading', { name: c.race_b_name })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Delete race' })).toBeEnabled();
       await noSidewaysScroll(page, width);
       await page.getByRole('button', { name: 'Delete race' }).click();
       const dialog = page.getByRole('dialog');
