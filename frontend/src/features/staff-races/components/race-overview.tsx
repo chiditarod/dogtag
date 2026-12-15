@@ -11,6 +11,7 @@ import { t } from '@/locales/en';
 import type { StaffRace, StaffRacePaymentRequirement } from '../api/types';
 import { useStaffRace } from '../api/use-staff-races';
 import { DeleteRace } from './delete-race';
+import { RegistrationPace } from './registration-pace';
 import { StatusBadge } from './status-badge';
 
 const STAFF_EMAIL = 'dogtag@chiditarod.org';
@@ -303,6 +304,7 @@ export function RaceOverview({ raceId }: { raceId: string | undefined }) {
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+        <RegistrationPace raceId={String(race.id)} />
         <TeamsCard race={race} />
         <MoneyCard race={race} />
         <ExportCard race={race} />

@@ -20,6 +20,8 @@ export default {
         link: token('link'),
         page: token('page'),
         card: token('card'),
+        chartCreated: token('chart-created'),
+        chartFinalized: token('chart-finalized'),
       },
       fontFamily: {
         display: ['Oswald', 'sans-serif'],
