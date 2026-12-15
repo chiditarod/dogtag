@@ -33,4 +33,13 @@ describe Ability do
       expect(Ability.new(FactoryBot.create(:user)).can?(:reopen, :charges)).to be(false)
     end
   end
+
+  describe "force-deleting teams" do
+    it "is allowed for admins only" do
+      expect(Ability.new(FactoryBot.create(:admin_user)).can?(:force_destroy, Team)).to be(true)
+      expect(Ability.new(FactoryBot.create(:operator_user)).can?(:force_destroy, Team)).to be(false)
+      expect(Ability.new(FactoryBot.create(:refunder_user)).can?(:force_destroy, Team)).to be(false)
+      expect(Ability.new(FactoryBot.create(:user)).can?(:force_destroy, Team)).to be(false)
+    end
+  end
 end

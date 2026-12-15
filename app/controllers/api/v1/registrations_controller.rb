@@ -7,7 +7,7 @@ class Api::V1::RegistrationsController < Api::V1::BaseController
 
   before_action :require_api_user!
 
-  helper_method :answers_for, :payments_paid
+  helper_method :answers_for, :payments_paid, :unrefunded_for
 
   def index
     authorize! :registrations, Race
@@ -23,6 +23,7 @@ class Api::V1::RegistrationsController < Api::V1::BaseController
     @finalized.sort_by! { |team| [team.assigned_team_number ? 0 : 1, team.assigned_team_number.to_i, team.id] }
     @full = @finalized.size >= @race.max_teams
     @registering.sort_by! { |team| [-team.updated_at.to_f, -team.id] }
+    @unrefunded = Teams::UnrefundedPayments.for(teams.map(&:id)) if @staff
   end
 
   private
@@ -51,6 +52,15 @@ class Api::V1::RegistrationsController < Api::V1::BaseController
     when Array then value.map(&:to_s).join(", ").presence
     when Hash then nil
     else value.to_s.presence
+    end
+  end
+
+  # The team's paid or refund-queued payments as the staff row shows them, from the one load in #index.
+  def unrefunded_for(team)
+    Array(@unrefunded[team.id]).map do |payment|
+      { amount_cents: Teams::UnrefundedPayments.amount_cents(payment), fee_name: payment.requirement.name,
+        paid_at: payment.created_at, status: payment.payment_status,
+        payments_path: Teams::AdminDelete.payments_path(@race, team.id) }
     end
   end
 

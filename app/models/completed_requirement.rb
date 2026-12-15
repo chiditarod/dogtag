@@ -92,6 +92,9 @@ class CompletedRequirement < ApplicationRecord
 
   scope :with_payment_status, ->(status) { where("#{payment_status_sql} = ?", status.to_s) }
 
+  # payment_status_sql as a `payment_status` column, for select("completed_requirements.*", payment_status_column).
+  def self.payment_status_column = Arel.sql(payment_status_sql).as("payment_status")
+
   # Rows loaded with `select(..., "#{payment_status_sql} AS payment_status")` already carry it; any other row
   # asks the database, so a loaded status can be stale after the row changes (reload it).
   def payment_status

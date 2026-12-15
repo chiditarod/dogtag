@@ -8,14 +8,23 @@ export class ApiError extends Error {
   errors: FieldErrors;
   /** The API's stable machine code (e.g. `selection_changed`), when the response carries one. */
   code?: string;
+  /** The whole parsed response body, for endpoint-specific details beside the envelope (e.g. `blocked_teams`). */
+  body: Record<string, unknown>;
 
-  constructor(status: number, error: string, errors: FieldErrors = {}, code?: string) {
+  constructor(
+    status: number,
+    error: string,
+    errors: FieldErrors = {},
+    code?: string,
+    body: Record<string, unknown> = {},
+  ) {
     super(error);
     this.name = 'ApiError';
     this.status = status;
     this.error = error;
     this.errors = errors;
     this.code = code;
+    this.body = body;
   }
 }
 
@@ -64,12 +73,15 @@ function getCsrfToken(): Promise<string> {
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
-  const body = await response.json().catch(() => ({}));
+  const parsed = await response.json().catch(() => ({}));
+  // A JSON body that is not an object (null, a list) carries no envelope.
+  const body = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   return new ApiError(
     response.status,
     body.error || `HTTP ${response.status}`,
     body.errors || {},
     typeof body.code === 'string' ? body.code : undefined,
+    body,
   );
 }
 
