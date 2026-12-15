@@ -33,6 +33,16 @@ describe('staff race overview', () => {
     const teams = card('Teams');
     expect(within(teams).getByText('17 newbie teams')).toBeInTheDocument();
     expect(within(teams).getByText('(35% of finalized)')).toBeInTheDocument();
+    const text = teams.textContent ?? '';
+    expect(text.indexOf('48')).toBeLessThan(text.indexOf('17 newbie teams'));
+    expect(text.indexOf('17 newbie teams')).toBeLessThan(text.indexOf('53 still registering'));
+  });
+
+  it('says "1 newbie team" in the singular', async () => {
+    await open(staffRace({ teams: { finalized: 4, total: 4, registering: 0, newbie: 1 } }));
+    const teams = card('Teams');
+    expect(within(teams).getByText('1 newbie team')).toBeInTheDocument();
+    expect(within(teams).getByText('(25% of finalized)')).toBeInTheDocument();
   });
 
   it('shows no share when nothing is finalized', async () => {

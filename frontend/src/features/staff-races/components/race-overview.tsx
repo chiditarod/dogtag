@@ -69,7 +69,7 @@ function TeamsCard({ race }: { race: StaffRace }) {
         <p className="text-sm font-semibold text-starText">{t('staff.race.overLimit', { n: race.over_limit_by })}</p>
       )}
       <p className="text-sm">
-        <strong>{t('staff.race.newbie', { n: newbie })}</strong>
+        <strong>{newbie === 1 ? t('staff.race.newbieOne') : t('staff.race.newbie', { n: newbie })}</strong>
         {finalized > 0 && (
           <span className="text-navy/70">
             {' '}
