@@ -46,10 +46,53 @@ RSpec.describe Races::RegistrationProgress do
     expect(result[:series][:hour].last[:created]).to eq(2)
     expect(result[:series][:hour].first[:created]).to eq(1)
     expect(result[:recent][:hour][:created]).to eq(3)
-    %i[hour day week].each do |window|
-      expect(result[:series][window].sum { it[:created] }).to eq(result[:recent][window][:created])
-      expect(result[:series][window].sum { it[:finalized] }).to eq(result[:recent][window][:finalized])
+  end
+
+  it "counts each window independently from the raw times" do
+    offsets = [0, 30.seconds, 4.minutes, 59.minutes, 61.minutes, 3.hours, 23.hours, 25.hours, 3.days, 6.days, 8.days]
+    offsets.each_with_index do |offset, i|
+      team_at(now - offset, finalized_at: i.even? ? now - offset : :none)
     end
+    result = progress
+    times = offsets.map { now - it }
+    finalized = offsets.each_index.select(&:even?).map { now - offsets[it] }
+
+    { hour: 1.hour, day: 24.hours, week: 7.days }.each do |window, span|
+      from = now - span
+      expect(result[:recent][window][:created]).to eq(times.count { it.between?(from, now) })
+      expect(result[:recent][window][:finalized]).to eq(finalized.count { it.between?(from, now) })
+    end
+  end
+
+  it "puts finalized events on bucket edges like created ones" do
+    team_at(now - 2.days, finalized_at: now)
+    team_at(now - 2.days, finalized_at: now - 1.hour)
+    team_at(now - 2.days, finalized_at: now - 1.hour - 1.second)
+    result = progress
+
+    expect(result[:series][:hour].last[:finalized]).to eq(1)
+    expect(result[:series][:hour].first[:finalized]).to eq(1)
+    expect(result[:recent][:hour][:finalized]).to eq(2)
+  end
+
+  it "counts a team created late on a daylight saving change day on that date" do
+    race.update_columns(registration_open: chicago.local(2026, 3, 7, 9, 0, 0))
+    team_at(chicago.local(2026, 3, 8, 23, 30, 0))
+    rows = described_class.new(race, now: chicago.local(2026, 3, 10, 12, 0, 0)).to_h[:series][:since_opening]
+
+    expect(rows.find { it[:date] == Date.new(2026, 3, 7) }[:created]).to eq(0)
+    expect(rows.find { it[:date] == Date.new(2026, 3, 8) }[:created]).to eq(1)
+    expect(rows.pluck(:date)).to eq((Date.new(2026, 3, 7)..Date.new(2026, 3, 10)).to_a)
+  end
+
+  it "gives an open race with no teams zero points through today" do
+    race.update_columns(registration_open: now - 2.days)
+    result = progress
+
+    expect(result[:totals]).to eq(created: 0, finalized: 0)
+    expect(result[:series][:since_opening].size).to eq(3)
+    expect(result[:series][:since_opening].pluck(:created, :finalized).uniq).to eq([[0, 0]])
+    expect(result[:series][:since_opening].last[:date]).to eq(now.in_time_zone(chicago).to_date)
   end
 
   it "counts finalized by finalized_at, not created_at" do

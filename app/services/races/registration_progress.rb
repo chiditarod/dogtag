@@ -22,7 +22,7 @@ module Races
         now: now,
         time_zone: race.time_zone,
         max_teams: race.max_teams,
-        totals: { created: created_times.size, finalized: finalized_flags.size },
+        totals: { created: created_times.size, finalized: finalized_at_values.size },
         recent: buckets.transform_values { |list| tally(list) },
         series: buckets.merge(since_opening: since_opening)
       }
@@ -30,11 +30,11 @@ module Races
 
     private
 
+    attr_reader :race, :now
+
     def tally(list)
       { created: list.sum { it[:created] }, finalized: list.sum { it[:finalized] } }
     end
-
-    attr_reader :race, :now
 
     def rows
       @rows ||= race.teams.pluck(:created_at, :finalized, :finalized_at)
@@ -45,12 +45,12 @@ module Races
     end
 
     # Times of finalized teams; nil for those finalized before finalized_at existed.
-    def finalized_flags
-      @finalized_flags ||= rows.select { |_, finalized, _| finalized }.map(&:last)
+    def finalized_at_values
+      @finalized_at_values ||= rows.select { |_, finalized, _| finalized }.map(&:last)
     end
 
     def finalized_times
-      @finalized_times ||= finalized_flags.compact
+      @finalized_times ||= finalized_at_values.compact
     end
 
     def buckets_for(count, size)
@@ -64,7 +64,7 @@ module Races
     end
 
     def since_opening
-      zone = ActiveSupport::TimeZone[race.time_zone] || Time.find_zone!("America/Chicago")
+      zone = ActiveSupport::TimeZone[race.time_zone]
       first = [race.registration_open, created_times.min].compact.min
       return [] unless first
 
@@ -73,7 +73,7 @@ module Races
       limit = [race.final_edits_close, last_event].compact.max
       today = now.in_time_zone(zone).to_date
       end_date = limit ? [limit.in_time_zone(zone).to_date, today].min : today
-      undated = finalized_flags.count(&:nil?)
+      undated = finalized_at_values.count(&:nil?)
 
       (start_date..end_date).map do |date|
         cutoff = date == today ? now : date.in_time_zone(zone).end_of_day
