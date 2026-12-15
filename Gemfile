@@ -6,7 +6,6 @@ gem 'bootsnap', require: false
 
 group :production do
   gem 'rails_12factor' # 12 factor support for rails (http://12factor.net/)
-  gem 'newrelic_rpm'
   gem 'rollbar'
 end
 
@@ -19,7 +18,6 @@ gem 'role_model', '~> 0.8.2' # roles
 gem 'stripe', '~> 1.58.0'
 
 # bulk insert db capabilities added natively to Rails 6+
-gem 'activerecord-import'
 
 gem 'pg'
 gem 'json-schema'
@@ -29,7 +27,6 @@ gem 'csv' # Required as bundled gem in Ruby 3.4+
 gem 'wisper-activerecord'
 
 gem 'nokogiri'
-gem 'oj'
 
 
 gem 'rails', '~> 8.0.0'
@@ -40,9 +37,7 @@ gem 'unicorn'
 # see https://yuanjiang.space/switch-rails-server-from-unicorn-to-puma
 # gem 'puma', '~> 3.0'
 
-gem 'responders' # responds_to support
 
-gem 'awesome_print'
 gem 'httpclient'
 
 # Build JSON APIs with ease. Read more: https://github.com/rails/jbuilder

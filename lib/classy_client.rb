@@ -94,13 +94,14 @@ class ClassyClient
 
   # with_supporters allows each page of org supporter records returned
   # from the classy api to be yielded to a block
-  def with_supporters(organization_id, page=1, &block)
-    response = get("/organizations/#{organization_id}/supporters?page=#{page}")
-    yield(response["data"])
-    if response["current_page"] == response["last_page"]
-      return nil
+  def with_supporters(organization_id, page=1)
+    loop do
+      response = get("/organizations/#{organization_id}/supporters?page=#{page}")
+      yield(response["data"])
+      return nil if response["current_page"] == response["last_page"]
+
+      page += 1
     end
-    return with_supporters(organization_id, page+1, &block)
   end
 
   def get_fundraising_team(team_id)

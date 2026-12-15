@@ -26,45 +26,63 @@ module Workers
     sidekiq_options lock: :until_expired, lock_ttl: LOCK_TTL,
                     on_conflict: { client: :log, server: :reject }
 
-    # fetch all organization supporters from classy api and cache them
+    # fetch all organization supporters from classy api and cache them. Each
+    # page is written as it arrives, so a run never holds more than one page
+    # of records in memory. Rows are insert-only (an existing row is skipped),
+    # so a run that fails partway keeps what it stored and the next run
+    # continues from there.
     def run(job, log={})
       cc = ClassyClient.new
 
-      records = []
       orgs = ENV.fetch("CLASSY_ORGS","")
       if orgs == ""
         log("no org ids found in CLASSY_ORGS")
         return
       end
 
+      stored = 0
       orgs.split(",").each do |org_id|
         page = 0
         cc.with_supporters(org_id) do |data|
           page += 1
           log("fetched org supporter records", {page: page}, :debug)
-          data.each do |item|
-            # we only care about org supporter records that are complete
-            # TODO: it's debatable that we need the classy updated_at if we can assume that member ids are monotonicly increasing. however, it's safer to sort by updated_at to protect against classy changing their API.
-            if item["member_id"].nil? || item["email_address"].nil? || item["updated_at"].nil?
-              log("skipping record; missing data", {}, :debug)
-              next
-            end
-
-            record = {
-              classy_org_id: org_id.to_i, email: item["email_address"],
-              classy_member_id: item["member_id"], classy_updated_at: item["updated_at"]
-            }
-            log("adding record", record, :debug)
-            records << record
-          end
+          stored += store_page(org_id, data, log)
         end
         log("classy api fetch complete", {org_id: org_id, pages: page})
       end
 
-      # use activerecord-import gem to bulk-insert all rows in a single SQL transaction with upsert
-      ClassyCacheOrgMember.import(records, validate: true, on_duplicate_key_update: {conflict_target: [:email, :classy_member_id, :classy_updated_at], columns: [:classy_member_id]})
+      log("inserted records into db", {size: stored})
+    end
 
-      log("inserted records into db", {size: records.size})
+    private
+
+    # Validates each complete record with the model, then bulk-inserts the
+    # valid ones, skipping rows that already exist (unique index on email,
+    # member id and classy updated_at). Returns the number of rows sent.
+    def store_page(org_id, data, log)
+      rows = data.filter_map do |item|
+        # we only care about org supporter records that are complete
+        # TODO: it's debatable that we need the classy updated_at if we can assume that member ids are monotonicly increasing. however, it's safer to sort by updated_at to protect against classy changing their API.
+        if item["member_id"].nil? || item["email_address"].nil? || item["updated_at"].nil?
+          log("skipping record; missing data", {}, :debug)
+          next
+        end
+
+        record = ClassyCacheOrgMember.new(
+          classy_org_id: org_id.to_i, email: item["email_address"],
+          classy_member_id: item["member_id"], classy_updated_at: item["updated_at"]
+        )
+        next unless record.valid?
+
+        # Classy sends UTC; the model would parse the string in Time.zone.
+        record.attributes.slice("classy_org_id", "email", "classy_member_id")
+              .merge("classy_updated_at" => Time.find_zone!("UTC").parse(item["updated_at"]))
+      end
+      return 0 if rows.empty?
+
+      # every row was validated above (insert_all itself skips validations)
+      ClassyCacheOrgMember.insert_all(rows, unique_by: :index_classy_org_members) # rubocop:disable Rails/SkipsModelValidations
+      rows.size
     end
   end
 end
