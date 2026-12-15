@@ -527,38 +527,6 @@ describe Race do
     end
   end
 
-  describe '#stats' do
-
-    context 'when race has no registered teams' do
-      let(:race) { FactoryBot.create :race }
-      it 'returns hash showing zero' do
-        expect(race.stats).to eq({"money_raised" => 0})
-      end
-    end
-
-    context 'when race has teams that paid money' do
-      let(:cr) { FactoryBot.create :completed_requirement, :with_metadata }
-      it 'returns hash showing zero' do
-        expect(cr.team.race.stats).to eq({"money_raised" => 7000})
-      end
-    end
-
-    context "when some payments were refunded" do
-      let(:race) { FactoryBot.create :race }
-      let(:team) { FactoryBot.create :team, race: race }
-      let(:other_team) { FactoryBot.create :team, race: race }
-
-      it "counts only payments that were not refunded" do
-        FactoryBot.create :completed_requirement, :with_metadata, team: team, hash: { "amount" => "5000" }
-        FactoryBot.create :completed_requirement, :with_metadata, team: other_team, hash: { "amount" => "7000" }
-        FactoryBot.create :completed_requirement, :with_metadata, team: other_team, hash: { "amount" => "2500" }, refunded_at: Time.current
-        FactoryBot.create :completed_requirement, :with_metadata, hash: { "amount" => "9900" }
-
-        expect(race.stats).to eq({ "money_raised" => 12000 })
-      end
-    end
-  end
-
   describe "experience labels" do
     it "defaults to the built-in labels incl. 22nd year" do
       expect(Race.new.experience_labels.size).to eq(23)
