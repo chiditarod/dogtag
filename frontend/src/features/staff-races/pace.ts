@@ -1,6 +1,10 @@
 import { DEFAULT_TIME_ZONE } from '@/lib/dates';
 import { t } from '@/locales/en';
-import type { PaceBucket, PacePeriod, RaceProgress } from './api/types';
+import type { PaceBucket, PaceCounts, PacePeriod, RaceProgress } from './api/types';
+
+/** The chart's height by breakpoint; the loading placeholder and the chart share it so nothing jumps. */
+export const CHART_HEIGHT_CLASS = 'h-[120px] sm:h-[130px]';
+export const CHART_FALLBACK_HEIGHT = 130;
 
 export const PERIODS: { id: PacePeriod; label: string; short: string }[] = [
   { id: 'hour', label: t('staff.race.pace.lastHour'), short: t('staff.race.pace.hourShort') },
@@ -58,7 +62,7 @@ export function paceSummary(progress: RaceProgress, period: PacePeriod): string 
   return t('staff.race.pace.summaryWindow', { period: label, created, finalized });
 }
 
-export interface PaceRow extends Pick<RaceProgress['totals'], 'created' | 'finalized'> {
+export interface PaceRow extends PaceCounts {
   key: string;
   label: string;
 }

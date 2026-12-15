@@ -70,12 +70,88 @@ describe('registration pace card', () => {
     expect(within(card).queryByRole('table', { name: 'Last day' })).not.toBeInTheDocument();
   });
 
-  it('shows a tooltip when a bucket is focused', async () => {
+  it('is one tab stop; arrow keys move through the buckets and announce each one', async () => {
+    const card = await open();
+    await within(card).findByRole('img');
+    const chart = within(card).getByRole('group', { name: /arrow keys/ });
+    expect(card.querySelectorAll('[tabindex="0"]')).toHaveLength(2); // the checked radio and the chart
+    act(() => chart.focus());
+    expect(await within(card).findByRole('tooltip')).toHaveTextContent('2 pm: 1 created, 0 finalized');
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(within(card).getByRole('tooltip')).toHaveTextContent('1 pm: 0 created, 0 finalized');
+    await userEvent.keyboard('{Home}');
+    expect(within(card).getByRole('tooltip')).toHaveTextContent(/^3 pm: 0 created, 0 finalized$/);
+    expect(card.querySelector('[aria-live=polite]')).toHaveTextContent('3 pm: 0 created, 0 finalized');
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(card.querySelector('[data-active]')).toHaveAttribute('data-active', '0');
+    await userEvent.keyboard('{End}{ArrowRight}');
+    expect(card.querySelector('[data-active]')).toHaveAttribute('data-active', '23');
+    act(() => chart.blur());
+    expect(within(card).queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('shows a tooltip while the pointer is over a bucket', async () => {
     const card = await open();
     const chart = await within(card).findByRole('img');
-    const bucket = chart.querySelectorAll('[data-bucket]')[1] as SVGElement;
-    act(() => bucket.focus());
-    expect(await within(card).findByRole('tooltip')).toHaveTextContent(/: 1 created, 0 finalized/);
+    // 600px wide fallback, 30px left margin, 24 bands of (600 - 30 - 14) / 24.
+    const band = 556 / 24;
+    await userEvent.pointer({ target: chart, coords: { clientX: 30 + band * 1.5 } });
+    expect(await within(card).findByRole('tooltip')).toHaveTextContent('4 pm: 1 created, 0 finalized');
+    await userEvent.unhover(chart);
+    expect(within(card).queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('keeps the tooltip inside the chart at the first and last bucket', async () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 200 });
+    try {
+      const card = await open();
+      const chart = await within(card).findByRole('group', { name: /arrow keys/ });
+      act(() => chart.focus());
+      await userEvent.keyboard('{End}');
+      expect(within(card).getByRole('tooltip')).toHaveStyle({ left: '400px' });
+      await userEvent.keyboard('{Home}');
+      expect(within(card).getByRole('tooltip')).toHaveStyle({ left: '0px' });
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', original);
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetWidth;
+    }
+  });
+
+  it('draws y ticks at 0, half and the nice maximum', async () => {
+    const card = await open();
+    const chart = await within(card).findByRole('img');
+    const labels = [...chart.querySelectorAll('text')].map((n) => n.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['0', '2', '4']));
+    await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
+    const since = [...(await within(card).findByRole('img')).querySelectorAll('text')].map((n) => n.textContent);
+    expect(since).toEqual(expect.arrayContaining(['0', '100', '200']));
+  });
+
+  it('draws the team limit on Since opening only when the race has one', async () => {
+    const card = await open();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
+    const chart = await within(card).findByRole('img');
+    expect(chart).toHaveTextContent('Team limit 150');
+    expect(chart.querySelector('line[stroke-dasharray]')).toBeInTheDocument();
+  });
+
+  it('leaves the team limit out when there is none', async () => {
+    const card = await open(raceProgress({ max_teams: null }));
+    await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
+    const chart = await within(card).findByRole('img');
+    expect(chart).not.toHaveTextContent('Team limit');
+    expect(chart.querySelector('line[stroke-dasharray]')).not.toBeInTheDocument();
+  });
+
+  it('lays out one block per measure for narrow screens', async () => {
+    const card = await open();
+    const blocks = [...card.querySelectorAll('dl')];
+    expect(blocks).toHaveLength(2);
+    const terms = [...blocks[1].querySelectorAll('dt')].map((n) => n.textContent);
+    expect(terms).toEqual(['Hour', 'Day', 'Week', 'Total']);
+    expect([...blocks[1].querySelectorAll('dd')].map((n) => n.textContent)).toEqual(['0', '2', '44', '48of 150']);
+    expect(blocks[0].querySelectorAll('dd')[1].parentElement).toHaveClass('bg-navy/5');
   });
 
   it('says so when there are no teams yet', async () => {

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Group } from '@visx/group';
 import { scaleBand, scaleLinear } from '@visx/scale';
 import { BarRounded, LinePath } from '@visx/shape';
 import { t } from '@/locales/en';
 import type { PacePeriod, RaceProgress } from '../api/types';
-import { niceMax, paceRows, paceSummary } from '../pace';
+import { CHART_FALLBACK_HEIGHT, CHART_HEIGHT_CLASS, niceMax, paceRows, paceSummary } from '../pace';
 
 const SM = 640;
 const FALLBACK_WIDTH = 600;
@@ -12,21 +12,21 @@ const GAP = 2;
 const MAX_BAR = 16;
 const MARGIN = { top: 10, bottom: 22 };
 
-/** The card's width, tracked with a ResizeObserver; a fixed width where there is none (tests). */
-function useWidth() {
+/** The box's size, tracked with a ResizeObserver; fixed sizes where there is none (tests). */
+function useSize() {
   const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const read = () => setWidth(el.clientWidth);
+    const read = () => setSize({ width: el.clientWidth, height: el.clientHeight });
     read();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(read);
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  return { ref, width: width || FALLBACK_WIDTH };
+  return { ref, width: size.width || FALLBACK_WIDTH, height: size.height || CHART_FALLBACK_HEIGHT };
 }
 
 function labelEvery(period: PacePeriod, narrow: boolean, count: number, innerWidth: number): number {
@@ -37,10 +37,11 @@ function labelEvery(period: PacePeriod, narrow: boolean, count: number, innerWid
 }
 
 export default function RegistrationPaceChart({ progress, period }: { progress: RaceProgress; period: PacePeriod }) {
-  const { ref, width } = useWidth();
+  const { ref, width, height } = useSize();
   const [active, setActive] = useState<number | null>(null);
+  const [tipWidth, setTipWidth] = useState(0);
+  const tipRef = useRef<HTMLDivElement>(null);
   const narrow = width < SM;
-  const height = narrow ? 120 : 130;
   const margin = { ...MARGIN, left: 30, right: narrow ? 8 : 14 };
   const iw = Math.max(1, width - margin.left - margin.right);
   const ih = height - margin.top - margin.bottom;
@@ -51,13 +52,13 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
     ? niceMax(Math.max(progress.max_teams ?? 0, ...rows.map((r) => r.created)))
     : niceMax(Math.max(...rows.map((r) => Math.max(r.created, r.finalized))));
   const y = scaleLinear({ domain: [0, top], range: [ih, 0] });
-  const ticks = top <= 4 ? [0, 2, 4] : [0, top / 2, top];
+  const ticks = [0, top / 2, top];
   const n = rows.length;
   const band = scaleBand<number>({ domain: rows.map((_, i) => i), range: [0, iw] });
   const bandWidth = band.bandwidth();
   const x = since ? (i: number) => (n > 1 ? (i * iw) / (n - 1) : iw / 2) : (i: number) => (band(i) ?? 0) + bandWidth / 2;
   const every = labelEvery(period, narrow, n, iw);
-  const hitWidth = since ? iw / Math.max(1, n - 1) : bandWidth;
+  const step = since ? iw / Math.max(1, n - 1) : bandWidth;
   const barWidth = Math.max(2, Math.min(MAX_BAR, (bandWidth - 4 - GAP) / 2));
 
   const tip = (i: number) => {
@@ -65,9 +66,39 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
     return t('staff.race.pace.tip', { label: r.label, created: r.created, finalized: r.finalized });
   };
   const activeX = active === null ? 0 : margin.left + x(active);
+  useLayoutEffect(() => {
+    if (active !== null && tipRef.current) setTipWidth(tipRef.current.offsetWidth);
+  }, [active]);
 
+  const move = (to: number | null) => setActive(to === null ? null : Math.min(n - 1, Math.max(0, to)));
+  const onKeyDown = (e: KeyboardEvent) => {
+    const now = active ?? n - 1;
+    const next = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: n - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    move(next);
+  };
+  const onMouseMove = (e: MouseEvent<SVGSVGElement>) => {
+    const px = e.clientX - e.currentTarget.getBoundingClientRect().left - margin.left;
+    if (px < 0 || px > iw) return setActive(null);
+    move(since ? Math.round(px / step) : Math.floor(px / step));
+  };
+
+  // The chart is a single tab stop that reads its buckets with the arrow keys (its SVG is role=img, so
+  // the buckets themselves cannot take focus); the table beneath is the plain alternative.
   return (
-    <div ref={ref} className="relative">
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <div
+      ref={ref}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      role="group"
+      aria-label={t('staff.race.pace.chartKeys')}
+      onKeyDown={onKeyDown}
+      onFocus={() => setActive((a) => a ?? n - 1)}
+      onBlur={() => setActive(null)}
+      className={`relative rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-link ${CHART_HEIGHT_CLASS}`}
+    >
       <svg
         role="img"
         aria-label={paceSummary(progress, period)}
@@ -75,6 +106,8 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
         height={height}
         viewBox={`0 0 ${width} ${height}`}
         className="block overflow-visible"
+        onMouseMove={onMouseMove}
+        onMouseLeave={() => setActive(null)}
       >
         <Group left={margin.left} top={margin.top}>
           {ticks.map((v) => (
@@ -158,30 +191,27 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
             );
           })}
 
-          {rows.map((r, i) => (
+          {active !== null && (
             <rect
-              key={r.key}
-              data-bucket={i}
-              x={Math.max(0, since ? x(i) - hitWidth / 2 : (band(i) ?? 0))}
+              data-active={active}
+              x={since ? Math.max(0, x(active) - step / 2) : (band(active) ?? 0)}
               y={0}
-              width={hitWidth}
+              width={since ? Math.min(iw, x(active) + step / 2) - Math.max(0, x(active) - step / 2) : bandWidth}
               height={ih}
-              tabIndex={0}
-              aria-label={tip(i)}
-              onMouseEnter={() => setActive(i)}
-              onMouseLeave={() => setActive((a) => (a === i ? null : a))}
-              onFocus={() => setActive(i)}
-              onBlur={() => setActive((a) => (a === i ? null : a))}
-              className={`outline-none ${active === i ? 'fill-navy/5' : 'fill-transparent'} focus-visible:stroke-link focus-visible:stroke-2`}
+              className="pointer-events-none fill-navy/5"
             />
-          ))}
+          )}
         </Group>
       </svg>
+      <span className="sr-only" aria-live="polite">
+        {active !== null && tip(active)}
+      </span>
       {active !== null && (
         <div
+          ref={tipRef}
           role="tooltip"
-          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-navy px-2 py-1 text-xs text-page"
-          style={{ left: Math.min(Math.max(activeX, 80), Math.max(80, width - 80)) }}
+          className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md bg-navy px-2 py-1 text-xs text-page"
+          style={{ left: Math.min(Math.max(activeX - tipWidth / 2, 0), Math.max(0, width - tipWidth)) }}
         >
           {tip(active)}
         </div>

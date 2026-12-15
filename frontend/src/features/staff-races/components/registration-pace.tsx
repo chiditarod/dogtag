@@ -1,16 +1,14 @@
 import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Card } from '@/components/ui/card';
 import { QueryError } from '@/components/ui/query-state';
 import { t } from '@/locales/en';
 import type { PacePeriod, RaceProgress } from '../api/types';
 import { useRaceProgress } from '../api/use-race-progress';
-import { PERIODS, paceRows, paceSummary } from '../pace';
+import { CHART_HEIGHT_CLASS, PERIODS, paceRows, paceSummary } from '../pace';
 import { Sparkline } from './sparkline';
 
 // visx stays out of the entry chunk: the router imports this file eagerly, the chart only on demand.
 const RegistrationPaceChart = lazy(() => import('./registration-pace-chart'));
 
-const CHART_HEIGHT = 'h-[120px] sm:h-[130px]';
 const MEASURES = [
   { key: 'created', label: () => t('staff.race.pace.created'), swatch: 'bg-chartCreated', text: 'text-chartCreated' },
   {
@@ -68,11 +66,9 @@ function PeriodToggle({ period, onChange }: { period: PacePeriod; onChange: (p: 
             tabIndex={checked ? 0 : -1}
             onClick={() => onChange(p.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className={`px-2.5 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link ${
-              i % 2 === 1 ? 'border-l border-flag' : ''
-            } ${i % 2 === 0 && i > 0 ? 'max-sm:border-l-0 sm:border-l' : ''} ${i >= 2 ? 'max-sm:border-t max-sm:border-flag' : ''} ${
-              checked ? 'bg-navy text-page' : 'text-navy hover:bg-navy/5'
-            }`}
+            className={`border-flag px-2.5 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link ${
+              i === 0 ? '' : i === 2 ? 'max-sm:border-l-0 sm:border-l' : 'border-l'
+            } ${i >= 2 ? 'max-sm:border-t' : ''} ${checked ? 'bg-navy text-page' : 'text-navy hover:bg-navy/5'}`}
           >
             {p.label}
           </button>
@@ -94,7 +90,9 @@ function Counts({ progress, period }: { progress: RaceProgress; period: PacePeri
             <th scope="col" className="px-2 py-0.5 text-left">
               <span className="sr-only">{t('staff.race.pace.measure')}</span>
             </th>
-            <th scope="col" aria-hidden="true" className="w-[84px]" />
+            <th scope="col" className="w-[84px]">
+              <span className="sr-only">{t('staff.race.pace.trend')}</span>
+            </th>
             {columns.map((c) => (
               <th
                 key={c.id}
@@ -114,9 +112,7 @@ function Counts({ progress, period }: { progress: RaceProgress; period: PacePeri
                 {m.label()}
               </th>
               <td className="py-0.5 pl-0">
-                <span className={m.text}>
-                  <Sparkline values={spark(m.key)} className={m.text} />
-                </span>
+                <Sparkline values={spark(m.key)} className={m.text} />
               </td>
               {PERIODS.map((p) => (
                 <td key={p.id} className={`px-2 py-0.5 text-right text-[15px] font-bold ${cell(p.id)}`}>
@@ -205,7 +201,7 @@ function Body({ progress, headingId }: { progress: RaceProgress; headingId: stri
         <p className="py-4 text-center text-sm text-navy/70">{t('staff.race.pace.empty')}</p>
       ) : (
         <div>
-          <Suspense fallback={<div className={`${CHART_HEIGHT} w-full`} />}>
+          <Suspense fallback={<div className={`${CHART_HEIGHT_CLASS} w-full`} />}>
             <RegistrationPaceChart progress={progress} period={period} />
           </Suspense>
           <p className="text-xs text-navy/70">
@@ -240,7 +236,11 @@ export function RegistrationPace({ raceId }: { raceId: string }) {
   const id = useId();
   const { data, isError, refetch } = useRaceProgress(raceId);
   return (
-    <Card role="region" aria-labelledby={id} className="min-w-0 space-y-1.5 !px-3 !py-3 sm:!px-4 md:col-span-2">
+    <div
+      role="region"
+      aria-labelledby={id}
+      className="min-w-0 space-y-1.5 rounded-lg border border-flag bg-card px-3 py-3 shadow-sm sm:px-4 md:col-span-2"
+    >
       {data ? (
         <Body progress={data} headingId={id} />
       ) : (
@@ -249,6 +249,6 @@ export function RegistrationPace({ raceId }: { raceId: string }) {
           {isError ? <QueryError onRetry={() => void refetch()} /> : <div aria-hidden="true" className="h-[250px]" />}
         </>
       )}
-    </Card>
+    </div>
   );
 }

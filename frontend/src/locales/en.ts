@@ -82,6 +82,8 @@ export const en = {
   'staff.race.pace.empty': 'No teams yet. Pace shows here once the first team is created.',
   'staff.race.pace.measure': 'Measure',
   'staff.race.pace.when': 'When',
+  'staff.race.pace.trend': 'Trend since opening',
+  'staff.race.pace.chartKeys': 'Chart. Use the left and right arrow keys to read each value.',
   'staff.race.pace.tip': '{label}: {created} created, {finalized} finalized',
   'staff.race.newbieShare': '({pct}% of finalized)',
   'staff.race.overLimit': 'Over the team limit by {n}',
