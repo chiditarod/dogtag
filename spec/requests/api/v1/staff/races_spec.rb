@@ -106,7 +106,7 @@ describe "API v1 staff races", type: :request do
         "experience_labels_text" => "Newbie\nVet", "classy_campaign_id" => 12_345, "classy_default_goal" => 2000,
         "confirmation_text" => "# Hi", "confirmation_text_max_length" => Race::CONFIRMATION_TEXT_MAX_LENGTH,
         "money" => { "gross_cents" => 7000, "refunded_cents" => 2000, "net_cents" => 5000 },
-        "teams" => { "finalized" => 1, "total" => 2, "registering" => 1 },
+        "teams" => { "finalized" => 1, "total" => 2, "registering" => 1, "newbie" => 0 },
         "racer_emails" => finalized.people.map(&:email).uniq.sort,
         "setup_problems" => ["Entry Fee has no price when registration opens"], "can_destroy" => false, "has_teams" => true)
       expect(body["racer_emails"]).not_to be_empty
@@ -137,6 +137,50 @@ describe "API v1 staff races", type: :request do
       get "/api/v1/staff/races/0"
 
       expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  describe "GET /api/v1/staff/races/:id/progress" do
+    it "gives an operator the race's pace" do
+      api_login(FactoryBot.create(:operator_user))
+      FactoryBot.create(:team, race: newer)
+      done = FactoryBot.create(:finalized_team, race: newer)
+      done.update_columns(finalized_at: 10.minutes.ago)
+      get "/api/v1/staff/races/#{newer.id}/progress"
+
+      expect(response).to have_http_status(:ok)
+      expect(json["progress"]["totals"]).to eq("created" => 2, "finalized" => 1)
+      expect(json["progress"]["series"]["day"].size).to eq(24)
+      expect(json["progress"]["recent"]["hour"]["finalized"]).to eq(1)
+      expect(json["progress"]["series"]["since_opening"].first["date"]).to match(/\A\d{4}-\d\d-\d\d\z/)
+    end
+
+    it "is 401 logged out, 403 for racers and refunders, 404 for an unknown race" do
+      get "/api/v1/staff/races/#{newer.id}/progress"
+      expect(response).to have_http_status(:unauthorized)
+
+      %i[user refunder_user].each do |factory|
+        api_login(FactoryBot.create(factory))
+        get "/api/v1/staff/races/#{newer.id}/progress"
+        expect(response).to have_http_status(:forbidden)
+      end
+
+      api_login(FactoryBot.create(:operator_user))
+      get "/api/v1/staff/races/0/progress"
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  describe "teams.newbie on the staff race" do
+    it "counts finalized teams whose new_team is true" do
+      api_login(FactoryBot.create(:operator_user))
+      FactoryBot.create(:finalized_team, race: newer).update_columns(new_team: true)
+      FactoryBot.create(:finalized_team, race: newer).update_columns(new_team: false, new_team_overridden: true)
+      FactoryBot.create(:finalized_team, race: newer).update_columns(new_team: true, new_team_overridden: true)
+      FactoryBot.create(:team, race: newer).update_columns(new_team: true)
+      get "/api/v1/staff/races/#{newer.id}"
+
+      expect(json["race"]["teams"]["newbie"]).to eq(2)
     end
   end
 

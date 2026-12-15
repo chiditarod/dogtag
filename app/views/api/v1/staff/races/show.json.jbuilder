@@ -11,6 +11,7 @@ json.race do
     json.finalized counts[:finalized]
     json.total counts[:total]
     json.registering counts[:total] - counts[:finalized]
+    json.newbie counts[:newbie]
   end
   json.racer_emails @racer_emails
   json.payment_requirements @race.requirements.select { |requirement| requirement.is_a?(PaymentRequirement) } do |requirement|

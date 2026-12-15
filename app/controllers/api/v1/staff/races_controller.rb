@@ -53,6 +53,12 @@ class Api::V1::Staff::RacesController < Api::V1::Staff::BaseController
     head :no_content
   end
 
+  # Registration pace: counts and time series for the staff race page's charts.
+  def progress
+    @race = Race.find(params[:id])
+    @progress = Races::RegistrationProgress.new(@race).to_h
+  end
+
   # A plain same-origin download link, so it answers with the file, not JSON.
   def export
     authorize!(:export, @race)
@@ -143,11 +149,12 @@ class Api::V1::Staff::RacesController < Api::V1::Staff::BaseController
     TIME_ZONE_NEEDS_DATES unless RaceDateParams::FIELDS.all? { |field| attrs.key?(field) }
   end
 
-  # { race_id => { finalized:, total: } } in one grouped query.
+  # { race_id => { finalized:, total:, newbie: } } in one grouped query.
   def team_counts(races)
     rows = Team.where(race_id: races.map(&:id)).group(:race_id)
-      .pluck(:race_id, Arel.sql("COUNT(*)"), Arel.sql("COUNT(*) FILTER (WHERE finalized)"))
-    rows.to_h { |race_id, total, finalized| [race_id, { finalized:, total: }] }
-      .tap { |counts| counts.default = { finalized: 0, total: 0 } }
+      .pluck(:race_id, Arel.sql("COUNT(*)"), Arel.sql("COUNT(*) FILTER (WHERE finalized)"),
+             Arel.sql("COUNT(*) FILTER (WHERE finalized AND new_team)"))
+    rows.to_h { |race_id, total, finalized, newbie| [race_id, { finalized:, total:, newbie: }] }
+      .tap { |counts| counts.default = { finalized: 0, total: 0, newbie: 0 } }
   end
 end

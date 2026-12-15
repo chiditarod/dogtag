@@ -64,7 +64,7 @@ module Races
     end
 
     def since_opening
-      zone = ActiveSupport::TimeZone[race.time_zone]
+      zone = Time.find_zone!(race.time_zone)
       first = [race.registration_open, created_times.min].compact.min
       return [] unless first
 

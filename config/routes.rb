@@ -78,6 +78,7 @@ Rails.application.routes.draw do
         resources :sent_emails, only: [:index]
         resources :races, only: [:index, :new, :show, :create, :update, :destroy] do
           get :export, on: :member, defaults: { format: :csv }
+          get :progress, on: :member
           resources :requirements, only: [:index, :create]
         end
         resources :requirements, only: [:show, :update, :destroy] do
