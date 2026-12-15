@@ -115,8 +115,8 @@ function firstSyntaxError(text: string): number {
   }
 }
 
-/** Line and column (1-based) of an index in the text. */
-function locationAt(text: string, index: number): JsonLocation {
+/** Line and column (1-based) of an index in the text; the editor shows it for the cursor. */
+export function locationAt(text: string, index: number): JsonLocation {
   const before = text.slice(0, index);
   return { line: before.split('\n').length, column: index - (before.lastIndexOf('\n') + 1) + 1 };
 }
