@@ -2,19 +2,19 @@
 
 ## Intent
 
-When an operator or admin opens a race on the staff pages (`/register/staff/races/:id`), they want to know at a glance how registration is going: how many teams have been created versus finalized, how many of them are truly new teams, and how fast that is moving (last hour, last day, last week). Today the overview shows only current totals (the Teams card: finalized of max, still registering), with no sense of pace.
+When an operator or admin opens a race on the staff pages (`/register/staff/races/:id`), they want to know at a glance how registration is going: how many teams have been created versus finalized and how fast that is moving (last hour, last day, last week), and, separately, how many newbie teams there are. Today the overview shows only current totals (the Teams card: finalized of max, still registering), with no sense of pace.
 
 ## Goals
 
-- Counts of teams **created** and **finalized**, and of the **new teams** among each (`new_team` true), for the last hour, last day and last week, plus totals.
-- A chart of created and finalized (not the first-time counts: the owner wants those available as numbers, not charted) that the viewer toggles between **Last hour**, **Last day**, **Last week** and **Since opening**.
-- Sparklines so the trend of each measure is readable without the chart.
+- A **Registration pace** card with exactly two measures, **Created** and **Finalized**: counts for the last hour, last day and last week plus totals, a sparkline each, and a chart the viewer toggles between **Last hour**, **Last day**, **Last week** and **Since opening**.
+- Separately, a **newbie teams** stat on the same page (in the Teams card), not part of the pace card or chart.
 - Works at 320px, in dark mode, and for screen readers (the numbers are text; the chart has a text alternative).
 
 ## Non-goals
 
 - Minute-by-minute or live-updating monitoring. The page refreshes on load and on window focus (TanStack defaults); no polling.
 - Year-over-year comparison, money charts, racer counts, per-fee breakdowns.
+- Newbie counts over time or by period: newbie is one stat, not a pace measure (owner: "I want only Created and Finalized").
 - Charts on any racer page.
 
 ## Anti-goals
@@ -27,7 +27,7 @@ When an operator or admin opens a race on the staff pages (`/register/staff/race
 
 - **Created**: teams in the race by `teams.created_at`. Deleted teams are gone and are not counted.
 - **Finalized**: teams currently finalized, by the new `teams.finalized_at`. A team that unfinalizes drops out; if it finalizes again it counts at its new time.
-- **First-time teams** (the stored `new_team` flag; labelled "first-time" on the page so it cannot be read as "newly created") are counted twice, as the owner asked ("newly created and newly finalized"): **new created** = created teams with `teams.new_team = true`, bucketed by `created_at`; **new finalized** = finalized teams with `new_team = true`, bucketed by `finalized_at`. Staff overrides are respected ("don't ignore staff override"), so this is the stored flag, not a recomputation from experience. A team with no racers yet has `new_team` nil and is not new. The created count reflects each team's flag today, so it can move as rosters change.
+- **Newbie teams** (the Teams card stat only): finalized teams with `teams.new_team = true`, the stored flag, so staff overrides are respected (owner: "don't ignore staff override"). Labelled "newbie", the owner's word, so it cannot be read as "newly created". Only finalized teams count (my call: a team still registering has a roster that can change, and no racers means `new_team` nil).
 - **Last hour / day / week**: trailing windows ending now (`now - 1h`, `now - 24h`, `now - 7d`), not calendar periods.
 
 ## Approaches considered
@@ -58,7 +58,7 @@ Unused in `app/`, `lib/` and the SPA. Delete the method and its block in `spec/m
 
 `GET /api/v1/staff/races/:race_id/progress` on `Api::V1::Staff::RacesController` (a `progress` member action), authorized like `show` (admin and operator; a refunder gets 403, a racer 403, logged out 401). Route added under the existing staff races resource.
 
-The calculation lives in a plain Ruby object, `app/services/races/registration_progress.rb` (`Races::RegistrationProgress.new(race, now: Time.current).to_h`), reading one query: `race.teams.pluck(:created_at, :finalized, :finalized_at, :new_team)`. Bucketing happens in Ruby in `race.time_zone`.
+The calculation lives in a plain Ruby object, `app/services/races/registration_progress.rb` (`Races::RegistrationProgress.new(race, now: Time.current).to_h`), reading one query: `race.teams.pluck(:created_at, :finalized, :finalized_at)`. Bucketing happens in Ruby in `race.time_zone`.
 
 Response (jbuilder, `progress.json.jbuilder`):
 
@@ -68,11 +68,11 @@ Response (jbuilder, `progress.json.jbuilder`):
     "now": "2026-12-14T15:04:05Z",
     "time_zone": "America/Chicago",
     "max_teams": 150,
-    "totals": { "created": 61, "created_new": 25, "finalized": 42, "finalized_new": 18 },
+    "totals": { "created": 61, "finalized": 42 },
     "recent": {
-      "hour": { "created": 2, "created_new": 1, "finalized": 0, "finalized_new": 0 },
-      "day":  { "created": 14, "created_new": 5, "finalized": 6, "finalized_new": 2 },
-      "week": { "created": 61, "created_new": 25, "finalized": 30, "finalized_new": 9 }
+      "hour": { "created": 2, "finalized": 0 },
+      "day":  { "created": 14, "finalized": 6 },
+      "week": { "created": 61, "finalized": 30 }
     },
     "series": {
       "hour": [{ "start": "...", "end": "...", "created": 0, "finalized": 0 }],
@@ -84,9 +84,13 @@ Response (jbuilder, `progress.json.jbuilder`):
 }
 ```
 
-- `hour`: 12 trailing five-minute buckets ending at `now`; `day`: 24 trailing one-hour buckets; `week`: 7 trailing 24-hour buckets. Buckets are half-open `[start, end)` with the last ending at `now`, so each series sums exactly to its `recent` created and finalized counts. Series carry no first-time counts (not charted).
+- `hour`: 12 trailing five-minute buckets ending at `now`; `day`: 24 trailing one-hour buckets; `week`: 7 trailing 24-hour buckets. Buckets are half-open `[start, end)` with the last ending at `now`, so each series sums exactly to its `recent` created and finalized counts.
 - `since_opening`: **cumulative** daily points, one per calendar day in the race's zone, from the earlier of `registration_open` and the first team's `created_at` through the later of the day of `final_edits_close` and the day of the latest team timestamp, but never past today (my call: staff can create or finalize after `final_edits_close`, and the last point must equal the totals). Each point is the running total at the end of that day (today: as of now). An empty race returns zeros and an empty `since_opening`.
 - `max_teams` may be null.
+
+### Newbie stat
+
+`GET /api/v1/staff/races/:id` (`show.json.jbuilder`) gains `teams.newbie`: the count of finalized teams with `new_team = true`. It comes from the existing grouped `team_counts` query in `Api::V1::Staff::RacesController` as one more `COUNT(*) FILTER (WHERE finalized AND new_team)` column, so no extra query.
 
 ## SPA
 
@@ -98,21 +102,30 @@ A full-width **Registration pace** card at the top of the overview grid (`md:col
 Registration pace                         [Last hour][Last day][Last week][Since opening]
                      Last hour   Last day   Last week   Total
 Created     ╱╲╱▔       2          14          61        61
-  first-time           1           5          25        25 (41%)
 Finalized   ▁▂▅█       0           6          30        42 of 150
-  first-time           0           2           9        18 (43%)
 
 [ chart for the selected period ]
 ```
 
-- The counts table is always visible (all three windows at once, as the owner asked), as a real `<table>` with row and column headers. Below `sm` it becomes one block per measure with the four numbers as a small definition list, so nothing scrolls sideways at 320px.
-- Created and Finalized each have a sparkline (the first-time rows sit under their parent as plain numbers, without one): the cumulative `since_opening` series for that measure (no axes, a dot at the latest value, `aria-hidden` because the numbers beside it carry the data).
+- The counts table is always visible (all three windows at once, as the owner asked), two rows only, as a real `<table>` with row and column headers. Below `sm` it becomes one block per measure with the four numbers as a small definition list, so nothing scrolls sideways at 320px.
+- Created and Finalized each have a sparkline: the cumulative `since_opening` series for that measure (no axes, a dot at the latest value, `aria-hidden` because the numbers beside it carry the data).
 - The toggle is a segmented control (`role="radiogroup"` of radios, arrow keys move), default **Last day**. The selected column in the counts table is highlighted to tie the toggle to the numbers.
 - The chart, for **Last hour / day / week**: bars per bucket, created and finalized side by side; x axis in the race's local time (`h:mm` for hour, `ha` for day, weekday for week). For **Since opening**: cumulative lines for created and finalized, with a dashed horizontal rule at `max_teams` when set, labelled "Team limit 150".
 - Text alternative: a visually hidden table (or `<details>` "Show as a table") of the selected series, plus a one-sentence `aria-label` summary on the SVG ("Last day: 14 teams created, 6 finalized").
 - Colours from the design tokens, never hardcoded: created in link blue (`text-link`), finalized in star red; axes and grid in `navy` at low opacity. Dark mode follows the CSS variables. The dataviz skill's mark and colour checks apply when building the chart.
 - Empty state: a race with no teams shows the counts as zeros and, in place of the chart, "No teams yet. Pace shows here once the first team is created."
 - Loading and error states are local to the card (the rest of the overview does not wait on it); an error shows `QueryError` with retry inside the card.
+
+### Newbie stat in the Teams card
+
+The existing `TeamsCard` (`race-overview.tsx`) gets one line under the finalized count: "18 newbie teams (43% of finalized)", omitted percentage when nothing is finalized ("0 newbie teams"). Copy under `staff.race.newbie*`.
+
+```
+Teams
+42 finalized of 150
+18 newbie teams (43% of finalized)
+19 still registering
+```
 
 ### Code splitting
 
@@ -129,13 +142,13 @@ All strings under `staff.race.pace.*` in `frontend/src/locales/en.ts`.
 ## Seeds
 
 - `lib/staging_seed.rb`: spread `teams.created_at` (and `finalized_at`/`notified_at` for finalized teams) over the registration window with an opening-day spike and a long tail, via `update_columns` after create, so staging shows a believable chart.
-- New `test_seeds:registration_pace` (unique `TEST_UNIQUE_ID`, `@example.com` users, added to `test_seeds:cleanup`): one race with teams at known offsets from now (inside the last hour, last day, last week and older), a mix of finalized, new and staff-overridden new teams, and a `max_teams`.
+- New `test_seeds:registration_pace` (unique `TEST_UNIQUE_ID`, `@example.com` users, added to `test_seeds:cleanup`): one race with teams at known offsets from now (inside the last hour, last day, last week and older), a mix of finalized and unfinalized teams, newbie and staff-overridden newbie teams, and a `max_teams`.
 
 ## Tests
 
-- RSpec: `Races::RegistrationProgress` (each window and bucket boundary, half-open edges, sums equal recent counts, time zone with Zonebie by building times in the race zone, cumulative since-opening including a nil `finalized_at`, staff override counted in both new counts, a new team created but not finalized counted only in created, a team with no racers not new, empty race), the request spec for `progress` (status per role plus body), `Team#finalize`/`#unfinalize` setting and clearing `finalized_at`, the migration `backfill`, and removing `#stats`.
-- Vitest: the card renders counts, toggle switches the chart and the highlighted column, keyboard on the radiogroup, empty and error states, the text alternative.
-- Playwright `tests/spa/registration-pace.spec.ts` on the new seed: counts match the seed, toggle works, no horizontal scroll at 320px, dark mode renders.
+- RSpec: `Races::RegistrationProgress` (each window and bucket boundary, half-open edges, sums equal recent counts, time zone with Zonebie by building times in the race zone, cumulative since-opening including a nil `finalized_at`, empty race), the request spec for `show` asserting `teams.newbie` (staff override counted, an unfinalized new team not counted), the request spec for `progress` (status per role plus body), `Team#finalize`/`#unfinalize` setting and clearing `finalized_at`, the migration `backfill`, and removing `#stats`.
+- Vitest: the Teams card newbie line (with and without finalized teams); the pace card renders counts, toggle switches the chart and the highlighted column, keyboard on the radiogroup, empty and error states, the text alternative.
+- Playwright `tests/spa/registration-pace.spec.ts` on the new seed: pace counts and the newbie stat match the seed, toggle works, no horizontal scroll at 320px, dark mode renders.
 
 ## Left to the builder
 
