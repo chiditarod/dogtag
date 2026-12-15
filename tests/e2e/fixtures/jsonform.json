@@ -7,8 +7,8 @@
         "type":"string",
         "description":"Does your team (or prominent team member) have an instagram username or hashtag? Include @ or #, respectively.",
         "required":false,
-        "pattern":"^[#@][A-Za-z0-9_]+$",
-        "maxLength":16
+        "pattern":"^(@[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*|#[A-Za-z0-9_]+)$",
+        "maxLength":31
       },
       "racer-type":{
         "title":"What type of team are you?",
