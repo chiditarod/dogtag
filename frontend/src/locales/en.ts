@@ -547,6 +547,7 @@ export const en = {
   'registrations.select.skipped_other': '{n} skipped: refund their payments first.',
   'registrations.select.clear': 'Clear selection',
   'registrations.select.review': 'Delete selected ({n})',
+  'registrations.select.overLimit': 'At most {limit} teams can be deleted at once. Untick {n} to continue.',
   'registrations.select.paidRefundFirst': 'Paid {amount}, refund first',
   'registrations.select.refundInProgress': 'Refund in progress',
   'registrations.select.paymentRecorded': 'Payment recorded, refund first',
@@ -577,7 +578,8 @@ export const en = {
   'registrations.deleteTeams.confirm_other': 'Delete {n} teams',
   'registrations.deleteTeams.nothingDeleted': 'Nothing was deleted.',
   'registrations.deleteTeams.reviewAgain': 'Close this, check the list, and select the teams again.',
-  'registrations.deleteTeams.generic': 'Something went wrong. Check the list before trying again.',
+  'registrations.deleteTeams.generic':
+    'Something went wrong, and the teams may have been deleted anyway. Close this and check the list before trying again.',
   'registrations.deleteTeams.done_one': 'Deleted 1 team.',
   'registrations.deleteTeams.done_other': 'Deleted {n} teams.',
   'teams.name': 'Team name',

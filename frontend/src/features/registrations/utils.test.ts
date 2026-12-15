@@ -78,19 +78,19 @@ describe('mailtoHref', () => {
 });
 
 describe('matchesDeleteConfirmation', () => {
-  it('is DELETE, the count and TEAMS, ignoring case and spaces around and between the words', () => {
+  it('is DELETE, the count and TEAMS (TEAM for one), ignoring case and spaces around and between the words', () => {
     expect(deleteConfirmationPhrase(3)).toBe('DELETE 3 TEAMS');
-    expect(deleteConfirmationPhrase(1)).toBe('DELETE 1 TEAMS');
+    expect(deleteConfirmationPhrase(1)).toBe('DELETE 1 TEAM');
     expect(matchesDeleteConfirmation('DELETE 3 TEAMS', 3)).toBe(true);
     expect(matchesDeleteConfirmation('  delete   3 teams ', 3)).toBe(true);
-    expect(matchesDeleteConfirmation('Delete 1 Teams', 1)).toBe(true);
+    expect(matchesDeleteConfirmation('Delete 1 Team', 1)).toBe(true);
   });
 
   it('refuses a wrong count, a missing word or extra text', () => {
     expect(matchesDeleteConfirmation('DELETE 2 TEAMS', 3)).toBe(false);
     expect(matchesDeleteConfirmation('DELETE 30 TEAMS', 3)).toBe(false);
     expect(matchesDeleteConfirmation('DELETE 3', 3)).toBe(false);
-    expect(matchesDeleteConfirmation('DELETE 1 TEAM', 1)).toBe(false);
+    expect(matchesDeleteConfirmation('DELETE 1 TEAMS', 1)).toBe(false);
     expect(matchesDeleteConfirmation('DELETE3TEAMS', 3)).toBe(false);
     expect(matchesDeleteConfirmation('DELETE 3 TEAMS now', 3)).toBe(false);
   });

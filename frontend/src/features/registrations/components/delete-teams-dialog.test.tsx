@@ -217,8 +217,8 @@ describe('DeleteTeamsDialog', () => {
           errors: { team_ids: lines },
           code: 'teams_have_unrefunded_payments',
           blocked_teams: [
-            { id: 11, payments_path: '/staff/payments?race_id=7&team_id=11&status=paid' },
-            { id: 13, payments_path: '/staff/payments?race_id=7&team_id=13&status=paid' },
+            { id: 11, payments_path: '/staff/payments?race_id=7&team_id=11&status=all' },
+            { id: 13, payments_path: '/staff/payments?race_id=7&team_id=13&status=all' },
           ],
         },
         { status: 422 },
@@ -234,11 +234,11 @@ describe('DeleteTeamsDialog', () => {
     );
     expect(within(alert).getByRole('link', { name: 'Payments for Cart Pushers' })).toHaveAttribute(
       'href',
-      '/staff/payments?race_id=7&team_id=11&status=paid',
+      '/staff/payments?race_id=7&team_id=11&status=all',
     );
     expect(within(alert).getByRole('link', { name: 'Payments for Solo Musher' })).toHaveAttribute(
       'href',
-      '/staff/payments?race_id=7&team_id=13&status=paid',
+      '/staff/payments?race_id=7&team_id=13&status=all',
     );
     expect(within(alert).getByText(t('registrations.deleteTeams.reviewAgain'))).toBeInTheDocument();
     expect(deleteButton()).toBeDisabled();
@@ -259,14 +259,17 @@ describe('DeleteTeamsDialog', () => {
   });
 
   it('shows the unknown_teams lines', async () => {
-    const line = "Team 12 isn't in CHIditarod 2027.";
+    const line = "Team 12 isn't in CHIditarod 2027; it may already have been deleted.";
     serveDelete(() =>
       HttpResponse.json({ error: line, errors: { team_ids: [line] }, code: 'unknown_teams' }, { status: 422 }),
     );
     setup();
     await submit();
 
-    expect(within(await screen.findByRole('alert')).getByText(line)).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(line)).toBeInTheDocument();
+    expect(within(alert).getByText(t('registrations.deleteTeams.reviewAgain'))).toBeInTheDocument();
+    expect(deleteButton()).toBeDisabled();
   });
 
   it("shows the server's sentence when there are no lines (batch too large)", async () => {
@@ -279,18 +282,44 @@ describe('DeleteTeamsDialog', () => {
     expect(deleteButton()).toBeDisabled();
   });
 
-  it('lets the admin try again after a server error', async () => {
+  // The delete may have committed before the answer was lost; a blind retry would then be told the teams are
+  // not in the race and "Nothing was deleted", the opposite of what happened.
+  it('does not offer a retry after a failure with no answer, and says the teams may be gone', async () => {
+    let calls = 0;
+    serveDelete(() => {
+      calls += 1;
+      return HttpResponse.json({ error: 'boom', errors: {} }, { status: 500 });
+    });
+    const { onClose } = setup();
+    const click = await submit();
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(t('registrations.deleteTeams.generic'))).toBeInTheDocument();
+    expect(within(alert).queryByText(t('registrations.deleteTeams.nothingDeleted'))).toBeNull();
+    expect(deleteButton()).toBeDisabled();
+    await click.type(phraseInput(), '{Enter}');
+    expect(calls).toBe(1);
+    await click.click(screen.getByRole('button', { name: t('registrations.deleteTeams.back') }));
+    await click.click(screen.getByRole('button', { name: t('registrations.deleteTeams.cancel') }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('lets the admin try again after a try_again refusal (a lock conflict, nothing deleted)', async () => {
+    const message = 'Another change to these teams was being saved at the same moment. Try again.';
     let calls = 0;
     serveDelete(() => {
       calls += 1;
       return calls === 1
-        ? HttpResponse.json({ error: 'boom', errors: {} }, { status: 500 })
+        ? HttpResponse.json({ error: message, errors: {}, code: 'try_again' }, { status: 409 })
         : HttpResponse.json({ deleted: [] });
     });
     const { onDeleted } = setup();
     const click = await submit();
 
-    expect(within(await screen.findByRole('alert')).getByText(t('registrations.deleteTeams.generic'))).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(t('registrations.deleteTeams.nothingDeleted'))).toBeInTheDocument();
+    expect(within(alert).getByText(message)).toBeInTheDocument();
+    expect(within(alert).queryByText(t('registrations.deleteTeams.reviewAgain'))).toBeNull();
     expect(deleteButton()).toBeEnabled();
     await click.click(deleteButton());
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());

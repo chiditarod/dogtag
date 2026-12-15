@@ -3,6 +3,8 @@ import { t } from '@/locales/en';
 
 interface SelectTeamsBarProps {
   count: number;
+  /** The most teams one delete takes (`viewer.delete_limit`); over it, Delete selected is disabled. */
+  limit: number;
   /** How many rows the last Select all on this view left out (blocked); null when it does not apply. */
   skipped: number | null;
   onSelectAll: () => void;
@@ -11,7 +13,8 @@ interface SelectTeamsBarProps {
 }
 
 /** Above the list in select mode: the running count, Select all for the rows on screen, and the way to delete. */
-export function SelectTeamsBar({ count, skipped, onSelectAll, onClear, onReview }: SelectTeamsBarProps) {
+export function SelectTeamsBar({ count, limit, skipped, onSelectAll, onClear, onReview }: SelectTeamsBarProps) {
+  const over = count - limit;
   return (
     <div
       role="group"
@@ -24,6 +27,7 @@ export function SelectTeamsBar({ count, skipped, onSelectAll, onClear, onReview 
             ? t('registrations.select.none')
             : t(count === 1 ? 'registrations.select.count_one' : 'registrations.select.count_other', { n: count })}
         </p>
+        {over > 0 && <p className="text-starText">{t('registrations.select.overLimit', { limit, n: over })}</p>}
         {skipped !== null && skipped > 0 && (
           <p className="text-starText">
             {t(skipped === 1 ? 'registrations.select.skipped_one' : 'registrations.select.skipped_other', { n: skipped })}
@@ -38,7 +42,7 @@ export function SelectTeamsBar({ count, skipped, onSelectAll, onClear, onReview 
         <Button variant="ghost" disabled={count === 0} onClick={onClear}>
           {t('registrations.select.clear')}
         </Button>
-        <Button disabled={count === 0} onClick={onReview} className="sm:ml-auto">
+        <Button disabled={count === 0 || over > 0} onClick={onReview} className="sm:ml-auto">
           {t('registrations.select.review', { n: count })}
         </Button>
       </div>

@@ -153,6 +153,7 @@ export function RegistrationsPage({ raceId }: { raceId: number }) {
       {inSelectMode && (
         <SelectTeamsBar
           count={selection.selected.size}
+          limit={data.viewer.delete_limit}
           skipped={skipped?.view === view ? skipped.n : null}
           onSelectAll={() => setSkipped({ n: selection.selectAll(shown).skipped, view })}
           onClear={() => {

@@ -43,7 +43,7 @@ export function mailtoHref(to: string, bcc: string[]): string {
 
 /** What an admin types to delete `count` teams; the server checks the same phrase. */
 export function deleteConfirmationPhrase(count: number): string {
-  return `DELETE ${count} TEAMS`;
+  return count === 1 ? 'DELETE 1 TEAM' : `DELETE ${count} TEAMS`;
 }
 
 /** True when `typed` is the phrase for `count`, ignoring case and spaces around and between the words. */

@@ -427,7 +427,7 @@ describe Teams::AdminDelete do
 
         expect(result.code).to eq(:try_again)
         expect(result.message).to eq(
-          "Another change to these teams was being saved at the same moment. Nothing was deleted; try again."
+          "Another change to these teams was being saved at the same moment. Try again."
         )
         expect(first.reload.people.count).to eq(1)
       end

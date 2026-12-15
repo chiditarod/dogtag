@@ -21,7 +21,7 @@ export function unrefunded(teamId: number, overrides: Partial<UnrefundedPayment>
     fee_name: 'Race Registration',
     paid_at: '2026-12-08T15:00:00Z',
     status: 'paid',
-    payments_path: `/staff/payments?race_id=7&team_id=${teamId}&status=paid`,
+    payments_path: `/staff/payments?race_id=7&team_id=${teamId}&status=all`,
     ...overrides,
   };
 }
@@ -56,7 +56,7 @@ export function registrationsResponse(overrides: Partial<RegistrationsResponse> 
       open_for_registration: true,
     },
     filter_fields: [],
-    viewer: { staff: true, can_email: false, can_force_destroy: true },
+    viewer: { staff: true, can_email: false, can_force_destroy: true, delete_limit: 50 },
     finalized: [],
     registering: [],
     emails: null,

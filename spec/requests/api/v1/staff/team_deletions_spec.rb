@@ -144,7 +144,7 @@ describe "API v1 staff team deletions", type: :request do
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
         expect_refusal(:conflict, "try_again") { post_deletion }
       end
-      expect(json["error"]).to include("Nothing was deleted; try again.")
+      expect(json["error"]).to eq("Another change to these teams was being saved at the same moment. Try again.")
     end
 
     it "deletes a team whose payments were all refunded, with their history" do

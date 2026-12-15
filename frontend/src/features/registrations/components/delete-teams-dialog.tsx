@@ -19,16 +19,16 @@ interface DeleteTeamsDialogProps {
 type Step = 'review' | 'confirm';
 
 /**
- * Refusals that the same selection cannot get past: the admin closes the dialog, looks at the refreshed list
- * and selects again. Any other failure (a lost connection, a 500) may be retried.
+ * Refusals after which the same request may simply be sent again: nothing was deleted and the selection is
+ * still good. Every other failure ends the dialog's attempt: a coded refusal means the selection needs
+ * another look, and a failure with no answer (a lost connection, a 500) may have deleted the teams after
+ * all, so the admin closes the dialog and checks the refreshed list instead of retrying blind.
  */
-const REVIEW_CODES = new Set([
-  'teams_have_unrefunded_payments',
-  'selection_changed',
-  'unknown_teams',
-  'batch_too_large',
-  'empty_selection',
-]);
+const RETRY_CODES = new Set(['try_again', 'confirmation_mismatch']);
+
+function retryable(error: unknown): boolean {
+  return error instanceof ApiError && RETRY_CODES.has(error.code ?? '');
+}
 
 function plural<K extends string>(base: K, n: number) {
   return `${base}_${n === 1 ? 'one' : 'other'}` as const;
@@ -89,14 +89,14 @@ function Refusal({ error, teams }: { error: unknown; teams: RegistrationRow[] })
           ))}
         </ul>
       )}
-      {REVIEW_CODES.has(error.code) && <p>{t('registrations.deleteTeams.reviewAgain')}</p>}
+      {!retryable(error) && <p>{t('registrations.deleteTeams.reviewAgain')}</p>}
     </>
   );
 }
 
 /**
- * Two steps in one modal: review the selected teams, then type `DELETE N TEAMS`. Escape goes back one step,
- * then closes; nothing closes while the request runs, and the backdrop never closes.
+ * Two steps in one modal: review the selected teams, then type `DELETE N TEAMS` (`DELETE 1 TEAM` for one).
+ * Escape goes back one step, then closes; nothing closes while the request runs, and the backdrop never closes.
  */
 export function DeleteTeamsDialog({ raceId, teams, onDeleted, onClose }: DeleteTeamsDialogProps) {
   const titleId = useId();
@@ -111,7 +111,7 @@ export function DeleteTeamsDialog({ raceId, teams, onDeleted, onClose }: DeleteT
   const submitting = remove.isPending;
   const count = teams.length;
   const phrase = deleteConfirmationPhrase(count);
-  const stuck = remove.error instanceof ApiError && REVIEW_CODES.has(remove.error.code ?? '');
+  const stuck = remove.isError && !retryable(remove.error);
   const canDelete = !submitting && !stuck && matchesDeleteConfirmation(typed, count);
 
   useEffect(() => titleRef.current?.focus(), [step]);

@@ -68,6 +68,31 @@ describe('useTeamSelection', () => {
     expect(result.current.selectedRows.map((row) => row.id)).toEqual([1]);
   });
 
+  it('does not bring back a team that became blocked when it is refunded later', () => {
+    const { result, rerender } = setup([open(1), open(2)]);
+    act(() => {
+      result.current.selectAll([open(1), open(2)]);
+    });
+    rerender({ rows: [open(1), blocked(2)] });
+    rerender({ rows: [open(1), open(2)] });
+    expect(ids(result.current.selected)).toEqual([1]);
+  });
+
+  it('does not bring back a team that left the data and returned', () => {
+    const { result, rerender } = setup([open(1), open(2)]);
+    act(() => result.current.toggle(2));
+    rerender({ rows: [open(1)] });
+    rerender({ rows: [open(1), open(2)] });
+    expect(ids(result.current.selected)).toEqual([]);
+  });
+
+  it('keeps the ticks through a refetch that changes nothing', () => {
+    const { result, rerender } = setup([open(1), open(2)]);
+    act(() => result.current.toggle(2));
+    rerender({ rows: [open(1), open(2)] });
+    expect(ids(result.current.selected)).toEqual([2]);
+  });
+
   it('clears everything', () => {
     const { result } = setup([open(1), open(2)]);
     act(() => {

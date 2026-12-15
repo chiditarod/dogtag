@@ -4,7 +4,7 @@ export type UnrefundedPayment = {
   fee_name: string;
   paid_at: string;
   status: 'paid' | 'refunding';
-  /** An SPA path without the `/register` basename, e.g. `/staff/payments?race_id=1&team_id=2&status=paid`. */
+  /** An SPA path without the `/register` basename, e.g. `/staff/payments?race_id=1&team_id=2&status=all`. */
   payments_path: string;
 };
 
@@ -49,8 +49,11 @@ export type RegistrationsResponse = {
     open_for_registration: boolean;
   };
   filter_fields: { key: string; label: string }[];
-  /** `can_force_destroy`: admins only, who may delete several teams at once (payments refunded first). */
-  viewer: { staff: boolean; can_email: boolean; can_force_destroy: boolean };
+  /**
+   * `can_force_destroy`: admins only, who may delete several teams at once (payments refunded first).
+   * `delete_limit`: the most teams one such delete takes (the server's cap).
+   */
+  viewer: { staff: boolean; can_email: boolean; can_force_destroy: boolean; delete_limit: number };
   finalized: RegistrationRow[];
   registering: RegistrationRow[];
   emails: { to: string; finalized: EmailLists; registering: EmailLists } | null;
@@ -62,7 +65,7 @@ export type DeleteTeamsVariables = {
   teamIds: number[];
   /** Team id to the payment row count the admin reviewed; the server refuses if it changed since. */
   reviewed: Record<string, number>;
-  /** The canonical `DELETE N TEAMS`. */
+  /** The canonical `DELETE N TEAMS` (`DELETE 1 TEAM` for one). */
   confirmation: string;
 };
 

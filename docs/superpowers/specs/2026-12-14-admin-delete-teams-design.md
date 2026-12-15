@@ -39,7 +39,7 @@ New action `:force_destroy` on `Team` with no rule for operators, racers or refu
 
 A team is blocked while any of its active completed requirements has `payment_status` `paid` or `refunding` (`CompletedRequirement.with_payment_status`; never re-derive). Rows that are `refunded`, `not_refundable` (no Stripe charge, so nothing to refund) or reopened do not block. (Owner can overrule the `not_refundable` choice: it is my call, because blocking those would make such a team undeletable forever.)
 
-One definition: `Team#unrefunded_payments` (the rows above), used by the registrations JSON, the endpoint and the specs.
+One definition: `Team#unrefunded_payments` (the rows above), used by the registrations JSON, the endpoint and the specs. It reads every row with its status in one statement (review fix): separate `paid` and `refunding` queries could miss a payment whose refund failed between them.
 
 ### API
 
@@ -51,20 +51,21 @@ Order of checks, each with a stable `code` and a message that names the team:
 
 1. `empty_selection`: "Pick at least one team."
 2. `batch_too_large`: "You picked 60 teams; at most 50 can be deleted at once." (limit in one constant, `Teams::AdminDelete::LIMIT`).
-3. `unknown_teams`: "Team 1999 isn't in <race name>." (names every id not found or in another race; nothing is deleted).
-4. `confirmation_mismatch`: "Type DELETE 3 TEAMS to confirm. You typed 'DELETE 2 TEAMS'." Case and spacing ignored, canonical text posted (as `REFUND N`).
-5. `teams_have_unrefunded_payments` (422): one line per unrefunded payment in `errors.team_ids` (a team with two such payments gets two lines; `blocked_teams` lists each team once, so lines and teams do not line up by index), for example: `Team 1340 "Cart Pushers" (#12) has an unrefunded $75 payment for Race Registration, paid Dec 8. Refund it on the Payments page first.` A payment mid-refund says: `... is being refunded right now. Wait for the refund to finish, then try again.` Each line carries the Payments link path in the response so the SPA can link it.
+3. `unknown_teams`: "Team 1999 isn't in <race name>; it may already have been deleted." (names every id not found or in another race; nothing is deleted).
+4. `confirmation_mismatch`: "Type DELETE 3 TEAMS to confirm. You typed 'DELETE 2 TEAMS'." One team is `DELETE 1 TEAM`. Case and spacing ignored, canonical text posted (as `REFUND N`).
+5. `teams_have_unrefunded_payments` (422): one line per unrefunded payment in `errors.team_ids` (a team with two such payments gets two lines; `blocked_teams` lists each team once, so lines and teams do not line up by index), for example: `Team 1340 "Cart Pushers" (#12) has an unrefunded $75 payment for Race Registration, paid Dec 8. Refund it on the Payments page first.` (a payment from another year adds it: `paid Dec 8, 2025`). A payment mid-refund says: `... is being refunded right now. Wait for the refund to finish, then try again.` Each blocked team carries its Payments link path (`status=all`, since the Paid filter leaves out refunding rows) in the response so the SPA can link it.
 6. `selection_changed` (409): "Team 1340 "Cart Pushers" changed since you reviewed it (it had 1 payment, now 2). Review the selection again."
+7. `try_again` (409, review fix): a deadlock or lock wait timeout against another request rolled everything back. "Another change to these teams was being saved at the same moment. Try again." The same request may be sent again.
 
 If all pass, one transaction deletes, per team: `completed_requirements` (their `refund_batch_items` go with them), sent-email rows for the team, then `team.destroy!` (people, buddy picks, bonus-pass link already handled by the model; a reserved pass is released). Returns 200 with `{ deleted: [{ id, name }] }`.
 
-Audit: one `Rails.logger.info` line with the admin's user id, race id and deleted team ids and names.
+Audit: one `Rails.logger.info` line per deleted team with the admin's user id, race id, team id, name and `classy_id`, and each deleted payment's id, requirement id, charge id, amount, refund time, `stripe_refund_id` and reopen time (review fix: the rows are gone, so the log is what reconciles Stripe and Classy).
 
 ### SPA (`features/registrations`, wide page)
 
 - Admin only (`can_force_destroy` on the registrations payload; the server is the gate). A `Select teams` button switches the table to select mode, with a checkbox per row and select all on the page.
-- Rows carry `unrefunded_payments` (staff object, preloaded: `spec/requests/api/v1/query_count_spec.rb` must not gain per-row queries). A blocked row's checkbox is disabled with visible text, linked by `aria-describedby`: `Paid $75, refund first` and a link to `/staff/payments?race_id=&team_id=&status=paid`. Select all skips blocked rows and says how many it skipped.
-- Dialog 1 lists every selected team with number, finalized state, racers and payments; dialog 2 asks for `DELETE N TEAMS`. API errors show in the dialog using the server's text (`ApiError.code` for logic, never the sentence). Copy in `en.ts` under `registrations.*`; the pending-refund and cap numbers come from the API, never hardcoded.
+- Rows carry `unrefunded_payments` (staff object, preloaded: `spec/requests/api/v1/query_count_spec.rb` must not gain per-row queries). A blocked row's checkbox is disabled with visible text, linked by `aria-describedby`: `Paid $75, refund first` and a link to `/staff/payments?race_id=&team_id=&status=all`. Select all skips blocked rows and says how many it skipped. Past the cap (`viewer.delete_limit`) the bar says how many to untick and disables Delete selected. A ticked team that becomes blocked or leaves the data is unticked for good.
+- Dialog 1 lists every selected team with number, finalized state, racers and payments; dialog 2 asks for `DELETE N TEAMS` (`DELETE 1 TEAM`). API errors show in the dialog using the server's text (`ApiError.code` for logic, never the sentence). Only `try_again` and `confirmation_mismatch` may be sent again from the dialog; a failure with no answer may have deleted the teams, so it says so and the admin checks the refreshed list. Copy in `en.ts` under `registrations.*`; the pending-refund and cap numbers come from the API, never hardcoded.
 - After success the registrations query and `['races']` are invalidated; the race page then lets the admin delete the empty race.
 - Works at 320px with no horizontal scroll; dark-mode tokens only.
 
