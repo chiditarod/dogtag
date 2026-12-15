@@ -191,10 +191,15 @@ describe Team do
         expect(record.finalized).to be_nil
       end
 
-      it 'clears finalized_at' do
-        team.update_column(:finalized_at, Time.current)
-        team.unfinalize(true)
-        expect(team.reload.finalized_at).to be_nil
+      it 'clears finalized_at and notified_at after a real finalize' do
+        ready = FactoryBot.create :team, :with_enough_people
+        ready.finalize
+        expect(ready.reload.finalized_at).to_not be_nil
+
+        ready.unfinalize(true)
+        ready.reload
+        expect(ready.finalized_at).to be_nil
+        expect(ready.notified_at).to be_nil
       end
     end
 
