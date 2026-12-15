@@ -93,6 +93,22 @@ describe Workers::ClassyCacheOrgMemberCacher do
       end
     end
 
+    context "with a malformed email" do
+      before do
+        ENV["CLASSY_ORGS"] = "1"
+        stub_supporters(1, page: 1, last_page: 1, data: [
+          supporter(10, "not-an-email", "2024-01-01 10:00:00"),
+          supporter(11, "Mixed@Example.com", "2024-01-01 10:00:00")
+        ])
+      end
+
+      it "skips it and stores the others lowercased" do
+        worker.perform
+
+        expect(ClassyCacheOrgMember.pluck(:email)).to eq(["mixed@example.com"])
+      end
+    end
+
     context "when CLASSY_ORGS is blank" do
       before { ENV["CLASSY_ORGS"] = "" }
 
@@ -121,15 +137,15 @@ describe Workers::ClassyCacheOrgMemberCacher do
 
       # 500 is not in RETRIABLE_STATUS_CODES, so ClassyClient raises TransientError
       # immediately and Workers::Common#perform logs the error and re-raises it.
-      # Records are imported once after every org is fetched, so org 1's
-      # members are not stored either.
-      it "logs the error, re-raises, and stores nothing" do
+      # Each page is stored as it arrives, so org 1's members are kept and the
+      # next run skips them (rows are insert-only).
+      it "logs the error, re-raises, and keeps what was already stored" do
         expect(Rails.logger).to receive(:error).with(hash_including(message: "error", error: hash_including(klass: TransientError)))
         allow(Rails.logger).to receive(:info)
         allow(Rails.logger).to receive(:debug)
 
         expect { worker.perform }.to raise_error(TransientError, /500/)
-        expect(ClassyCacheOrgMember.count).to eq(0)
+        expect(ClassyCacheOrgMember.pluck(:email)).to eq(["a@example.com"])
         expect(WebMock).to have_requested(:get, %r{organizations/2/supporters\?page=1}).once
       end
     end
