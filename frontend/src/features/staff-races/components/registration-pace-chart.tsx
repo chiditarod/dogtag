@@ -39,6 +39,7 @@ function labelEvery(period: PacePeriod, narrow: boolean, count: number, innerWid
 export default function RegistrationPaceChart({ progress, period }: { progress: RaceProgress; period: PacePeriod }) {
   const { ref, width, height } = useSize();
   const [active, setActive] = useState<number | null>(null);
+  const [byKeyboard, setByKeyboard] = useState(false);
   const [tipWidth, setTipWidth] = useState(0);
   const tipRef = useRef<HTMLDivElement>(null);
   const narrow = width < SM;
@@ -63,7 +64,7 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
 
   const tip = (i: number) => {
     const r = rows[i];
-    return t('staff.race.pace.tip', { label: r.label, created: r.created, finalized: r.finalized });
+    return t('staff.race.pace.tip', { label: r.detail, created: r.created, finalized: r.finalized });
   };
   const activeX = active === null ? 0 : margin.left + x(active);
   useLayoutEffect(() => {
@@ -76,10 +77,12 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
     const next = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: n - 1 }[e.key];
     if (next === undefined) return;
     e.preventDefault();
+    setByKeyboard(true);
     move(next);
   };
   const onMouseMove = (e: MouseEvent<SVGSVGElement>) => {
     const px = e.clientX - e.currentTarget.getBoundingClientRect().left - margin.left;
+    setByKeyboard(false);
     if (px < 0 || px > iw) return setActive(null);
     move(since ? Math.round(px / step) : Math.floor(px / step));
   };
@@ -95,7 +98,10 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
       role="group"
       aria-label={t('staff.race.pace.chartKeys')}
       onKeyDown={onKeyDown}
-      onFocus={() => setActive((a) => a ?? n - 1)}
+      onFocus={() => {
+        setByKeyboard(true);
+        setActive((a) => a ?? n - 1);
+      }}
       onBlur={() => setActive(null)}
       className={`relative rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-link ${CHART_HEIGHT_CLASS}`}
     >
@@ -204,12 +210,13 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
         </Group>
       </svg>
       <span className="sr-only" aria-live="polite">
-        {active !== null && tip(active)}
+        {byKeyboard && active !== null && tip(active)}
       </span>
       {active !== null && (
         <div
           ref={tipRef}
           role="tooltip"
+          aria-hidden="true"
           className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md bg-navy px-2 py-1 text-xs text-page"
           style={{ left: Math.min(Math.max(activeX - tipWidth / 2, 0), Math.max(0, width - tipWidth)) }}
         >

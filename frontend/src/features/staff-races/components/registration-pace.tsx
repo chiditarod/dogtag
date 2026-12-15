@@ -1,4 +1,5 @@
 import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Card } from '@/components/ui/card';
 import { QueryError } from '@/components/ui/query-state';
 import { t } from '@/locales/en';
 import type { PacePeriod, RaceProgress } from '../api/types';
@@ -172,7 +173,7 @@ function PaceTable({ progress, period }: { progress: RaceProgress; period: PaceP
           {paceRows(progress, period).map((r) => (
             <tr key={r.key} className="border-t border-navy/10">
               <th scope="row" className="py-0.5 pr-2 text-left font-normal">
-                {r.label}
+                {r.detail}
               </th>
               <td className="px-2 py-0.5 text-right">{r.created}</td>
               <td className="py-0.5 pl-2 text-right">{r.finalized}</td>
@@ -236,11 +237,7 @@ export function RegistrationPace({ raceId }: { raceId: string }) {
   const id = useId();
   const { data, isError, refetch } = useRaceProgress(raceId);
   return (
-    <div
-      role="region"
-      aria-labelledby={id}
-      className="min-w-0 space-y-1.5 rounded-lg border border-flag bg-card px-3 py-3 shadow-sm sm:px-4 md:col-span-2"
-    >
+    <Card role="region" aria-labelledby={id} className="min-w-0 space-y-1.5 px-3 py-3 sm:px-4 md:col-span-2">
       {data ? (
         <Body progress={data} headingId={id} />
       ) : (
@@ -249,6 +246,6 @@ export function RegistrationPace({ raceId }: { raceId: string }) {
           {isError ? <QueryError onRetry={() => void refetch()} /> : <div aria-hidden="true" className="h-[250px]" />}
         </>
       )}
-    </div>
+    </Card>
   );
 }

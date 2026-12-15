@@ -30,23 +30,44 @@ function format(options: Intl.DateTimeFormatOptions, timeZone: string, date: Dat
   return formatter.format(date).replace(/[\u202f\u00a0]/g, ' ');
 }
 
-/** `isLast` marks the newest week bucket, which reads `Today`. */
+/**
+ * The axis label of a bucket. A week bucket is named for the day it ends on (the newest is `Today`),
+ * since it spans the afternoon of one day to the same time the next.
+ */
 export function bucketLabel(
   bucket: PaceBucket,
   period: 'hour' | 'day' | 'week',
   timeZone: string,
   isLast = false,
 ): string {
-  const start = new Date(bucket.start);
-  if (period === 'hour') return format({ hour: 'numeric', minute: '2-digit' }, timeZone, start);
-  if (period === 'day') return format({ hour: 'numeric' }, timeZone, start).toLowerCase();
-  return isLast ? t('staff.race.pace.today') : format({ weekday: 'short' }, timeZone, start);
+  if (period === 'hour') return format({ hour: 'numeric', minute: '2-digit' }, timeZone, new Date(bucket.start));
+  if (period === 'day') return format({ hour: 'numeric' }, timeZone, new Date(bucket.start)).toLowerCase();
+  return isLast ? t('staff.race.pace.today') : format({ weekday: 'short' }, timeZone, new Date(bucket.end));
 }
 
-/** `date` is a calendar day (`YYYY-MM-DD`); the last point of the series reads `Today`. */
-export function pointLabel(date: string, isLast: boolean): string {
-  if (isLast) return t('staff.race.pace.today');
+/** What a tooltip or table row says about a bucket: the exact time or range it covers. */
+export function bucketDetail(bucket: PaceBucket, period: 'hour' | 'day' | 'week', timeZone: string): string {
+  const start = new Date(bucket.start);
+  const end = new Date(bucket.end);
+  if (period === 'hour') return format({ hour: 'numeric', minute: '2-digit' }, timeZone, start);
+  const clock = { hour: 'numeric', minute: '2-digit' } as const;
+  if (period === 'day') return `${format(clock, timeZone, start)}\u2013${format(clock, timeZone, end)}`;
+  const part = { weekday: 'short', hour: 'numeric' } as const;
+  return `${format(part, timeZone, start).replace(',', '')}\u2013${format(part, timeZone, end).replace(',', '')}`;
+}
+
+/** `date` is a calendar day (`YYYY-MM-DD`); `isToday` is the race-zone day of `progress.now`. */
+export function pointLabel(date: string, isToday: boolean): string {
+  if (isToday) return t('staff.race.pace.today');
   return format({ month: 'short', day: 'numeric' }, 'UTC', new Date(`${date}T12:00:00Z`));
+}
+
+/** The calendar day (`YYYY-MM-DD`) of an instant in a zone. */
+export function zoneDate(iso: string, timeZone: string): string {
+  return format({ year: 'numeric', month: '2-digit', day: '2-digit' }, timeZone, new Date(iso)).replace(
+    /(\d+)\/(\d+)\/(\d+)/,
+    '$3-$1-$2',
+  );
 }
 
 export function paceSummary(progress: RaceProgress, period: PacePeriod): string {
@@ -64,16 +85,20 @@ export function paceSummary(progress: RaceProgress, period: PacePeriod): string 
 
 export interface PaceRow extends PaceCounts {
   key: string;
+  /** The short axis label. */
   label: string;
+  /** The exact time, range or day, for the tooltip and the table. */
+  detail: string;
 }
 
 /** The selected series as labelled rows, shared by the chart's tooltips and the table. */
 export function paceRows(progress: RaceProgress, period: PacePeriod): PaceRow[] {
   if (period === 'since_opening') {
-    const points = progress.series.since_opening;
-    return points.map((p, i) => ({
+    const today = zoneDate(progress.now, progress.time_zone);
+    return progress.series.since_opening.map((p) => ({
       key: p.date,
-      label: pointLabel(p.date, i === points.length - 1),
+      label: pointLabel(p.date, p.date === today),
+      detail: pointLabel(p.date, p.date === today),
       created: p.created,
       finalized: p.finalized,
     }));
@@ -82,6 +107,7 @@ export function paceRows(progress: RaceProgress, period: PacePeriod): PaceRow[] 
   return buckets.map((b, i) => ({
     key: b.start,
     label: bucketLabel(b, period, progress.time_zone, i === buckets.length - 1),
+    detail: bucketDetail(b, period, progress.time_zone),
     created: b.created,
     finalized: b.finalized,
   }));

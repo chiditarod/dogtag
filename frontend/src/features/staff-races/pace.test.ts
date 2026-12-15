@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucketLabel, paceSummary, pointLabel } from './pace';
+import { bucketDetail, bucketLabel, paceRows, paceSummary, pointLabel, zoneDate } from './pace';
 import { raceProgress } from './test-fixtures';
 
 const bucket = (start: string) => ({ start, end: start, created: 0, finalized: 0 });
@@ -17,8 +17,43 @@ describe('bucketLabel', () => {
 
   it('shows the weekday for a week bucket and Today for the last one', () => {
     const { series } = raceProgress();
-    expect(bucketLabel(series.week[0], 'week', ZONE)).toBe('Mon');
+    // Each bucket is named for the day it ends on: the oldest ends Tue 3:05 pm, so the axis never skips Sunday.
+    expect(series.week.map((b, i) => bucketLabel(b, 'week', ZONE, i === 6))).toEqual([
+      'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Today',
+    ]);
     expect(bucketLabel(series.week[6], 'week', ZONE, true)).toBe('Today');
+  });
+});
+
+describe('bucketDetail', () => {
+  it('gives the exact range of a day and week bucket and the time of an hour bucket', () => {
+    const b = { start: '2026-12-14T20:05:00Z', end: '2026-12-14T21:05:00Z', created: 0, finalized: 0 };
+    expect(bucketDetail(b, 'hour', ZONE)).toBe('2:05 PM');
+    expect(bucketDetail(b, 'day', ZONE)).toBe('2:05 PM\u20133:05 PM');
+    const week = { ...b, start: '2026-12-13T21:05:00Z' };
+    expect(bucketDetail(week, 'week', ZONE)).toBe('Sun 3 PM\u2013Mon 3 PM');
+  });
+});
+
+describe('zoneDate', () => {
+  it('reads the calendar day in the zone', () => {
+    expect(zoneDate('2026-12-15T03:00:00Z', ZONE)).toBe('2026-12-14');
+    expect(zoneDate('2026-12-15T03:00:00Z', 'Europe/London')).toBe('2026-12-15');
+  });
+});
+
+describe('paceRows', () => {
+  it('labels only the point for the race-zone day of now as Today', () => {
+    const rows = paceRows(raceProgress(), 'since_opening');
+    expect(rows.at(-1)?.label).toBe('Today');
+    expect(rows[0].label).toBe('Dec 7');
+  });
+
+  it('does not call the last point of a finished race Today', () => {
+    const base = raceProgress();
+    const rows = paceRows({ ...base, now: '2027-03-20T18:00:00Z' }, 'since_opening');
+    expect(rows.at(-1)?.label).toBe('Dec 14');
+    expect(rows.some((r) => r.label === 'Today')).toBe(false);
   });
 });
 

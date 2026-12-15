@@ -65,7 +65,7 @@ describe('registration pace card', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'Show as a table' }));
     const table = within(card).getByRole('table', { name: 'Last day' });
     expect(within(table).getAllByRole('row')).toHaveLength(25);
-    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('3 pm');
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('3:05 PM\u20134:05 PM');
     await userEvent.click(within(card).getByRole('button', { name: 'Hide table' }));
     expect(within(card).queryByRole('table', { name: 'Last day' })).not.toBeInTheDocument();
   });
@@ -76,18 +76,18 @@ describe('registration pace card', () => {
     const chart = within(card).getByRole('group', { name: /arrow keys/ });
     expect(card.querySelectorAll('[tabindex="0"]')).toHaveLength(2); // the checked radio and the chart
     act(() => chart.focus());
-    expect(await within(card).findByRole('tooltip')).toHaveTextContent('2 pm: 1 created, 0 finalized');
+    expect(await within(card).findByRole('tooltip', { hidden: true })).toHaveTextContent('2:05 PM\u20133:05 PM: 1 created, 0 finalized');
     await userEvent.keyboard('{ArrowLeft}');
-    expect(within(card).getByRole('tooltip')).toHaveTextContent('1 pm: 0 created, 0 finalized');
+    expect(within(card).getByRole('tooltip', { hidden: true })).toHaveTextContent('1:05 PM\u20132:05 PM: 0 created, 0 finalized');
     await userEvent.keyboard('{Home}');
-    expect(within(card).getByRole('tooltip')).toHaveTextContent(/^3 pm: 0 created, 0 finalized$/);
-    expect(card.querySelector('[aria-live=polite]')).toHaveTextContent('3 pm: 0 created, 0 finalized');
+    expect(within(card).getByRole('tooltip', { hidden: true })).toHaveTextContent(/^3:05 PM\u20134:05 PM: 0 created, 0 finalized$/);
+    expect(card.querySelector('[aria-live=polite]')).toHaveTextContent('3:05 PM\u20134:05 PM: 0 created, 0 finalized');
     await userEvent.keyboard('{ArrowLeft}');
     expect(card.querySelector('[data-active]')).toHaveAttribute('data-active', '0');
     await userEvent.keyboard('{End}{ArrowRight}');
     expect(card.querySelector('[data-active]')).toHaveAttribute('data-active', '23');
     act(() => chart.blur());
-    expect(within(card).queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
   });
 
   it('shows a tooltip while the pointer is over a bucket', async () => {
@@ -96,9 +96,10 @@ describe('registration pace card', () => {
     // 600px wide fallback, 30px left margin, 24 bands of (600 - 30 - 14) / 24.
     const band = 556 / 24;
     await userEvent.pointer({ target: chart, coords: { clientX: 30 + band * 1.5 } });
-    expect(await within(card).findByRole('tooltip')).toHaveTextContent('4 pm: 1 created, 0 finalized');
+    expect(await within(card).findByRole('tooltip', { hidden: true })).toHaveTextContent('4:05 PM\u20135:05 PM: 1 created, 0 finalized');
+    expect(card.querySelector('[aria-live=polite]')).toBeEmptyDOMElement(); // hover is not announced
     await userEvent.unhover(chart);
-    expect(within(card).queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
   });
 
   it('keeps the tooltip inside the chart at the first and last bucket', async () => {
@@ -109,9 +110,9 @@ describe('registration pace card', () => {
       const chart = await within(card).findByRole('group', { name: /arrow keys/ });
       act(() => chart.focus());
       await userEvent.keyboard('{End}');
-      expect(within(card).getByRole('tooltip')).toHaveStyle({ left: '400px' });
+      expect(within(card).getByRole('tooltip', { hidden: true })).toHaveStyle({ left: '400px' });
       await userEvent.keyboard('{Home}');
-      expect(within(card).getByRole('tooltip')).toHaveStyle({ left: '0px' });
+      expect(within(card).getByRole('tooltip', { hidden: true })).toHaveStyle({ left: '0px' });
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', original);
       else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetWidth;
