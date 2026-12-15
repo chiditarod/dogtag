@@ -7,7 +7,7 @@ When an operator or admin opens a race on the staff pages (`/register/staff/race
 ## Goals
 
 - Counts of teams **created** and **finalized**, and of the **new teams** among each (`new_team` true), for the last hour, last day and last week, plus totals.
-- A chart of the same three measures that the viewer toggles between **Last hour**, **Last day**, **Last week** and **Since opening**.
+- A chart of created and finalized (not the first-time counts: the owner wants those available as numbers, not charted) that the viewer toggles between **Last hour**, **Last day**, **Last week** and **Since opening**.
 - Sparklines so the trend of each measure is readable without the chart.
 - Works at 320px, in dark mode, and for screen readers (the numbers are text; the chart has a text alternative).
 
@@ -27,7 +27,7 @@ When an operator or admin opens a race on the staff pages (`/register/staff/race
 
 - **Created**: teams in the race by `teams.created_at`. Deleted teams are gone and are not counted.
 - **Finalized**: teams currently finalized, by the new `teams.finalized_at`. A team that unfinalizes drops out; if it finalizes again it counts at its new time.
-- **New teams** are counted twice, as the owner asked ("newly created and newly finalized"): **new created** = created teams with `teams.new_team = true`, bucketed by `created_at`; **new finalized** = finalized teams with `new_team = true`, bucketed by `finalized_at`. Staff overrides are respected ("don't ignore staff override"), so this is the stored flag, not a recomputation from experience. A team with no racers yet has `new_team` nil and is not new. The created count reflects each team's flag today, so it can move as rosters change.
+- **First-time teams** (the stored `new_team` flag; labelled "first-time" on the page so it cannot be read as "newly created") are counted twice, as the owner asked ("newly created and newly finalized"): **new created** = created teams with `teams.new_team = true`, bucketed by `created_at`; **new finalized** = finalized teams with `new_team = true`, bucketed by `finalized_at`. Staff overrides are respected ("don't ignore staff override"), so this is the stored flag, not a recomputation from experience. A team with no racers yet has `new_team` nil and is not new. The created count reflects each team's flag today, so it can move as rosters change.
 - **Last hour / day / week**: trailing windows ending now (`now - 1h`, `now - 24h`, `now - 7d`), not calendar periods.
 
 ## Approaches considered
@@ -75,16 +75,16 @@ Response (jbuilder, `progress.json.jbuilder`):
       "week": { "created": 61, "created_new": 25, "finalized": 30, "finalized_new": 9 }
     },
     "series": {
-      "hour": [{ "start": "...", "end": "...", "created": 0, "created_new": 0, "finalized": 0, "finalized_new": 0 }],
+      "hour": [{ "start": "...", "end": "...", "created": 0, "finalized": 0 }],
       "day":  [ ... 24 ... ],
       "week": [ ... 7 ... ],
-      "since_opening": [{ "date": "2026-12-07", "created": 40, "created_new": 16, "finalized": 12, "finalized_new": 5 }]
+      "since_opening": [{ "date": "2026-12-07", "created": 40, "finalized": 12 }]
     }
   }
 }
 ```
 
-- `hour`: 12 trailing five-minute buckets ending at `now`; `day`: 24 trailing one-hour buckets; `week`: 7 trailing 24-hour buckets. Buckets are half-open `[start, end)` with the last ending at `now`, so each series sums exactly to its `recent` counts.
+- `hour`: 12 trailing five-minute buckets ending at `now`; `day`: 24 trailing one-hour buckets; `week`: 7 trailing 24-hour buckets. Buckets are half-open `[start, end)` with the last ending at `now`, so each series sums exactly to its `recent` created and finalized counts. Series carry no first-time counts (not charted).
 - `since_opening`: **cumulative** daily points, one per calendar day in the race's zone, from the earlier of `registration_open` and the first team's `created_at` through the later of the day of `final_edits_close` and the day of the latest team timestamp, but never past today (my call: staff can create or finalize after `final_edits_close`, and the last point must equal the totals). Each point is the running total at the end of that day (today: as of now). An empty race returns zeros and an empty `since_opening`.
 - `max_teams` may be null.
 
@@ -98,19 +98,19 @@ A full-width **Registration pace** card at the top of the overview grid (`md:col
 Registration pace                         [Last hour][Last day][Last week][Since opening]
                      Last hour   Last day   Last week   Total
 Created     ╱╲╱▔       2          14          61        61
-  new teams            1           5          25        25 (41%)
+  first-time           1           5          25        25 (41%)
 Finalized   ▁▂▅█       0           6          30        42 of 150
-  new teams            0           2           9        18 (43%)
+  first-time           0           2           9        18 (43%)
 
 [ chart for the selected period ]
 ```
 
 - The counts table is always visible (all three windows at once, as the owner asked), as a real `<table>` with row and column headers. Below `sm` it becomes one block per measure with the four numbers as a small definition list, so nothing scrolls sideways at 320px.
-- Created and Finalized each have a sparkline (the new-team rows sit under their parent without one): the cumulative `since_opening` series for that measure (no axes, a dot at the latest value, `aria-hidden` because the numbers beside it carry the data).
+- Created and Finalized each have a sparkline (the first-time rows sit under their parent as plain numbers, without one): the cumulative `since_opening` series for that measure (no axes, a dot at the latest value, `aria-hidden` because the numbers beside it carry the data).
 - The toggle is a segmented control (`role="radiogroup"` of radios, arrow keys move), default **Last day**. The selected column in the counts table is highlighted to tie the toggle to the numbers.
-- The chart, for **Last hour / day / week**: bars per bucket, created and finalized side by side, with the new-team share of each bar drawn as a lighter segment of the same hue; x axis in the race's local time (`h:mm` for hour, `ha` for day, weekday for week). For **Since opening**: cumulative lines for created and finalized, each with a lighter line of the same hue for its new teams, with a dashed horizontal rule at `max_teams` when set, labelled "Team limit 150".
-- Text alternative: a visually hidden table (or `<details>` "Show as a table") of the selected series, plus a one-sentence `aria-label` summary on the SVG ("Last day: 14 teams created (5 new), 6 finalized (2 new)").
-- Colours from the design tokens, never hardcoded: created in link blue (`text-link`), finalized in star red, new as the lighter tint of finalized; axes and grid in `navy` at low opacity. Dark mode follows the CSS variables. The dataviz skill's mark and colour checks apply when building the chart.
+- The chart, for **Last hour / day / week**: bars per bucket, created and finalized side by side; x axis in the race's local time (`h:mm` for hour, `ha` for day, weekday for week). For **Since opening**: cumulative lines for created and finalized, with a dashed horizontal rule at `max_teams` when set, labelled "Team limit 150".
+- Text alternative: a visually hidden table (or `<details>` "Show as a table") of the selected series, plus a one-sentence `aria-label` summary on the SVG ("Last day: 14 teams created, 6 finalized").
+- Colours from the design tokens, never hardcoded: created in link blue (`text-link`), finalized in star red; axes and grid in `navy` at low opacity. Dark mode follows the CSS variables. The dataviz skill's mark and colour checks apply when building the chart.
 - Empty state: a race with no teams shows the counts as zeros and, in place of the chart, "No teams yet. Pace shows here once the first team is created."
 - Loading and error states are local to the card (the rest of the overview does not wait on it); an error shows `QueryError` with retry inside the card.
 
