@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 iso = ->(time) { time.utc.iso8601 }
 counts = ->(row) { { created: row[:created], finalized: row[:finalized] } }
 
