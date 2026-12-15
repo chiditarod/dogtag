@@ -5,8 +5,9 @@ module Api
     module Staff
       # Permanently deletes an admin's selection of teams in one race (Teams::AdminDelete, all or nothing).
       class TeamDeletionsController < Api::V1::Staff::BaseController
-        # selection_changed means "review again" (a conflict); every other refusal is a 422.
-        STATUS_BY_CODE = { selection_changed: :conflict }.freeze
+        # selection_changed means "review again" and try_again "send it again" (both conflicts); every other
+        # refusal is a 422.
+        STATUS_BY_CODE = { selection_changed: :conflict, try_again: :conflict }.freeze
 
         def create
           # Operators and refunders pass the staff base check; only admins may force-delete teams.

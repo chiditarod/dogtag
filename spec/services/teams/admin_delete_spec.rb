@@ -7,6 +7,8 @@ describe Teams::AdminDelete do
   let(:race) { FactoryBot.create(:race, name: "Race Cleanup", time_zone: "America/Chicago") }
   let(:chicago) { ActiveSupport::TimeZone["America/Chicago"] }
 
+  after { Timecop.return }
+
   def team(**attrs) = FactoryBot.create(:team, race: race, **attrs)
 
   # A team completes each requirement once, so every payment gets its own fee.
@@ -19,7 +21,7 @@ describe Teams::AdminDelete do
   def reviewed_for(*teams) = teams.to_h { |t| [t.id.to_s, t.all_completed_requirements.count] }
 
   def call(teams: [], team_ids: teams.map(&:id), reviewed: reviewed_for(*teams),
-           confirmation: "DELETE #{Array(team_ids).size} TEAMS")
+           confirmation: described_class.confirmation_phrase(Array(team_ids).size))
     described_class.call(user: admin, race: race, team_ids: team_ids, reviewed: reviewed, confirmation: confirmation)
   end
 
@@ -59,7 +61,7 @@ describe Teams::AdminDelete do
       a = team
       msg = "confirmation must be text."
 
-      [nil, 1, ["DELETE 1 TEAMS"], { "text" => "DELETE 1 TEAMS" }].each do |confirmation|
+      [nil, 1, ["DELETE 1 TEAM"], { "text" => "DELETE 1 TEAM" }].each do |confirmation|
         expect_refusal(:bad_request, msg) { call(teams: [a], confirmation: confirmation) }
       end
     end
@@ -88,11 +90,13 @@ describe Teams::AdminDelete do
 
       result = expect_refusal(
         :unknown_teams,
-        "Team #{elsewhere.id} isn't in Race Cleanup. Team #{missing} isn't in Race Cleanup."
+        "Team #{elsewhere.id} isn't in Race Cleanup; it may already have been deleted. " \
+        "Team #{missing} isn't in Race Cleanup; it may already have been deleted."
       ) { call(team_ids: [mine.id, elsewhere.id, missing], reviewed: {}, confirmation: "DELETE 2 TEAMS") }
 
       expect(result.errors).to eq(
-        "team_ids" => ["Team #{elsewhere.id} isn't in Race Cleanup.", "Team #{missing} isn't in Race Cleanup."]
+        "team_ids" => ["Team #{elsewhere.id} isn't in Race Cleanup; it may already have been deleted.",
+                       "Team #{missing} isn't in Race Cleanup; it may already have been deleted."]
       )
     end
 
@@ -109,18 +113,28 @@ describe Teams::AdminDelete do
       echo = "DELETE #{"x" * 50}..."
       expect(echo.size).to eq(60)
 
-      expect_refusal(:confirmation_mismatch, "Type DELETE 1 TEAMS to confirm. You typed '#{echo}'.") do
+      expect_refusal(:confirmation_mismatch, "Type DELETE 1 TEAM to confirm. You typed '#{echo}'.") do
         call(teams: [a], confirmation: typed)
       end
     end
 
     it "ignores case and spacing in the confirmation" do
       a = team
-      result = call(teams: [a], confirmation: "  delete   1 teams ")
+      result = call(teams: [a], confirmation: "  delete   1 team ")
       expect(result.ok).to be(true)
     end
 
+    it "asks for the singular phrase for one team" do
+      a = team
+      expect(described_class.confirmation_phrase(1)).to eq("DELETE 1 TEAM")
+      expect(described_class.confirmation_phrase(2)).to eq("DELETE 2 TEAMS")
+      expect_refusal(:confirmation_mismatch, "Type DELETE 1 TEAM to confirm. You typed 'DELETE 1 TEAMS'.") do
+        call(teams: [a], confirmation: "DELETE 1 TEAMS")
+      end
+    end
+
     it "refuses the whole batch when a team holds an unrefunded payment, one line per payment" do
+      Timecop.freeze(chicago.local(2026, 12, 14, 12))
       good = team
       numbered = team(name: "Cart Pushers", assigned_team_number: 12)
       payment(numbered, created_at: chicago.local(2026, 12, 8, 23, 30))
@@ -140,13 +154,14 @@ describe Teams::AdminDelete do
 
       expect(result.errors).to eq("team_ids" => lines)
       expect(result.blocked_teams).to eq([
-        { id: numbered.id, payments_path: "/staff/payments?race_id=#{race.id}&team_id=#{numbered.id}&status=paid" },
-        { id: unnumbered.id, payments_path: "/staff/payments?race_id=#{race.id}&team_id=#{unnumbered.id}&status=paid" }
+        { id: numbered.id, payments_path: "/staff/payments?race_id=#{race.id}&team_id=#{numbered.id}&status=all" },
+        { id: unnumbered.id, payments_path: "/staff/payments?race_id=#{race.id}&team_id=#{unnumbered.id}&status=all" }
       ])
       expect(Team.exists?(good.id)).to be(true)
     end
 
     it "gives one line per unrefunded payment and one blocked entry per team" do
+      Timecop.freeze(chicago.local(2026, 12, 14, 12))
       a = team(name: "Two Fees")
       payment(a, fee: "Race Registration", created_at: chicago.local(2026, 12, 8, 12))
       payment(a, fee: "Cart Deposit", amount_cents: 2000, created_at: chicago.local(2026, 12, 9, 12))
@@ -164,6 +179,17 @@ describe Teams::AdminDelete do
       expect(Team.exists?(a.id)).to be(true)
     end
 
+    it "gives the year of a payment from another year, in the race's zone" do
+      Timecop.freeze(chicago.local(2027, 1, 2, 12))
+      a = team(name: "Old Fee")
+      payment(a, created_at: chicago.local(2026, 12, 31, 23, 30))
+
+      expect(call(teams: [a]).errors["team_ids"]).to eq([
+        "Team #{a.id} \"Old Fee\" has an unrefunded $75 payment for Race Registration, paid Dec 31, 2026. " \
+        "Refund it on the Payments page first."
+      ])
+    end
+
     it "does not block on refunded, reopened or not refundable payments" do
       a = team
       payment(a, refunded_at: Time.current)
@@ -177,7 +203,7 @@ describe Teams::AdminDelete do
       a = team
       payment(a)
 
-      expect_refusal(:confirmation_mismatch, "Type DELETE 1 TEAMS to confirm. You typed 'DELETE 2 TEAMS'.") do
+      expect_refusal(:confirmation_mismatch, "Type DELETE 1 TEAM to confirm. You typed 'DELETE 2 TEAMS'.") do
         call(teams: [a], confirmation: "DELETE 2 TEAMS")
       end
       expect(call(teams: [a], reviewed: {}).code).to eq(:teams_have_unrefunded_payments)
@@ -272,19 +298,35 @@ describe Teams::AdminDelete do
       expect(Sidekiq::Worker.jobs).to eq([])
     end
 
-    it "logs who deleted which teams" do
-      a = team(name: "Alpha")
+    it "logs each deleted team with its Classy id and every payment's charge, amount and refund" do
+      a = team(name: "Alpha  Team", classy_id: 4321)
+      b = team(name: "Bravo")
+      refunded_at = Time.utc(2026, 12, 10, 18)
+      refunded = payment(a, charge_id: "ch_alpha", refunded_at: refunded_at, stripe_refund_id: "re_alpha")
+      legacy = payment(a, charge_id: nil, amount_cents: nil, metadata: { "charge_id" => "ch_legacy", "amount" => 2000 },
+                          refunded_at: refunded_at)
       allow(Rails.logger).to receive(:info).and_call_original
 
-      call(teams: [a])
+      expect(call(teams: [a, b]).ok).to be(true)
 
-      expect(Rails.logger).to have_received(:info)
-        .with("admin_delete_teams user=#{admin.id} race=#{race.id} deleted=#{a.id}:Alpha")
+      payments = [
+        { id: refunded.id, requirement_id: refunded.requirement_id, charge_id: "ch_alpha", amount_cents: 7500,
+          refunded_at: "2026-12-10T18:00:00Z", stripe_refund_id: "re_alpha", reopened_at: nil },
+        { id: legacy.id, requirement_id: legacy.requirement_id, charge_id: "ch_legacy", amount_cents: 2000,
+          refunded_at: "2026-12-10T18:00:00Z", stripe_refund_id: nil, reopened_at: nil }
+      ]
+      expect(Rails.logger).to have_received(:info).with(
+        "admin_delete_teams user=#{admin.id} race=#{race.id} team=#{a.id} name=\"Alpha Team\" classy_id=4321 " \
+        "payments=#{payments.to_json}"
+      )
+      expect(Rails.logger).to have_received(:info).with(
+        "admin_delete_teams user=#{admin.id} race=#{race.id} team=#{b.id} name=\"Bravo\" classy_id=nil payments=[]"
+      )
     end
 
     it "takes the team ids as strings, as JSON params arrive" do
       a = team
-      result = call(team_ids: [a.id.to_s], reviewed: { a.id.to_s => "0" }, confirmation: "DELETE 1 TEAMS")
+      result = call(team_ids: [a.id.to_s], reviewed: { a.id.to_s => "0" }, confirmation: "DELETE 1 TEAM")
       expect(result.ok).to be(true)
     end
   end
@@ -358,6 +400,37 @@ describe Teams::AdminDelete do
       expect(result.deleted).to eq([])
       expect(first.reload.people.count).to eq(1)
       expect(CompletedRequirement.where(team_id: [first.id, second.id])).to be_empty
+    end
+
+    # Postgres aborts one side of a deadlock (say a racer saving buddy picks that name a team being deleted)
+    # or a lock wait times out; raised here from the second team's racer delete.
+    [ActiveRecord::Deadlocked, ActiveRecord::LockWaitTimeout].each do |error|
+      it "refuses as try_again and deletes nothing on #{error.name.demodulize}" do
+        first = team
+        second = team
+        FactoryBot.create(:person, team: first)
+        FactoryBot.create(:person, team: second)
+        deletes = 0
+        callback = lambda do |*, payload|
+          next unless payload[:sql].match?(/DELETE FROM "people"/)
+
+          deletes += 1
+          raise error, "lock conflict" if deletes == 2
+        end
+
+        result = nil
+        expect do
+          result = ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+            call(teams: [first, second])
+          end
+        end.not_to change(Team, :count)
+
+        expect(result.code).to eq(:try_again)
+        expect(result.message).to eq(
+          "Another change to these teams was being saved at the same moment. Nothing was deleted; try again."
+        )
+        expect(first.reload.people.count).to eq(1)
+      end
     end
 
     it "leaves the first team intact when destroying the second one raises" do

@@ -7,22 +7,17 @@ module Teams
   class UnrefundedPayments
     STATUSES = %w[paid refunding].freeze
 
-    # { team_id => [CompletedRequirement] } for the teams that have any, in one query per status plus one
-    # for the requirements. Each row carries `payment_status` and its `requirement`. Each query selects its
-    # status as a literal, so no SQL is built from a string here.
+    # { team_id => [CompletedRequirement] } for the teams that have any, in one query for the payments plus one
+    # for the requirements. Each row carries `payment_status` and its `requirement`. The status is read in the
+    # same statement as the rows, so a payment that changes status mid-read (a refund that fails or stalls
+    # turns refunding back into paid) is still seen once, as one or the other, never missed.
     def self.for(team_ids)
-      rows = [
-        status_rows(team_ids, :paid).select("completed_requirements.*", "'paid' AS payment_status").to_a,
-        status_rows(team_ids, :refunding).select("completed_requirements.*", "'refunding' AS payment_status").to_a
-      ].flatten
+      rows = CompletedRequirement.joins(:requirement).where(team_id: team_ids)
+                                 .select("completed_requirements.*", CompletedRequirement.payment_status_column)
+                                 .to_a.select { |row| STATUSES.include?(row.payment_status) }
       ActiveRecord::Associations::Preloader.new(records: rows, associations: :requirement).call
       rows.sort_by(&:id).group_by(&:team_id)
     end
-
-    def self.status_rows(team_ids, status)
-      CompletedRequirement.joins(:requirement).with_payment_status(status).where(team_id: team_ids)
-    end
-    private_class_method :status_rows
 
     # What a payment took, in cents: the column, else the legacy metadata amount (0 when neither is there).
     def self.amount_cents(payment)

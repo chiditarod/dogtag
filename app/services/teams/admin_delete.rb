@@ -9,7 +9,10 @@
 # sent-email rows, racers and buddy picks; a Super Bonus Pass reserved for it is released by Team's own
 # destroy hooks. Nothing here calls Team#finalize/unfinalize or enqueues a job: the auditors only run on
 # instances that subscribe to them, and these do not. A payment still in flight at Stripe when the lock is
-# taken is an accepted gap, as for revoking a pass.
+# taken is an accepted gap, as for revoking a pass. A lock conflict with another request (Postgres aborts one
+# side of a deadlock, e.g. a racer saving buddy picks that name a team being deleted) rolls everything back
+# and is refused as try_again. The log line keeps every deleted payment's charge, amount and refund ids and
+# each team's Classy id, since the rows themselves are gone.
 module Teams
   class AdminDelete
     Result = Data.define(:ok, :code, :message, :errors, :blocked_teams, :deleted)
@@ -46,28 +49,32 @@ module Teams
     end
 
     # What the admin types to confirm; case and spacing are ignored.
-    def self.confirmation_phrase(count) = "DELETE #{count} TEAMS"
+    def self.confirmation_phrase(count) = count == 1 ? "DELETE 1 TEAM" : "DELETE #{count} TEAMS"
 
-    def self.payments_path(race, team_id) = "/staff/payments?race_id=#{race.id}&team_id=#{team_id}&status=paid"
+    # Every status, so a payment whose refund is running (which the Paid filter leaves out) is listed too.
+    def self.payments_path(race, team_id) = "/staff/payments?race_id=#{race.id}&team_id=#{team_id}&status=all"
 
     # The payment and review checks run only under the row locks, so a payment or refund that lands
     # between the admin's click and the delete is seen. A payment commits under an advisory lock, not
     # the team row, so one can still land after the check: destroy_team then finds more rows than were
     # counted and the whole batch rolls back.
     def self.delete_teams(user, race, ids, counts)
+      audit = []
       result = Team.transaction do
         teams = Team.where(id: ids, race_id: race.id).order(:id).lock.to_a
         refusal = locked_refusal(race, ids, teams, counts)
         next refusal if refusal
 
-        teams.each { |team| destroy_team(team, counts.fetch(team.id, 0)) }
+        teams.each { |team| audit << destroy_team(team, counts.fetch(team.id, 0)) }
         refuse_late_payments(teams, counts)
         success(teams)
       end
-      log(user, race, result.deleted) if result.ok
+      log(user, race, audit) if result.ok
       result
     rescue Changed => e
       failure(:selection_changed, [e.message])
+    rescue ActiveRecord::Deadlocked, ActiveRecord::LockWaitTimeout
+      failure(:try_again, t(:try_again))
     end
     private_class_method :delete_teams
 
@@ -102,13 +109,15 @@ module Teams
 
     # Payment rows first so their refund batch items go with them (dependent: :destroy); destroy! then
     # takes the racers and buddy picks and releases a reserved pass. `expected` is the row count checked
-    # under the lock; any other number means a payment landed since, so nothing may be deleted.
+    # under the lock; any other number means a payment landed since, so nothing may be deleted. Returns
+    # what the log line keeps about the team.
     def self.destroy_team(team, expected)
-      destroyed = team.all_completed_requirements.destroy_all.size
-      raise Changed, changed_line(team, expected, destroyed) if destroyed != expected
+      payments = team.all_completed_requirements.destroy_all
+      raise Changed, changed_line(team, expected, payments.size) if payments.size != expected
 
       SentEmail.where(team_id: team.id).delete_all
       team.destroy!
+      audit_entry(team, payments)
     end
     private_class_method :destroy_team
 
@@ -129,9 +138,31 @@ module Teams
       args = { team: label(team, numbered: true), amount: dollars(Teams::UnrefundedPayments.amount_cents(payment)), fee: payment.requirement.name }
       return t(:refunding_payment, **args) if payment.payment_status == "refunding"
 
-      t(:unrefunded_payment, **args, date: race.local(payment.created_at).strftime("%b %-d"))
+      t(:unrefunded_payment, **args, date: paid_on(race, payment.created_at))
     end
     private_class_method :payment_line
+
+    # "Dec 8" this year (in the race's zone), "Dec 8, 2025" any other year.
+    def self.paid_on(race, time)
+      paid = race.local(time)
+      paid.strftime(paid.year == race.local(Time.current).year ? "%b %-d" : "%b %-d, %Y")
+    end
+    private_class_method :paid_on
+
+    def self.audit_entry(team, payments)
+      { id: team.id, name: team.name, classy_id: team.classy_id, payments: payments.map { |row| audit_payment(row) } }
+    end
+    private_class_method :audit_entry
+
+    # The column, else the charge id a pre-migration dyno left only in the metadata.
+    def self.audit_payment(payment)
+      metadata = payment.metadata.is_a?(Hash) ? payment.metadata : {}
+      { id: payment.id, requirement_id: payment.requirement_id,
+        charge_id: payment.charge_id.presence || metadata["charge_id"],
+        amount_cents: Teams::UnrefundedPayments.amount_cents(payment), refunded_at: payment.refunded_at&.utc&.iso8601,
+        stripe_refund_id: payment.stripe_refund_id, reopened_at: payment.reopened_at&.utc&.iso8601 }
+    end
+    private_class_method :audit_payment
 
     def self.label(team, numbered: false)
       if numbered && team.assigned_team_number
@@ -182,9 +213,13 @@ module Teams
     def self.normalize_confirmation(text) = text.to_s.squish.upcase
     private_class_method :normalize_confirmation
 
-    def self.log(user, race, deleted)
-      list = deleted.map { |team| "#{team[:id]}:#{team[:name].to_s.squish}" }.join(",")
-      Rails.logger.info("admin_delete_teams user=#{user.id} race=#{race.id} deleted=#{list}")
+    # One line per deleted team, its payments as JSON, so Stripe charges and Classy teams can be matched later.
+    def self.log(user, race, audit)
+      audit.each do |team|
+        Rails.logger.info("admin_delete_teams user=#{user.id} race=#{race.id} team=#{team[:id]} " \
+                          "name=#{team[:name].to_s.squish.inspect} classy_id=#{team[:classy_id].inspect} " \
+                          "payments=#{team[:payments].to_json}")
+      end
     end
     private_class_method :log
 

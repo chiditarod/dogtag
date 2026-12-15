@@ -14,7 +14,7 @@ describe "API v1 staff team deletions", type: :request do
     team_ids = overrides.fetch(:team_ids, ids)
     count = team_ids.respond_to?(:size) ? team_ids.size : 1
     params = { race_id: race.id, team_ids: team_ids, reviewed: ids.to_h { |id| [id.to_s, 0] },
-               confirmation: "DELETE #{count} TEAMS" }
+               confirmation: Teams::AdminDelete.confirmation_phrase(count) }
     post path, params: params.merge(overrides), as: :json
   end
 
@@ -99,12 +99,13 @@ describe "API v1 staff team deletions", type: :request do
       expect_refusal(:unprocessable_entity, "unknown_teams") do
         post_deletion(team_ids: [first_team.id, elsewhere.id], reviewed: {}, confirmation: "DELETE 2 TEAMS")
       end
-      expect(json["errors"]["team_ids"]).to eq(["Team #{elsewhere.id} isn't in Race Cleanup."])
+      expect(json["errors"]["team_ids"])
+        .to eq(["Team #{elsewhere.id} isn't in Race Cleanup; it may already have been deleted."])
       expect(json).not_to have_key("blocked_teams")
     end
 
     it "is a 422 confirmation_mismatch, also for a blank confirmation" do
-      expect_refusal(:unprocessable_entity, "confirmation_mismatch") { post_deletion(confirmation: "DELETE 1 TEAMS") }
+      expect_refusal(:unprocessable_entity, "confirmation_mismatch") { post_deletion(confirmation: "DELETE 1 TEAM") }
       expect(json["error"]).to include("Type DELETE 2 TEAMS to confirm.")
       expect_refusal(:unprocessable_entity, "confirmation_mismatch") { post_deletion(confirmation: "") }
     end
@@ -119,7 +120,7 @@ describe "API v1 staff team deletions", type: :request do
       expect(json["errors"]["team_ids"].size).to eq(1)
       expect(json["errors"]["team_ids"].first).to include("First Cart", "Refund it on the Payments page first.")
       expect(json["error"]).to eq(json["errors"]["team_ids"].join(" "))
-      link = "/staff/payments?race_id=#{race.id}&team_id=#{first_team.id}&status=paid"
+      link = "/staff/payments?race_id=#{race.id}&team_id=#{first_team.id}&status=all"
       expect(json["blocked_teams"]).to eq([{ "id" => first_team.id, "payments_path" => link }])
       expect(CompletedRequirement.exists?(payment.id)).to be(true)
     end
@@ -132,6 +133,18 @@ describe "API v1 staff team deletions", type: :request do
       expect(json["errors"]["team_ids"].size).to eq(1)
       expect(json).not_to have_key("blocked_teams")
       expect(CompletedRequirement.exists?(payment.id)).to be(true)
+    end
+
+    it "is a 409 try_again when a lock conflict aborts the delete" do
+      FactoryBot.create(:person, team: second_team)
+      callback = lambda do |*, payload|
+        raise ActiveRecord::Deadlocked, "deadlock detected" if payload[:sql].match?(/DELETE FROM "people"/)
+      end
+
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        expect_refusal(:conflict, "try_again") { post_deletion }
+      end
+      expect(json["error"]).to include("Nothing was deleted; try again.")
     end
 
     it "deletes a team whose payments were all refunded, with their history" do

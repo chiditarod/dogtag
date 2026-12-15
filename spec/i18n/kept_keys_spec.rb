@@ -25,7 +25,7 @@ describe "Kept locale keys" do
       admin_delete_teams.empty_selection admin_delete_teams.batch_too_large
       admin_delete_teams.unknown_team admin_delete_teams.confirmation_mismatch admin_delete_teams.team
       admin_delete_teams.team_numbered admin_delete_teams.unrefunded_payment admin_delete_teams.refunding_payment
-      admin_delete_teams.selection_changed admin_delete_teams.payments
+      admin_delete_teams.selection_changed admin_delete_teams.payments admin_delete_teams.try_again
     ])
   end
 

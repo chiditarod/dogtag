@@ -42,7 +42,7 @@ describe "API v1 registrations", type: :request do
     expect(ids(json["registering"])).to eq([started.id])
     expect(json["finalized"] + json["registering"]).to all(include("staff" => nil))
     expect(json["emails"]).to be_nil
-    expect(json["viewer"]).to eq("staff" => false, "can_email" => false, "can_force_destroy" => false)
+    expect(json["viewer"]).to eq("staff" => false, "can_email" => false, "can_force_destroy" => false, "delete_limit" => 50)
     expect(json["registering"].first["description"]).to be_nil
     expect(json["race"]).to eq(
       "id" => race.id, "name" => race.name, "time_zone" => "America/Chicago", "max_teams" => 10,
@@ -150,7 +150,7 @@ describe "API v1 registrations", type: :request do
     expect(json["registering"].first["staff"]).to include("assigned_team_number" => nil, "payments_paid" => 0, "new_team" => nil)
     expect(json["registering"].first["id"]).to eq(other.id)
     expect(json["emails"]).to be_nil
-    expect(json["viewer"]).to eq("staff" => true, "can_email" => false, "can_force_destroy" => false)
+    expect(json["viewer"]).to eq("staff" => true, "can_email" => false, "can_force_destroy" => false, "delete_limit" => 50)
     expect(row["staff"]["unrefunded_payments"]).to eq([])
     expect(row["staff"]).to include("payment_rows" => 2, "finalized" => true, "racers" => 0)
   end
@@ -181,7 +181,7 @@ describe "API v1 registrations", type: :request do
       expect(staff["unrefunded_payments"].size).to eq(1)
       line = staff["unrefunded_payments"].first
       expect(line).to include("amount_cents" => 7500, "fee_name" => "Cart Deposit", "status" => "paid",
-                              "payments_path" => "/staff/payments?race_id=#{race.id}&team_id=#{paid.id}&status=paid")
+                              "payments_path" => "/staff/payments?race_id=#{race.id}&team_id=#{paid.id}&status=all")
       expect(Time.zone.parse(line["paid_at"])).to be_within(1.second).of(payment.created_at)
       expect(staff).to include("payment_rows" => 1, "finalized" => true, "racers" => 2)
       refunded_staff = team_row(refunded.id)["staff"]
@@ -239,7 +239,7 @@ describe "API v1 registrations", type: :request do
 
     get path
 
-    expect(json["viewer"]).to eq("staff" => true, "can_email" => true, "can_force_destroy" => false)
+    expect(json["viewer"]).to eq("staff" => true, "can_email" => true, "can_force_destroy" => false, "delete_limit" => 50)
     expect(json["emails"]).to eq(
       "to" => "dogtag@chiditarod.org",
       "finalized" => { "owners" => ["zed@example.com"], "racers" => ["racer-a@example.com", "racer-b@example.com"] },

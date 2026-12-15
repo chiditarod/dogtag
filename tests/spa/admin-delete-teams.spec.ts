@@ -42,6 +42,7 @@ const registeringTab = (page: Page, n: number) => page.getByRole('tab', { name: 
 const teamRow = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
 const tickBox = (page: Page, name: string) => page.getByRole('checkbox', { name: `Select ${name}`, exact: true });
 const toolbar = (page: Page) => page.getByRole('group', { name: 'Selected teams' });
+const deletePhrase = (n: number) => (n === 1 ? 'DELETE 1 TEAM' : `DELETE ${n} TEAMS`);
 
 const noSidewaysScroll = async (page: Page, width: number) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -61,11 +62,11 @@ async function deleteSelected(page: Page, names: string[], width: number) {
 
   const confirm = page.getByRole('dialog', { name: `Delete ${n} teams permanently` });
   await expect(confirm).toBeVisible();
-  const phrase = confirm.getByLabel(`Type DELETE ${n} TEAMS to confirm`);
+  const phrase = confirm.getByLabel(`Type ${deletePhrase(n)} to confirm`);
   const deleteButton = confirm.getByRole('button', { name: `Delete ${n} teams`, exact: true });
-  await phrase.fill(`DELETE ${n + 1} TEAMS`);
+  await phrase.fill(deletePhrase(n + 1));
   await expect(deleteButton).toBeDisabled();
-  await phrase.fill(`delete ${n} teams`);
+  await phrase.fill(deletePhrase(n).toLowerCase());
   await expect(deleteButton).toBeEnabled();
   await noSidewaysScroll(page, width);
   await deleteButton.click();
@@ -116,7 +117,7 @@ for (const width of [1280, 320]) {
       const paymentsLink = paidRow.getByRole('link', { name: `Payments for ${c.paid_name}` });
       await expect(paymentsLink).toHaveAttribute(
         'href',
-        `/register/staff/payments?race_id=${c.race_a_id}&team_id=${c.paid_id}&status=paid`,
+        `/register/staff/payments?race_id=${c.race_a_id}&team_id=${c.paid_id}&status=all`,
       );
       await noSidewaysScroll(page, width);
 

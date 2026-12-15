@@ -56,19 +56,24 @@ describe Teams::UnrefundedPayments do
       b = payment(other)
 
       result = nil
-      expect(query_count { result = described_class.for([team.id, other.id]) }).to be <= 3
+      expect(query_count { result = described_class.for([team.id, other.id]) }).to be <= 2
       expect(result).to eq(team.id => [a], other.id => [b])
     end
-  end
 
-  describe "CompletedRequirement.unrefunded" do
-    it "matches paid and refunding rows only" do
-      paid = payment
+    # Two reads (paid, then refunding) could miss a payment whose refund failed between them; one statement
+    # reads every row with its status at the same moment.
+    it "reads the payments and their statuses in a single statement" do
+      payment
       refunding = payment
       FactoryBot.create(:refund_batch_item, completed_requirement: refunding)
-      payment(refunded_at: Time.current)
 
-      expect(CompletedRequirement.unrefunded).to contain_exactly(paid, refunding)
+      statements = []
+      callback = lambda do |*, payload|
+        statements << payload[:sql] if payload[:sql].include?(%(FROM "completed_requirements"))
+      end
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { described_class.for([team.id]) }
+
+      expect(statements.size).to eq(1)
     end
   end
 

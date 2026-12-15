@@ -116,12 +116,13 @@ en:
     bad_confirmation: confirmation must be text.
     empty_selection: Pick at least one team.
     batch_too_large: "You picked %{count} teams; at most %{limit} can be deleted at once."
-    unknown_team: "Team %{id} isn't in %{race}."
+    unknown_team: "Team %{id} isn't in %{race}; it may already have been deleted."
     confirmation_mismatch: "Type %{expected} to confirm. You typed '%{typed}'."
     team: 'Team %{id} "%{name}"'
     team_numbered: 'Team %{id} "%{name}" (#%{number})'
     unrefunded_payment: "%{team} has an unrefunded %{amount} payment for %{fee}, paid %{date}. Refund it on the Payments page first."
     refunding_payment: "%{team} has a %{amount} payment for %{fee} that is being refunded right now. Wait for the refund to finish, then try again."
+    try_again: Another change to these teams was being saved at the same moment. Nothing was deleted; try again.
     selection_changed: "%{team} changed since you reviewed it (it had %{reviewed}, now %{current}). Review the selection again."
     payments:
       one: "%{count} payment"
