@@ -21,6 +21,11 @@ describe "Kept locale keys" do
       at destroy_failed
       user_mailer.registration_reminder.heading user_mailer.email_changed_email.subject
       user_mailer.payment_refunded_email.subject
+      admin_delete_teams.bad_request admin_delete_teams.bad_reviewed admin_delete_teams.bad_confirmation
+      admin_delete_teams.empty_selection admin_delete_teams.batch_too_large
+      admin_delete_teams.unknown_team admin_delete_teams.confirmation_mismatch admin_delete_teams.team
+      admin_delete_teams.team_numbered admin_delete_teams.unrefunded_payment admin_delete_teams.refunding_payment
+      admin_delete_teams.selection_changed admin_delete_teams.payments admin_delete_teams.try_again
     ])
   end
 

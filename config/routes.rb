@@ -75,6 +75,7 @@ Rails.application.routes.draw do
         end
         resources :bonus_passes, only: [:destroy]
         resources :teams, only: [:show]
+        resources :team_deletions, only: [:create]
         resources :sent_emails, only: [:index]
         resources :races, only: [:index, :new, :show, :create, :update, :destroy] do
           get :export, on: :member, defaults: { format: :csv }

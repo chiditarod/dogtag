@@ -73,6 +73,11 @@ class Team < ApplicationRecord
     !finalized && all_completed_requirements.none?
   end
 
+  # Payments still holding money (paid or refunding), each with its payment_status and requirement loaded.
+  def unrefunded_payments
+    Teams::UnrefundedPayments.for([id]).fetch(id, [])
+  end
+
   def unfinalized
     ! finalized
   end

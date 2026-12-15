@@ -27,7 +27,7 @@ const data: RegistrationsResponse = {
     open_for_registration: true,
   },
   filter_fields: [],
-  viewer: { staff: false, can_email: false },
+  viewer: { staff: false, can_email: false, can_force_destroy: false, delete_limit: 50 },
   finalized: [],
   registering: [],
   emails: null,

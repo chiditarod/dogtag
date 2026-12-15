@@ -140,6 +140,22 @@ describe "API v1 index query counts", type: :request do
     expect(json["registering"].size).to eq(3)
   end
 
+  it "GET /api/v1/races/:id/registrations does not add queries per team with unrefunded payments" do
+    api_login(FactoryBot.create(:admin_user))
+    race = FactoryBot.create(:race_with_jsonform_and_filter_field, max_teams: 50)
+    requirements = FactoryBot.create_list(:payment_requirement_with_tier, 2, race: race)
+    add_team = lambda do
+      team = FactoryBot.create(:team, :with_people, race: race)
+      requirements.each { |fee| fee.complete(team.id, team.user, "amount" => 5000, "charge_id" => "ch_#{team.id}_#{fee.id}") }
+    end
+    add_team.call
+    one = query_count { get "/api/v1/races/#{race.id}/registrations" }
+    3.times { add_team.call }
+
+    expect(query_count { get "/api/v1/races/#{race.id}/registrations" }).to eq(one)
+    expect(json["registering"].sum { |row| row["staff"]["unrefunded_payments"].size }).to eq(8)
+  end
+
   it "GET /api/v1/teams/:id/buddy_options does not add queries per team" do
     api_login(user)
     race = FactoryBot.create(:race)

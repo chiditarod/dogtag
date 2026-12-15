@@ -8,6 +8,8 @@ json.filter_fields @filter_fields
 json.viewer do
   json.staff @staff
   json.can_email @can_email
+  json.can_force_destroy @ability.can?(:force_destroy, Team)
+  json.delete_limit Teams::AdminDelete::LIMIT
 end
 json.finalized @finalized, partial: "team", as: :team
 json.registering @registering, partial: "team", as: :team
