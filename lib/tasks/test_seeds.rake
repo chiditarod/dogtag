@@ -26,7 +26,7 @@
 #   rails test_seeds:who_registered            (racer, operator and refunder; an open race with 2 finalized and 2 unfinalized teams, and a full race)
 #   rails test_seeds:staff_users_emails       (an admin, an operator and a refunder; Ada, who owns Doge Sled with a payment and three team emails, plus a notice to her old address; a lookalike address's email; Zed, a deletable racer; one other team's reminder)
 #   rails test_seeds:staff_team_panel         (an operator, a refunder and an owner; a closed race (inside final edits) with a 3-of-5 team, a payment and two emails, a buddy team with its own payment, and an open race with a 2-of-3 team and a $50 fee)
-#   rails test_seeds:registration_pace        (an operator; an open race (limit 150) with 8 teams spread over ten days: 1 created in the last hour, 3 in the last day, 6 in the last week; 5 finalized (2 in the last day, 4 in the last week); 2 finalized newbie teams (one by staff override) and an unfinalized one)
+#   rails test_seeds:registration_pace        (an operator; an open race (limit 150) with 8 teams spread over ten days: 1 created in the last hour, 3 in the last day, 6 in the last week; 5 finalized (2 in the last day, 4 in the last week); 2 finalized newbie teams (one by staff override) and an unfinalized one; plus a closed race with 3 teams, 2 finalized)
 #   rails test_seeds:legacy_redirects         (an owner with a one-racer team in an open race, a user with a fresh reset token and an admin; old racer and staff URLs)
 #   rails test_seeds:bonus_pass               (an operator; a full open race and a closed race (inside final edits), one mock fee each; a latecomer with no team; a racer with an empty team in the closed race)
 #   rails test_seeds:admin_delete_teams       (an admin and an operator; a race with an unpaid, a finalized and a paid team, and a race of three deletable teams (unpaid, refunded, refunded and reopened))
@@ -1555,12 +1555,28 @@ namespace :test_seeds do
     end
     race.update_columns(registration_open: 10.days.ago)
 
+    # A race that has run its course: opened 30 days ago, closed 12 days ago, final edits ended 9 days ago.
+    closed_race = FactoryBot.create(:race, name: "Race Pace Closed #{short}", max_teams: 150)
+    [[28, 20], [25, nil], [14, 13]].each_with_index do |(created_days_ago, finalized_days_ago), index|
+      team = FactoryBot.create(:team, name: "Test Team Pace Closed #{short} #{index + 1}", race: closed_race, user: owner)
+      attrs = { created_at: created_days_ago.days.ago, updated_at: created_days_ago.days.ago }
+      if finalized_days_ago
+        finalized_at = finalized_days_ago.days.ago
+        attrs.merge!(finalized: true, assigned_team_number: index + 1, notified_at: finalized_at,
+          finalized_at: finalized_at)
+      end
+      team.update_columns(attrs)
+    end
+    closed_race.update_columns(registration_open: 30.days.ago, registration_close: 12.days.ago,
+      final_edits_close: 9.days.ago, race_datetime: 5.days.ago)
+
     write_test_credentials(unique_id,
       operator: { email: operator.email, password: "password123" },
       raceId: race.id,
-      raceName: race.name
+      raceName: race.name,
+      closedRaceId: closed_race.id
     )
-    puts "✅ Seeded #{race.name} (ID: #{race.id}) with #{plan.size} teams for #{operator.email}"
+    puts "✅ Seeded #{race.name} (ID: #{race.id}) and #{closed_race.name} (ID: #{closed_race.id}) for #{operator.email}"
   end
 
   desc "An admin and an operator; a race with an unpaid, a finalized and a paid team, and a race of three deletable teams (unpaid, refunded, refunded and reopened) (admin team deletion)"

@@ -13,18 +13,19 @@ interface Credentials {
   operator: { email: string; password: string };
   raceId: number;
   raceName: string;
+  closedRaceId: number;
 }
 
 let seeded: Seed<Credentials>;
 
-async function openRace(page: Page) {
-  const { operator, raceId } = seeded.credentials;
+async function openRace(page: Page, which: 'open' | 'closed' = 'open') {
+  const { operator, raceId, closedRaceId } = seeded.credentials;
   await page.goto('/register/login');
   await page.getByLabel('Email', { exact: true }).fill(operator.email);
   await page.getByLabel('Password', { exact: true }).fill(operator.password);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('link', { name: 'My teams' })).toBeVisible();
-  await page.goto(`/register/staff/races/${raceId}`);
+  await page.goto(`/register/staff/races/${which === 'closed' ? closedRaceId : raceId}`);
   await expect(page.getByRole('region', { name: 'Registration pace' })).toBeVisible();
 }
 
@@ -73,6 +74,23 @@ test.describe('SPA registration pace', () => {
       await expect(
         pace(page).getByRole('img', { name: 'Since opening: 8 teams created, 5 finalized. Team limit 150.' }),
       ).toBeVisible();
+    });
+  });
+
+  test.describe('a closed race', () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    test('opens on the full run, from opening to final edits', async ({ page }) => {
+      await openRace(page, 'closed');
+      const group = pace(page).getByRole('radiogroup', { name: 'Chart period' });
+      await expect(group.getByRole('radio', { name: 'Full run' })).toBeChecked();
+      await expect(group.getByRole('radio', { name: 'Since opening' })).toHaveCount(0);
+      await expect(pace(page).getByRole('img', { name: /^Full run, .* to .*: 3 teams created, 2 finalized\./ })).toBeVisible();
+      await expect(pace(page).getByText('Registration closed')).toBeVisible();
+      await expect(pace(page).getByText('Lines show the running total each day.')).toBeVisible();
+
+      await group.getByRole('radio', { name: 'Last day' }).click();
+      await expect(pace(page).getByText('Bars show new teams in each slot.')).toBeVisible();
     });
   });
 

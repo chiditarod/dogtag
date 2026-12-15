@@ -48,6 +48,27 @@ describe('registration pace card', () => {
     );
   });
 
+  it('says what the chart draws: bars for a window, a line for the running total', async () => {
+    const card = await open();
+    expect(within(card).getByText('Bars show new teams in each slot.')).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
+    expect(within(card).getByText('Lines show the running total each day.')).toBeInTheDocument();
+  });
+
+  it('opens a closed race on the full run, with the registration close marked', async () => {
+    const card = await open(raceProgress({ closed: true }));
+    expect(within(card).queryByRole('radio', { name: 'Since opening' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('radio', { name: 'Full run' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(card).getByRole('radio', { name: 'Last day' })).toHaveAttribute('aria-checked', 'false');
+    expect(await within(card).findByRole('img')).toHaveAccessibleName(
+      'Full run, Dec 7 to Dec 14: 101 teams created, 48 finalized. Team limit 150.',
+    );
+    expect(within(card).getByText('Registration closed')).toBeInTheDocument();
+
+    await userEvent.click(within(card).getByRole('radio', { name: 'Last week' }));
+    expect(within(card).queryByText('Registration closed')).not.toBeInTheDocument();
+  });
+
   it('moves the selection with the arrow keys', async () => {
     const card = await open();
     within(card).getByRole('radio', { name: 'Last day' }).focus();
@@ -134,7 +155,7 @@ describe('registration pace card', () => {
     await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
     const chart = await within(card).findByRole('img');
     expect(chart).toHaveTextContent('Team limit 150');
-    expect(chart.querySelector('line[stroke-dasharray]')).toBeInTheDocument();
+    expect(chart.querySelector('line[data-limit]')).toBeInTheDocument();
   });
 
   it('leaves the team limit out when there is none', async () => {
@@ -142,7 +163,7 @@ describe('registration pace card', () => {
     await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
     const chart = await within(card).findByRole('img');
     expect(chart).not.toHaveTextContent('Team limit');
-    expect(chart.querySelector('line[stroke-dasharray]')).not.toBeInTheDocument();
+    expect(chart.querySelector('line[data-limit]')).not.toBeInTheDocument();
   });
 
   it('lays out one block per measure for narrow screens', async () => {

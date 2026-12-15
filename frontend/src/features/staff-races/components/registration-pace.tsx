@@ -4,7 +4,8 @@ import { QueryError } from '@/components/ui/query-state';
 import { t } from '@/locales/en';
 import type { PacePeriod, RaceProgress } from '../api/types';
 import { useRaceProgress } from '../api/use-race-progress';
-import { CHART_HEIGHT_CLASS, PERIODS, paceRows, paceSummary } from '../pace';
+import type { PeriodOption } from '../pace';
+import { CHART_HEIGHT_CLASS, chartKindNote, defaultPeriod, paceRows, paceSummary, periodsFor } from '../pace';
 import { Sparkline } from './sparkline';
 
 // visx stays out of the entry chunk: the router imports this file eagerly, the chart only on demand.
@@ -37,15 +38,23 @@ function Total({ measure, progress }: { measure: Measure; progress: RaceProgress
   );
 }
 
-function PeriodToggle({ period, onChange }: { period: PacePeriod; onChange: (p: PacePeriod) => void }) {
+function PeriodToggle({
+  period,
+  periods,
+  onChange,
+}: {
+  period: PacePeriod;
+  periods: PeriodOption[];
+  onChange: (p: PacePeriod) => void;
+}) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKeyDown = (e: KeyboardEvent, index: number) => {
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = (index + step + PERIODS.length) % PERIODS.length;
+    const next = (index + step + periods.length) % periods.length;
     refs.current[next]?.focus();
-    onChange(PERIODS[next].id);
+    onChange(periods[next].id);
   };
   return (
     <div
@@ -53,7 +62,7 @@ function PeriodToggle({ period, onChange }: { period: PacePeriod; onChange: (p: 
       aria-label={t('staff.race.pace.period')}
       className="grid w-full grid-cols-2 overflow-hidden rounded-md border border-flag sm:inline-grid sm:w-auto sm:grid-cols-4"
     >
-      {PERIODS.map((p, i) => {
+      {periods.map((p, i) => {
         const checked = p.id === period;
         return (
           <button
@@ -79,10 +88,10 @@ function PeriodToggle({ period, onChange }: { period: PacePeriod; onChange: (p: 
   );
 }
 
-function Counts({ progress, period }: { progress: RaceProgress; period: PacePeriod }) {
+function Counts({ progress, period, periods }: { progress: RaceProgress; period: PacePeriod; periods: PeriodOption[] }) {
   const spark = (m: Measure) => progress.series.since_opening.map((p) => p[m]);
   const cell = (id: PacePeriod) => (period === id ? SELECTED : '');
-  const columns = PERIODS.map((p) => ({ ...p, header: p.id === 'since_opening' ? t('staff.race.pace.total') : p.label }));
+  const columns = periods.map((p) => ({ ...p, header: p.id === 'since_opening' ? t('staff.race.pace.total') : p.label }));
   return (
     <>
       <table className="hidden w-full border-collapse text-sm tabular-nums sm:table">
@@ -115,7 +124,7 @@ function Counts({ progress, period }: { progress: RaceProgress; period: PacePeri
               <td className="py-0.5 pl-0">
                 <Sparkline values={spark(m.key)} className={m.text} />
               </td>
-              {PERIODS.map((p) => (
+              {periods.map((p) => (
                 <td key={p.id} className={`px-2 py-0.5 text-right text-[15px] font-bold ${cell(p.id)}`}>
                   {p.id === 'since_opening' ? <Total measure={m.key} progress={progress} /> : progress.recent[p.id][m.key]}
                 </td>
@@ -135,7 +144,7 @@ function Counts({ progress, period }: { progress: RaceProgress; period: PacePeri
               <Sparkline values={spark(m.key)} className={m.text} />
             </div>
             <dl className="mt-1 grid grid-cols-4 gap-1 tabular-nums">
-              {PERIODS.map((p) => (
+              {periods.map((p) => (
                 <div key={p.id} className={`min-w-0 rounded px-1 ${cell(p.id)}`}>
                   <dt className="text-xs text-navy/70">{p.short}</dt>
                   <dd className="text-[15px] font-bold">
@@ -151,8 +160,8 @@ function Counts({ progress, period }: { progress: RaceProgress; period: PacePeri
   );
 }
 
-function PaceTable({ progress, period }: { progress: RaceProgress; period: PacePeriod }) {
-  const label = PERIODS.find((p) => p.id === period)?.label ?? '';
+function PaceTable({ progress, period, periods }: { progress: RaceProgress; period: PacePeriod; periods: PeriodOption[] }) {
+  const label = periods.find((p) => p.id === period)?.label ?? '';
   return (
     <div className="mt-2 max-h-72 overflow-auto">
       <table aria-label={label} className="w-full border-collapse text-xs tabular-nums">
@@ -186,7 +195,8 @@ function PaceTable({ progress, period }: { progress: RaceProgress; period: PaceP
 }
 
 function Body({ progress, headingId }: { progress: RaceProgress; headingId: string }) {
-  const [period, setPeriod] = useState<PacePeriod>('day');
+  const [period, setPeriod] = useState<PacePeriod>(() => defaultPeriod(progress));
+  const periods = periodsFor(progress.closed);
   const [showTable, setShowTable] = useState(false);
   const tableId = useId();
   const summary = paceSummary(progress, period);
@@ -195,9 +205,9 @@ function Body({ progress, headingId }: { progress: RaceProgress; headingId: stri
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PaceHeading id={headingId} />
-        <PeriodToggle period={period} onChange={setPeriod} />
+        <PeriodToggle period={period} periods={periods} onChange={setPeriod} />
       </div>
-      <Counts progress={progress} period={period} />
+      <Counts progress={progress} period={period} periods={periods} />
       {empty ? (
         <p className="py-4 text-center text-sm text-navy/70">{t('staff.race.pace.empty')}</p>
       ) : (
@@ -206,6 +216,7 @@ function Body({ progress, headingId }: { progress: RaceProgress; headingId: stri
             <RegistrationPaceChart progress={progress} period={period} />
           </Suspense>
           <p className="text-xs text-navy/70">
+            <span className="block">{chartKindNote(period)}</span>
             {summary}{' '}
             <button
               type="button"
@@ -217,7 +228,7 @@ function Body({ progress, headingId }: { progress: RaceProgress; headingId: stri
               {showTable ? t('staff.race.pace.hideTable') : t('staff.race.pace.showTable')}
             </button>
           </p>
-          <div id={tableId}>{showTable && <PaceTable progress={progress} period={period} />}</div>
+          <div id={tableId}>{showTable && <PaceTable progress={progress} period={period} periods={periods} />}</div>
         </div>
       )}
     </>

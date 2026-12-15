@@ -78,6 +78,8 @@ export function raceProgress(overrides: Partial<RaceProgress> = {}): RaceProgres
     now: new Date(NOW).toISOString(),
     time_zone: 'America/Chicago',
     max_teams: 150,
+    closed: false,
+    closes_on: '2026-12-12',
     totals: { created: 101, finalized: 48 },
     recent: {
       hour: { created: 1, finalized: 0 },

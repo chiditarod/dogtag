@@ -36,6 +36,13 @@ RSpec.describe Races::RegistrationProgress do
     expect(result[:time_zone]).to eq("America/Chicago")
   end
 
+  it "says whether registration has closed and on which day in the race's zone" do
+    expect(progress).to include(closed: false, closes_on: (now + 10.days).in_time_zone(chicago).to_date)
+
+    race.update_columns(registration_close: now - 1.day)
+    expect(progress).to include(closed: true, closes_on: (now - 1.day).in_time_zone(chicago).to_date)
+  end
+
   it "puts events on bucket edges in the right bucket" do
     team_at(now)
     team_at(now - 5.minutes)

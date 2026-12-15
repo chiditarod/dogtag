@@ -58,6 +58,8 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
   const band = scaleBand<number>({ domain: rows.map((_, i) => i), range: [0, iw] });
   const bandWidth = band.bandwidth();
   const x = since ? (i: number) => (n > 1 ? (i * iw) / (n - 1) : iw / 2) : (i: number) => (band(i) ?? 0) + bandWidth / 2;
+  // The day registration closed, when the line has one: after it only final edits and payments change.
+  const closeIndex = since ? rows.findIndex((r) => r.key === progress.closes_on) : -1;
   const every = labelEvery(period, narrow, n, iw);
   const step = since ? iw / Math.max(1, n - 1) : bandWidth;
   const barWidth = Math.max(2, Math.min(MAX_BAR, (bandWidth - 4 - GAP) / 2));
@@ -131,6 +133,7 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
               {progress.max_teams !== null && (
                 <>
                   <line
+                    data-limit
                     x1={0}
                     x2={iw}
                     y1={y(progress.max_teams)}
@@ -140,6 +143,19 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
                   />
                   <text x={4} y={y(progress.max_teams) - 5} className="fill-navy text-[11px] font-semibold">
                     {t('staff.race.pace.teamLimit', { max: progress.max_teams })}
+                  </text>
+                </>
+              )}
+              {closeIndex > 0 && (
+                <>
+                  <line x1={x(closeIndex)} x2={x(closeIndex)} y1={0} y2={ih} strokeDasharray="2 3" className="stroke-navy/45" />
+                  <text
+                    x={x(closeIndex) + (closeIndex > n / 2 ? -4 : 4)}
+                    y={9}
+                    textAnchor={closeIndex > n / 2 ? 'end' : 'start'}
+                    className="fill-navy/70 text-[11px]"
+                  >
+                    {t('staff.race.pace.registrationClosed')}
                   </text>
                 </>
               )}

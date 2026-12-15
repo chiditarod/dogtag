@@ -142,6 +142,10 @@ export interface RaceProgress {
   now: string;
   time_zone: string;
   max_teams: number | null;
+  /** Registration has closed: the card opens on the full run. */
+  closed: boolean;
+  /** The race-zone day (`YYYY-MM-DD`) registration closes or closed, for the chart's marker. */
+  closes_on: string | null;
   totals: PaceCounts;
   recent: Record<'hour' | 'day' | 'week', PaceCounts>;
   series: {
