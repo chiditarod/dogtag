@@ -4,7 +4,7 @@ import { Field } from '@/components/ui/field';
 import { JsonformRenderer } from '@/features/questions/components/jsonform-renderer';
 import type { Answers, Jsonform } from '@/features/questions/types';
 import { t } from '@/locales/en';
-import { parseJsonform } from '../jsonform-text';
+import { locationAt, parseJsonform } from '../jsonform-text';
 
 interface JsonformEditorProps {
   /** The stored text, as typed. */
@@ -55,6 +55,8 @@ export function JsonformEditor({ value, onChange, filterField, onFilterFieldChan
 
   const [answers, setAnswers] = useState<Answers>({});
   const [previewOpen, setPreviewOpen] = useState(false);
+  // Where the cursor sits (the start of a selection), so a Line N, column M error is easy to find.
+  const [cursor, setCursor] = useState(0);
 
   const parseMessage = parsed.ok
     ? undefined
@@ -94,10 +96,17 @@ export function JsonformEditor({ value, onChange, filterField, onFilterFieldChan
               wrap="off"
               spellCheck={false}
               value={value}
-              onChange={(event) => handleChange(event.target.value)}
+              onChange={(event) => {
+                handleChange(event.target.value);
+                setCursor(event.target.selectionStart);
+              }}
+              onSelect={(event) => setCursor(event.currentTarget.selectionStart)}
             />
           )}
         </Field>
+        <p data-testid="jsonform-cursor" className="text-sm text-navy/70">
+          {t('staff.races.form.cursor', { ...locationAt(value, Math.min(cursor, value.length)) })}
+        </p>
         {parsed.ok && !jsonform && (
           <p className="text-sm text-navy/80 lg:col-start-1">{t('staff.races.form.noQuestions')}</p>
         )}

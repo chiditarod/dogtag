@@ -164,6 +164,7 @@ export const en = {
   'staff.races.form.questions': 'Questions (JSONForm)',
   'staff.races.form.questionsJson': 'Questions JSON',
   'staff.races.form.parseError': 'Line {line}, column {column}: {message}',
+  'staff.races.form.cursor': 'Cursor: line {line}, column {column}',
   'staff.races.form.parseErrorPlain': 'Not valid JSON: {message}',
   'staff.races.form.noQuestions': 'No questions: this will be saved as a race without questions.',
   'staff.races.form.previewRegion': 'Preview',

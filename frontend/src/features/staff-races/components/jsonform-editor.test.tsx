@@ -65,6 +65,24 @@ describe('JsonformEditor', () => {
     expect(preview().getByText('What type of team are you?')).toBeInTheDocument();
   });
 
+  it('shows the cursor line and column, following clicks, keys and edits', () => {
+    render(<Harness initial={'{\n  "a": 1\n}'} />);
+    const cursor = () => screen.getByTestId('jsonform-cursor');
+    expect(cursor()).toHaveTextContent('Cursor: line 1, column 1');
+
+    textarea().focus();
+    (textarea() as HTMLTextAreaElement).setSelectionRange(9, 9);
+    fireEvent.select(textarea());
+    expect(cursor()).toHaveTextContent('Cursor: line 2, column 8');
+
+    (textarea() as HTMLTextAreaElement).setSelectionRange(11, 11);
+    fireEvent.select(textarea());
+    expect(cursor()).toHaveTextContent('Cursor: line 3, column 1');
+
+    fireEvent.change(textarea(), { target: { value: 'ab', selectionStart: 2 } });
+    expect(cursor()).toHaveTextContent('Cursor: line 1, column 3');
+  });
+
   it('says it will save as a race without questions when the JSON has no schema, and drops the preview', () => {
     render(<Harness />);
 
