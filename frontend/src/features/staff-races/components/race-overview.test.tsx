@@ -28,6 +28,20 @@ async function open(race: StaffRace, roles?: string[]) {
 const card = (name: string) => screen.getByRole('region', { name });
 
 describe('staff race overview', () => {
+  it('shows the newbie teams with their share of finalized', async () => {
+    await open(staffRace({ teams: { finalized: 48, total: 101, registering: 53, newbie: 17 } }));
+    const teams = card('Teams');
+    expect(within(teams).getByText('17 newbie teams')).toBeInTheDocument();
+    expect(within(teams).getByText('(35% of finalized)')).toBeInTheDocument();
+  });
+
+  it('shows no share when nothing is finalized', async () => {
+    await open(staffRace({ teams: { finalized: 0, total: 3, registering: 3, newbie: 0 } }));
+    const teams = card('Teams');
+    expect(within(teams).getByText('0 newbie teams')).toBeInTheDocument();
+    expect(within(teams).queryByText(/% of finalized/)).not.toBeInTheDocument();
+  });
+
   it('says how far over the team limit the race is, and nothing at the limit', async () => {
     const { unmount } = await open(staffRace({ over_limit_by: 1 }));
     expect(screen.getByText('Over the team limit by 1')).toBeInTheDocument();
@@ -71,7 +85,7 @@ describe('staff race overview', () => {
     await open(
       staffRace({
         full: true,
-        teams: { finalized: 100, total: 103, registering: 3 },
+        teams: { finalized: 100, total: 103, registering: 3, newbie: 20 },
         money: { gross_cents: 0, refunded_cents: 0, net_cents: 0 },
       }),
     );

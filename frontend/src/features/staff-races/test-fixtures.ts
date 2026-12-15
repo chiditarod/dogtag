@@ -41,7 +41,7 @@ export function staffRace(overrides: Partial<StaffRace> = {}): StaffRace {
     filter_field: ['racer-type'],
     experience_labels_text: 'New\nVeteran',
     money: { gross_cents: 710000, refunded_cents: 10000, net_cents: 700000 },
-    teams: { finalized: 40, total: 52, registering: 12 },
+    teams: { finalized: 40, total: 52, registering: 12, newbie: 9 },
     racer_emails: ['ada@example.com', 'bo@example.com'],
     payment_requirements: [
       {

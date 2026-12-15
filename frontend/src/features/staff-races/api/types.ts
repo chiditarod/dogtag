@@ -52,7 +52,8 @@ export interface StaffRace extends Omit<StaffRaceSummary, 'teams'> {
   /** One label per line. */
   experience_labels_text: string;
   money: RaceMoney;
-  teams: { finalized: number; total: number; registering: number };
+  /** `newbie`: finalized teams flagged as new teams (first-time racers or staff override). */
+  teams: { finalized: number; total: number; registering: number; newbie: number };
   /** Distinct emails of racers on finalized teams. */
   racer_emails: string[];
   payment_requirements: StaffRacePaymentRequirement[];

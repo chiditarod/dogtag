@@ -57,6 +57,8 @@ export const en = {
   'staff.race.teams': 'Teams',
   'staff.race.finalizedOf': '{n} of {max} finalized',
   'staff.race.finalized': '{n} finalized',
+  'staff.race.newbie': '{n} newbie teams',
+  'staff.race.newbieShare': '({pct}% of finalized)',
   'staff.race.overLimit': 'Over the team limit by {n}',
   'staff.race.money': 'Money collected',
   'staff.race.moneyCaption': 'After refunds',

@@ -57,7 +57,7 @@ function questionCount(jsonform: string | null): number | null {
 }
 
 function TeamsCard({ race }: { race: StaffRace }) {
-  const { finalized, registering } = race.teams;
+  const { finalized, registering, newbie } = race.teams;
   return (
     <OverviewCard title={t('staff.race.teams')}>
       <p className="text-2xl font-bold">
@@ -68,6 +68,15 @@ function TeamsCard({ race }: { race: StaffRace }) {
       {race.over_limit_by > 0 && (
         <p className="text-sm font-semibold text-starText">{t('staff.race.overLimit', { n: race.over_limit_by })}</p>
       )}
+      <p className="text-sm">
+        <strong>{t('staff.race.newbie', { n: newbie })}</strong>
+        {finalized > 0 && (
+          <span className="text-navy/70">
+            {' '}
+            {t('staff.race.newbieShare', { pct: Math.round((newbie / finalized) * 100) })}
+          </span>
+        )}
+      </p>
       {registering > 0 && (
         <p className="text-sm text-navy/70">
           {t('staff.races.stillRegistering', { n: registering })}
