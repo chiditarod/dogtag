@@ -6,7 +6,7 @@ When an operator or admin opens a race on the staff pages (`/register/staff/race
 
 ## Goals
 
-- Counts of teams **created**, **finalized** and **new** (finalized teams whose `new_team` is true) for the last hour, last day and last week, plus totals.
+- Counts of teams **created** and **finalized**, and of the **new teams** among each (`new_team` true), for the last hour, last day and last week, plus totals.
 - A chart of the same three measures that the viewer toggles between **Last hour**, **Last day**, **Last week** and **Since opening**.
 - Sparklines so the trend of each measure is readable without the chart.
 - Works at 320px, in dark mode, and for screen readers (the numbers are text; the chart has a text alternative).
@@ -27,7 +27,7 @@ When an operator or admin opens a race on the staff pages (`/register/staff/race
 
 - **Created**: teams in the race by `teams.created_at`. Deleted teams are gone and are not counted.
 - **Finalized**: teams currently finalized, by the new `teams.finalized_at`. A team that unfinalizes drops out; if it finalizes again it counts at its new time.
-- **New**: finalized teams with `teams.new_team = true`. Staff overrides are respected (the owner said "don't ignore staff override"), so this is the stored flag, not a recomputation from experience. Only finalized teams count (my call: an unfinalized roster's flag is still moving). Bucketed by `finalized_at`.
+- **New teams** are counted twice, as the owner asked ("newly created and newly finalized"): **new created** = created teams with `teams.new_team = true`, bucketed by `created_at`; **new finalized** = finalized teams with `new_team = true`, bucketed by `finalized_at`. Staff overrides are respected ("don't ignore staff override"), so this is the stored flag, not a recomputation from experience. A team with no racers yet has `new_team` nil and is not new. The created count reflects each team's flag today, so it can move as rosters change.
 - **Last hour / day / week**: trailing windows ending now (`now - 1h`, `now - 24h`, `now - 7d`), not calendar periods.
 
 ## Approaches considered
@@ -68,17 +68,17 @@ Response (jbuilder, `progress.json.jbuilder`):
     "now": "2026-12-14T15:04:05Z",
     "time_zone": "America/Chicago",
     "max_teams": 150,
-    "totals": { "created": 61, "finalized": 42, "new": 18 },
+    "totals": { "created": 61, "created_new": 25, "finalized": 42, "finalized_new": 18 },
     "recent": {
-      "hour": { "created": 2, "finalized": 0, "new": 0 },
-      "day":  { "created": 14, "finalized": 6, "new": 2 },
-      "week": { "created": 61, "finalized": 30, "new": 9 }
+      "hour": { "created": 2, "created_new": 1, "finalized": 0, "finalized_new": 0 },
+      "day":  { "created": 14, "created_new": 5, "finalized": 6, "finalized_new": 2 },
+      "week": { "created": 61, "created_new": 25, "finalized": 30, "finalized_new": 9 }
     },
     "series": {
-      "hour": [{ "start": "...", "end": "...", "created": 0, "finalized": 0, "new": 0 }],
+      "hour": [{ "start": "...", "end": "...", "created": 0, "created_new": 0, "finalized": 0, "finalized_new": 0 }],
       "day":  [ ... 24 ... ],
       "week": [ ... 7 ... ],
-      "since_opening": [{ "date": "2026-12-07", "created": 40, "finalized": 12, "new": 5 }]
+      "since_opening": [{ "date": "2026-12-07", "created": 40, "created_new": 16, "finalized": 12, "finalized_new": 5 }]
     }
   }
 }
@@ -98,17 +98,18 @@ A full-width **Registration pace** card at the top of the overview grid (`md:col
 Registration pace                         [Last hour][Last day][Last week][Since opening]
                      Last hour   Last day   Last week   Total
 Created     ╱╲╱▔       2          14          61        61
+  new teams            1           5          25        25 (41%)
 Finalized   ▁▂▅█       0           6          30        42 of 150
-New teams   ▁▁▂▃       0           2           9        18 (43% of finalized)
+  new teams            0           2           9        18 (43%)
 
 [ chart for the selected period ]
 ```
 
 - The counts table is always visible (all three windows at once, as the owner asked), as a real `<table>` with row and column headers. Below `sm` it becomes one block per measure with the four numbers as a small definition list, so nothing scrolls sideways at 320px.
-- Each measure has a sparkline: the cumulative `since_opening` series for that measure (no axes, a dot at the latest value, `aria-hidden` because the numbers beside it carry the data).
+- Created and Finalized each have a sparkline (the new-team rows sit under their parent without one): the cumulative `since_opening` series for that measure (no axes, a dot at the latest value, `aria-hidden` because the numbers beside it carry the data).
 - The toggle is a segmented control (`role="radiogroup"` of radios, arrow keys move), default **Last day**. The selected column in the counts table is highlighted to tie the toggle to the numbers.
-- The chart, for **Last hour / day / week**: bars per bucket, created and finalized side by side, with the new-team share of the finalized bar drawn as a lighter segment of the same hue; x axis in the race's local time (`h:mm` for hour, `ha` for day, weekday for week). For **Since opening**: cumulative lines for created, finalized and new, with a dashed horizontal rule at `max_teams` when set, labelled "Team limit 150".
-- Text alternative: a visually hidden table (or `<details>` "Show as a table") of the selected series, plus a one-sentence `aria-label` summary on the SVG ("Last day: 14 teams created, 6 finalized, 2 new").
+- The chart, for **Last hour / day / week**: bars per bucket, created and finalized side by side, with the new-team share of each bar drawn as a lighter segment of the same hue; x axis in the race's local time (`h:mm` for hour, `ha` for day, weekday for week). For **Since opening**: cumulative lines for created and finalized, each with a lighter line of the same hue for its new teams, with a dashed horizontal rule at `max_teams` when set, labelled "Team limit 150".
+- Text alternative: a visually hidden table (or `<details>` "Show as a table") of the selected series, plus a one-sentence `aria-label` summary on the SVG ("Last day: 14 teams created (5 new), 6 finalized (2 new)").
 - Colours from the design tokens, never hardcoded: created in link blue (`text-link`), finalized in star red, new as the lighter tint of finalized; axes and grid in `navy` at low opacity. Dark mode follows the CSS variables. The dataviz skill's mark and colour checks apply when building the chart.
 - Empty state: a race with no teams shows the counts as zeros and, in place of the chart, "No teams yet. Pace shows here once the first team is created."
 - Loading and error states are local to the card (the rest of the overview does not wait on it); an error shows `QueryError` with retry inside the card.
@@ -132,7 +133,7 @@ All strings under `staff.race.pace.*` in `frontend/src/locales/en.ts`.
 
 ## Tests
 
-- RSpec: `Races::RegistrationProgress` (each window and bucket boundary, half-open edges, sums equal recent counts, time zone with Zonebie by building times in the race zone, cumulative since-opening including a nil `finalized_at`, staff override counted, unfinalized new team not counted, empty race), the request spec for `progress` (status per role plus body), `Team#finalize`/`#unfinalize` setting and clearing `finalized_at`, the migration `backfill`, and removing `#stats`.
+- RSpec: `Races::RegistrationProgress` (each window and bucket boundary, half-open edges, sums equal recent counts, time zone with Zonebie by building times in the race zone, cumulative since-opening including a nil `finalized_at`, staff override counted in both new counts, a new team created but not finalized counted only in created, a team with no racers not new, empty race), the request spec for `progress` (status per role plus body), `Team#finalize`/`#unfinalize` setting and clearing `finalized_at`, the migration `backfill`, and removing `#stats`.
 - Vitest: the card renders counts, toggle switches the chart and the highlighted column, keyboard on the radiogroup, empty and error states, the text alternative.
 - Playwright `tests/spa/registration-pace.spec.ts` on the new seed: counts match the seed, toggle works, no horizontal scroll at 320px, dark mode renders.
 
