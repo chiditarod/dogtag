@@ -133,6 +133,14 @@ describe Team do
         expect(record.finalized).to be true
       end
 
+      it 'records finalized_at with notified_at when it finalizes' do
+        Timecop.freeze do
+          team.finalize
+          expect(team.reload.finalized_at).to eq(team.notified_at)
+          expect(team.finalized_at).to be_within(1.second).of(Time.current)
+        end
+      end
+
       context 'team number assignments' do
         it 'assigns the next available team number' do
           team.finalize
@@ -181,6 +189,12 @@ describe Team do
         record = Team.find(team.id)
         expect(record.notified_at).to be_nil
         expect(record.finalized).to be_nil
+      end
+
+      it 'clears finalized_at' do
+        team.update_column(:finalized_at, Time.current)
+        team.unfinalize(true)
+        expect(team.reload.finalized_at).to be_nil
       end
     end
 
