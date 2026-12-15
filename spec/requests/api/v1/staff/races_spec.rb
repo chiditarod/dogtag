@@ -132,6 +132,17 @@ describe "API v1 staff races", type: :request do
       expect(json["race"]["money"]).to eq("gross_cents" => 0, "refunded_cents" => 0, "net_cents" => 0)
     end
 
+    it "counts finalized teams whose new_team is true in teams.newbie" do
+      api_login(FactoryBot.create(:operator_user))
+      FactoryBot.create(:finalized_team, race: newer).update_columns(new_team: true)
+      FactoryBot.create(:finalized_team, race: newer).update_columns(new_team: false, new_team_overridden: true)
+      FactoryBot.create(:finalized_team, race: newer).update_columns(new_team: true, new_team_overridden: true)
+      FactoryBot.create(:team, race: newer).update_columns(new_team: true)
+      get "/api/v1/staff/races/#{newer.id}"
+
+      expect(json["race"]["teams"]["newbie"]).to eq(2)
+    end
+
     it "is 404 for an unknown id" do
       api_login(FactoryBot.create(:operator_user))
       get "/api/v1/staff/races/0"
@@ -145,14 +156,19 @@ describe "API v1 staff races", type: :request do
       api_login(FactoryBot.create(:operator_user))
       FactoryBot.create(:team, race: newer)
       done = FactoryBot.create(:finalized_team, race: newer)
-      done.update_columns(finalized_at: 10.minutes.ago)
+      done.update_columns(created_at: 20.minutes.ago, finalized_at: 10.minutes.ago)
       get "/api/v1/staff/races/#{newer.id}/progress"
 
       expect(response).to have_http_status(:ok)
       expect(json["progress"]["totals"]).to eq("created" => 2, "finalized" => 1)
       expect(json["progress"]["series"]["day"].size).to eq(24)
       expect(json["progress"]["recent"]["hour"]["finalized"]).to eq(1)
-      expect(json["progress"]["series"]["since_opening"].first["date"]).to match(/\A\d{4}-\d\d-\d\d\z/)
+      expect(json["progress"]).to include("time_zone" => newer.time_zone, "max_teams" => newer.max_teams)
+      expect(json["progress"]["now"]).to end_with("Z")
+      bucket = json["progress"]["series"]["day"].first
+      expect(bucket["start"]).to end_with("Z")
+      expect(bucket["end"]).to end_with("Z")
+      expect(json["progress"]["series"]["since_opening"].first["date"]).to match(/\A\d{4}-\d{2}-\d{2}\z/)
     end
 
     it "is 401 logged out, 403 for racers and refunders, 404 for an unknown race" do
@@ -168,19 +184,7 @@ describe "API v1 staff races", type: :request do
       api_login(FactoryBot.create(:operator_user))
       get "/api/v1/staff/races/0/progress"
       expect(response).to have_http_status(:not_found)
-    end
-  end
-
-  describe "teams.newbie on the staff race" do
-    it "counts finalized teams whose new_team is true" do
-      api_login(FactoryBot.create(:operator_user))
-      FactoryBot.create(:finalized_team, race: newer).update_columns(new_team: true)
-      FactoryBot.create(:finalized_team, race: newer).update_columns(new_team: false, new_team_overridden: true)
-      FactoryBot.create(:finalized_team, race: newer).update_columns(new_team: true, new_team_overridden: true)
-      FactoryBot.create(:team, race: newer).update_columns(new_team: true)
-      get "/api/v1/staff/races/#{newer.id}"
-
-      expect(json["race"]["teams"]["newbie"]).to eq(2)
+      expect(json).to include("error" => a_kind_of(String), "errors" => {})
     end
   end
 
