@@ -116,6 +116,10 @@ Finalized   ▁▂▅█       0           6          30        42 of 150
 - Empty state: a race with no teams shows the counts as zeros and, in place of the chart, "No teams yet. Pace shows here once the first team is created."
 - Loading and error states are local to the card (the rest of the overview does not wait on it); an error shows `QueryError` with retry inside the card.
 
+### Compact sizing (owner approved the mockup, then asked to "tighten it up")
+
+Mockup: `2026-12-14-staff-race-progress-charts-mockup.html` beside this doc (light, dark, 320px). The card is compact: chart height 130px (120px below `sm`), counts at 15px bold with 12px column headers and about 3px row padding, sparklines 72x18px, the toggle at 12px text, the summary line at 12px directly under the chart. No separate chart legend: the colour key beside each row name in the counts table is the legend. Chart colours (validated with the dataviz palette checks): created `#2f5aae` light / `#6f9cf0` dark, finalized `#e4002b` light / `#ff4d6a` dark; add these as chart-only CSS variables beside the theme tokens. Y axis on bar views shows three ticks (0, half, max).
+
 ### Newbie stat in the Teams card
 
 The existing `TeamsCard` (`race-overview.tsx`) gets one line under the finalized count: "18 newbie teams (43% of finalized)", omitted percentage when nothing is finalized ("0 newbie teams"). Copy under `staff.race.newbie*`.
@@ -152,6 +156,6 @@ All strings under `staff.race.pace.*` in `frontend/src/locales/en.ts`.
 
 ## Left to the builder
 
-- Exact visx composition and chart sizing (height around 12rem; width from `ParentSize`).
+- Exact visx composition (width from `ParentSize`).
 - Axis tick density at 320px.
 - Whether the hidden table is `sr-only` or a visible `<details>` toggle.

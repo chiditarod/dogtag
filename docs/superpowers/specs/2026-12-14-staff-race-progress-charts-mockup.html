@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registration pace mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, sans-serif; background: #d9e2ea; color: #12202f; }
+  .shell { padding: 24px; display: grid; gap: 28px; }
+  .frame-label { font: 600 13px Inter, sans-serif; color: #3b4b5c; margin: 0 0 8px; }
+  .frames { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+
+  .theme {
+    --page: #f4f8fb; --card: #ffffff; --navy: 18 32 47; --flag: #b3ddf2; --star: #e4002b;
+    --starText: #c4001f; --link: #2f5aae; --c-created: #2f5aae; --c-final: #e4002b;
+    background: var(--page); color: rgb(var(--navy)); border-radius: 10px; overflow: hidden;
+    box-shadow: 0 1px 2px rgb(0 0 0 / .15);
+  }
+  .theme.dark {
+    --page: #0d1925; --card: #15263a; --navy: 231 238 245; --flag: #345a78; --star: #e4002b;
+    --starText: #ff7d8f; --link: #8eb6ff; --c-created: #6f9cf0; --c-final: #ff4d6a;
+  }
+  .desk { width: 1152px; }
+  .phone { width: 320px; }
+
+  .topbar { border-bottom: 4px solid var(--flag); padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; }
+  .logo { font: 700 22px Oswald, sans-serif; letter-spacing: .5px; }
+  .logo b { color: var(--star); }
+  .staffnav { display: flex; gap: 18px; padding: 10px 24px; font-size: 14px; border-bottom: 1px solid var(--flag); }
+  .staffnav a { color: var(--link); font-weight: 600; text-decoration: none; }
+  .staffnav a.on { color: rgb(var(--navy)); border-bottom: 2px solid var(--star); }
+  .content { padding: 20px 24px 28px; display: grid; gap: 16px; }
+  .phone .topbar, .phone .staffnav, .phone .content { padding-left: 12px; padding-right: 12px; }
+  .phone .staffnav { gap: 12px; font-size: 13px; overflow: hidden; }
+
+  .back { color: var(--link); font-size: 14px; font-weight: 600; }
+  h1 { font: 600 24px Oswald, sans-serif; margin: 4px 0 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .badge { font: 600 12px Inter; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #166534; }
+  .dark .badge { background: #14532d; color: #bbf7d0; }
+  .muted { color: rgb(var(--navy) / .7); font-size: 14px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { font: 600 14px Inter; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--flag); background: var(--card); color: rgb(var(--navy)); }
+  .btn.primary { background: var(--star); border-color: var(--star); color: #fff; }
+
+  .grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; }
+  .phone .grid { grid-template-columns: minmax(0,1fr); }
+  .span2 { grid-column: 1 / -1; }
+  .card { background: var(--card); border: 1px solid var(--flag); border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / .05); min-width: 0; }
+  .card h2 { font: 600 18px Oswald, sans-serif; margin: 0 0 12px; }
+  .pace h2 { margin: 0; }
+  .pace { padding: 12px 16px; }
+  .card .big { font-size: 24px; font-weight: 700; margin: 0; }
+  .card p { margin: 6px 0 0; font-size: 14px; }
+  .ghost { opacity: .45; }
+  .ghost .line { height: 10px; border-radius: 4px; background: rgb(var(--navy) / .15); margin-top: 10px; }
+
+  /* Pace card */
+  .pace-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .pace-head h2 { margin: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--flag); border-radius: 6px; overflow: hidden; }
+  .seg button { font: 600 12px Inter; padding: 4px 10px; border: 0; background: transparent; color: rgb(var(--navy)); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--flag); }
+  .seg button[aria-checked="true"] { background: rgb(var(--navy)); color: var(--page); }
+  .seg button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+  .phone .seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .phone .seg button { padding: 5px 4px; }
+  .phone .seg button:nth-child(3) { border-left: 0; }
+  .phone .seg button:nth-child(n+3) { border-top: 1px solid var(--flag); }
+
+  table.counts { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  table.counts th, table.counts td { padding: 3px 8px; text-align: right; }
+  table.counts thead th { font-weight: 600; color: rgb(var(--navy) / .7); font-size: 12px; }
+  table.counts tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
+  table.counts tbody tr + tr { border-top: 1px solid rgb(var(--navy) / .1); }
+  table.counts td { font-weight: 700; font-size: 15px; }
+  table.counts td small { font-weight: 400; font-size: 12px; color: rgb(var(--navy) / .7); }
+  table.counts .sel { background: rgb(var(--navy) / .06); }
+  table.counts thead .sel { color: rgb(var(--navy)); }
+  .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: 0; }
+  .spark { width: 72px; height: 18px; display: block; }
+  td.sparkcell { padding-left: 0; width: 84px; }
+
+  .mcounts { display: grid; gap: 6px; }
+  .mrow { border-top: 1px solid rgb(var(--navy) / .1); padding-top: 6px; }
+  .mrow:first-child { border-top: 0; padding-top: 0; }
+  .mrow .mt { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; }
+  .mrow dl { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); margin: 4px 0 0; gap: 4px; font-variant-numeric: tabular-nums; }
+  .mrow dt { font-size: 12px; color: rgb(var(--navy) / .7); }
+  .mrow dd { margin: 0; font-weight: 700; font-size: 15px; }
+  .mrow div.sel { background: rgb(var(--navy) / .06); border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+
+  .chartwrap { margin-top: 8px; position: relative; }
+  .legend { display: flex; gap: 16px; font-size: 13px; margin-bottom: 6px; align-items: center; flex-wrap: wrap; }
+  .chart { width: 100%; height: 130px; display: block; overflow: visible; }
+  .phone .chart { height: 120px; }
+  .chart text { font: 11px Inter, sans-serif; fill: rgb(var(--navy) / .7); }
+  .chart .grid line { stroke: rgb(var(--navy) / .1); }
+  .chart .base { stroke: rgb(var(--navy) / .35); }
+  .chart .limit { stroke: rgb(var(--navy) / .55); stroke-dasharray: 4 4; }
+  .chart .limitlabel { fill: rgb(var(--navy)); font-weight: 600; }
+  .chart .endlabel { font-weight: 600; fill: rgb(var(--navy)); }
+  .chart .hit { fill: transparent; }
+  .chart .hit:hover { fill: rgb(var(--navy) / .06); }
+  .tip { position: absolute; pointer-events: none; background: rgb(var(--navy)); color: var(--page); font-size: 12px; padding: 6px 8px; border-radius: 6px; white-space: nowrap; display: none; z-index: 2; }
+  .tip b { display: block; margin-bottom: 2px; }
+  .summary { font-size: 12px; color: rgb(var(--navy) / .7); margin: 2px 0 0; }
+  .summary a { color: var(--link); font-weight: 600; }
+
+  .note { max-width: 1152px; font-size: 14px; line-height: 1.5; color: #24313f; }
+  .note h3 { font: 600 18px Oswald, sans-serif; margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="note">
+    <h3>Registration pace: mockup with sample data</h3>
+    The toggles and hover work. Sample race: registration opened Dec 7, today is Dec 14, team limit 150.
+    The cards below the pace card are shown faded because only the Teams card changes (the newbie line).
+  </div>
+  <div>
+    <p class="frame-label">Desktop, light</p>
+    <div id="f1"></div>
+  </div>
+  <div>
+    <p class="frame-label">Desktop, dark</p>
+    <div id="f2"></div>
+  </div>
+  <div class="frames">
+    <div><p class="frame-label">Phone 320px, light</p><div id="f3"></div></div>
+    <div><p class="frame-label">Phone 320px, dark</p><div id="f4"></div></div>
+  </div>
+</div>
+
+<script>
+// ---------- sample data ----------
+const days = ['Dec 7','Dec 8','Dec 9','Dec 10','Dec 11','Dec 12','Dec 13','Dec 14'];
+const createdDaily = [52,14,9,6,5,8,4,3];
+const finalDaily   = [4,11,9,7,5,6,4,2];
+const cum = a => a.reduce((acc,v,i)=>(acc.push((acc[i-1]||0)+v),acc),[]);
+const sinceOpening = days.map((d,i)=>({ label:d, created:cum(createdDaily)[i], finalized:cum(finalDaily)[i] }));
+
+const now = new Date(2026,11,14,15,4);
+const fmtTime = d => d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(' ',' ');
+const fmtHour = d => d.toLocaleTimeString('en-US',{hour:'numeric'}).replace(' ',' ').toLowerCase();
+function trailing(n, ms, created, finalized, fmt) {
+  return created.map((c,i)=>{
+    const end = new Date(now - (n-1-i)*ms), start = new Date(end - ms);
+    return { label: fmt(start, end), start, end, created: c, finalized: finalized[i] };
+  });
+}
+const series = {
+  hour: trailing(12, 5*60e3, [0,0,0,1,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0], s=>fmtTime(s)),
+  day:  trailing(24, 3600e3, [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,0,1].map((v,i)=>[0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1][i]),
+                              [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0], s=>fmtHour(s)),
+  week: trailing(7, 864e5, [14,9,6,5,8,4,3],[11,9,7,5,6,4,2], s=>s.toLocaleDateString('en-US',{weekday:'short'})),
+};
+const sum = (a,k)=>a.reduce((t,b)=>t+b[k],0);
+const recent = { hour:{}, day:{}, week:{} };
+for (const k of ['hour','day','week']) recent[k] = { created: sum(series[k],'created'), finalized: sum(series[k],'finalized') };
+const totals = { created: 101, finalized: 48, max: 150, newbie: 17 };
+const periods = [['hour','Last hour'],['day','Last day'],['week','Last week'],['since','Since opening']];
+
+// ---------- rendering ----------
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs={}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+function niceMax(v) { if (v <= 4) return 4; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1,2,2.5,5,10]) if (m*p >= v) return m*p; return v; }
+
+function sparkline(svg, key, color) {
+  const vals = sinceOpening.map(d=>d[key]); const w=96,h=28, max = Math.max(...vals);
+  const x = i => 2 + i*(w-6)/(vals.length-1), y = v => h-3 - v/max*(h-6);
+  el('path',{d: vals.map((v,i)=>(i?'L':'M')+x(i)+','+y(v)).join(''), fill:'none', stroke:color, 'stroke-width':2, 'stroke-linejoin':'round','stroke-linecap':'round'}, svg);
+  el('circle',{cx:x(vals.length-1), cy:y(vals.at(-1)), r:3, fill:color, stroke:'var(--card)','stroke-width':2}, svg);
+}
+
+function drawChart(frame, period, phone) {
+  const svg = frame.querySelector('.chart'); svg.innerHTML = '';
+  const tip = frame.querySelector('.tip');
+  const W = svg.clientWidth, H = svg.clientHeight, m = { l: 30, r: phone ? 8 : 14, t: 10, b: 22 };
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const g = el('g', {transform:`translate(${m.l},${m.t})`}, svg);
+  const data = period === 'since' ? sinceOpening : series[period];
+  const max = period === 'since' ? niceMax(Math.max(totals.max, ...data.map(d=>d.created))) : niceMax(Math.max(...data.map(d=>Math.max(d.created,d.finalized))));
+  const y = v => ih - v/max*ih;
+  const grid = el('g',{class:'grid'},g);
+  const ticks = max <= 4 ? [0,2,4].filter(t=>t<=max) : [0,max/2,max];
+  for (const t of ticks) { el('line',{x1:0,x2:iw,y1:y(t),y2:y(t)},grid); el('text',{x:-6,y:y(t)+4,'text-anchor':'end'},g).textContent = t; }
+  el('line',{class:'base',x1:0,x2:iw,y1:ih,y2:ih},g);
+  const color = { created:'var(--c-created)', finalized:'var(--c-final)' };
+  const showTip = (evt, d) => {
+    const label = period==='since' ? `${d.label} (running total)` : d.label;
+    tip.innerHTML = `<b>${label}</b>${d.created} created &nbsp; ${d.finalized} finalized`;
+    tip.style.display='block';
+    const r = frame.querySelector('.chartwrap').getBoundingClientRect();
+    let left = evt.clientX - r.left + 10; if (left > r.width - 170) left = evt.clientX - r.left - 170;
+    tip.style.left = left+'px'; tip.style.top = (evt.clientY - r.top - 48)+'px';
+  };
+  const hideTip = () => tip.style.display='none';
+
+  if (period === 'since') {
+    const x = i => i * iw/(data.length-1);
+    if (totals.max) {
+      el('line',{class:'limit',x1:0,x2:iw,y1:y(totals.max),y2:y(totals.max)},g);
+      el('text',{class:'limitlabel',x:4,y:y(totals.max)-5},g).textContent = `Team limit ${totals.max}`;
+    }
+    for (const k of ['created','finalized']) {
+      el('path',{d:data.map((d,i)=>(i?'L':'M')+x(i)+','+y(d[k])).join(''),fill:'none',stroke:color[k],'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},g);
+      el('circle',{cx:x(data.length-1),cy:y(data.at(-1)[k]),r:4,fill:color[k],stroke:'var(--card)','stroke-width':2},g);
+    }
+    const step = phone ? 3 : 1;
+    data.forEach((d,i)=>{ if (i % step === 0 || i === data.length-1) el('text',{x:x(i),y:ih+16,'text-anchor': i===0?'start': i===data.length-1?'end':'middle'},g).textContent = phone && i===data.length-1 ? 'Today' : (i===data.length-1?'Today':d.label); });
+    data.forEach((d,i)=>{ const w = iw/(data.length-1); const r = el('rect',{class:'hit',x:Math.max(0,x(i)-w/2),y:0,width:w,height:ih},g); r.addEventListener('mousemove',e=>showTip(e,d)); r.addEventListener('mouseleave',hideTip); });
+  } else {
+    const n = data.length, band = iw/n, gap = 2;
+    const bw = Math.max(2, Math.min(16, (band - 4 - gap)/2));
+    const lblEvery = period==='day' ? (phone ? 6 : 3) : period==='hour' ? (phone ? 4 : 2) : 1;
+    data.forEach((d,i)=>{
+      const cx = i*band + band/2;
+      [['created',-1],['finalized',1]].forEach(([k,side])=>{
+        const v = d[k]; if (!v) return;
+        const bx = side<0 ? cx - gap/2 - bw : cx + gap/2, top = y(v), h = ih - top, r = Math.min(4, bw/2, h);
+        el('path',{d:`M${bx},${ih}V${top+r}Q${bx},${top} ${bx+r},${top}H${bx+bw-r}Q${bx+bw},${top} ${bx+bw},${top+r}V${ih}Z`,fill:color[k]},g);
+      });
+      if (i % lblEvery === 0 || (period==='week')) el('text',{x:cx,y:ih+16,'text-anchor':'middle'},g).textContent = i===n-1 && period==='week' ? 'Today' : d.label;
+      const r = el('rect',{class:'hit',x:i*band,y:0,width:band,height:ih},g);
+      r.addEventListener('mousemove',e=>showTip(e,d)); r.addEventListener('mouseleave',hideTip);
+    });
+  }
+  const p = periods.find(p=>p[0]===period)[1];
+  const s = period==='since' ? `Since opening: ${totals.created} teams created, ${totals.finalized} finalized, team limit ${totals.max}.`
+                             : `${p}: ${recent[period].created} created, ${recent[period].finalized} finalized.`;
+  svg.setAttribute('aria-label', s);
+  frame.querySelector('.summary span').textContent = s;
+}
+
+function render(id, { dark, phone }) {
+  const root = document.getElementById(id);
+  root.innerHTML = `
+  <div class="theme ${dark?'dark':''} ${phone?'phone':'desk'}">
+    <div class="topbar"><div class="logo">CHIDITAROD <b>★</b> dogtag</div><div class="muted">${phone?'':'Staff · '}☾</div></div>
+    <nav class="staffnav"><a class="on">Races</a><a>Payments</a><a>Users</a>${phone?'':'<a>Emails</a>'}</nav>
+    <div class="content">
+      <div>
+        <span class="back">Back to races</span>
+        <h1>CHIditarod XXI <span class="badge">Open</span></h1>
+        <p class="muted" style="margin:4px 0 10px">Race day Mar 6, 2027 (America/Chicago)</p>
+        <div class="btns"><span class="btn">Registered</span><span class="btn">Start team</span><span class="btn primary">Edit</span></div>
+      </div>
+      <div class="grid">
+        <section class="card span2 pace" aria-labelledby="${id}-h">
+          <div class="pace-head">
+            <h2 id="${id}-h">Registration pace</h2>
+            <div class="seg" role="radiogroup" aria-label="Chart period">
+              ${periods.map(([k,l])=>`<button role="radio" data-p="${k}" aria-checked="${k==='day'}" tabindex="${k==='day'?0:-1}">${l}</button>`).join('')}
+            </div>
+          </div>
+          ${phone ? `
+          <div class="mcounts">
+            ${[['created','Created',`${totals.created}`],['finalized','Finalized',`${totals.finalized} <small>of ${totals.max}</small>`]].map(([k,l,t])=>`
+            <div class="mrow">
+              <div class="mt"><span><span class="key" style="background:var(--c-${k==='created'?'created':'final'})"></span>${l}</span><svg class="spark" data-k="${k}" aria-hidden="true"></svg></div>
+              <dl>
+                <div data-col="hour"><dt>Hour</dt><dd>${recent.hour[k]}</dd></div>
+                <div data-col="day"><dt>Day</dt><dd>${recent.day[k]}</dd></div>
+                <div data-col="week"><dt>Week</dt><dd>${recent.week[k]}</dd></div>
+                <div data-col="since"><dt>Total</dt><dd>${t}</dd></div>
+              </dl>
+            </div>`).join('')}
+          </div>` : `
+          <table class="counts">
+            <thead><tr><th style="text-align:left"><span class="sr">Measure</span></th><th class="sparkcell" aria-hidden="true"></th>
+              <th data-col="hour">Last hour</th><th data-col="day">Last day</th><th data-col="week">Last week</th><th data-col="since">Total</th></tr></thead>
+            <tbody>
+              <tr><th><span class="key" style="background:var(--c-created)"></span>Created</th><td class="sparkcell"><svg class="spark" data-k="created" aria-hidden="true"></svg></td>
+                <td data-col="hour">${recent.hour.created}</td><td data-col="day">${recent.day.created}</td><td data-col="week">${recent.week.created}</td><td data-col="since">${totals.created}</td></tr>
+              <tr><th><span class="key" style="background:var(--c-final)"></span>Finalized</th><td class="sparkcell"><svg class="spark" data-k="finalized" aria-hidden="true"></svg></td>
+                <td data-col="hour">${recent.hour.finalized}</td><td data-col="day">${recent.day.finalized}</td><td data-col="week">${recent.week.finalized}</td><td data-col="since">${totals.finalized} <small>of ${totals.max}</small></td></tr>
+            </tbody>
+          </table>`}
+          <div class="chartwrap">
+            <svg class="chart" role="img"></svg>
+            <div class="tip"></div>
+            <p class="summary"><span></span> <a href="#" onclick="return false">Show as a table</a></p>
+          </div>
+        </section>
+        <section class="card">
+          <h2>Teams</h2>
+          <p class="big">${totals.finalized} finalized of ${totals.max}</p>
+          <p><strong>${totals.newbie} newbie teams</strong> <span class="muted">(${Math.round(totals.newbie/totals.finalized*100)}% of finalized)</span></p>
+          <p class="muted">${totals.created - totals.finalized} still registering</p>
+        </section>
+        <section class="card ghost"><h2>Money</h2><p class="big">$7,200</p><div class="line" style="width:60%"></div></section>
+        <section class="card ghost"><h2>Export</h2><div class="line"></div><div class="line" style="width:40%"></div></section>
+        <section class="card ghost"><h2>Dates</h2><div class="line"></div><div class="line" style="width:70%"></div></section>
+      </div>
+    </div>
+  </div>`;
+  const frame = root.querySelector('.theme');
+  frame.querySelectorAll('.spark').forEach(s => { s.setAttribute('viewBox','0 0 96 28'); s.setAttribute('preserveAspectRatio','none'); sparkline(s, s.dataset.k, `var(--c-${s.dataset.k==='created'?'created':'final'})`); });
+  const select = p => {
+    frame.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.p===p; b.setAttribute('aria-checked', on); b.tabIndex = on?0:-1; });
+    frame.querySelectorAll('[data-col]').forEach(c => c.classList.toggle('sel', c.dataset.col===p));
+    drawChart(frame, p, phone);
+  };
+  const btns = [...frame.querySelectorAll('.seg button')];
+  btns.forEach((b,i) => {
+    b.addEventListener('click', () => select(b.dataset.p));
+    b.addEventListener('keydown', e => {
+      const d = e.key==='ArrowRight'||e.key==='ArrowDown' ? 1 : e.key==='ArrowLeft'||e.key==='ArrowUp' ? -1 : 0;
+      if (!d) return; e.preventDefault(); const nb = btns[(i+d+btns.length)%btns.length]; nb.focus(); select(nb.dataset.p);
+    });
+  });
+  select('day');
+}
+render('f1', { dark:false, phone:false });
+render('f2', { dark:true, phone:false });
+render('f3', { dark:false, phone:true });
+render('f4', { dark:true, phone:true });
+</script>
+<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style>
+</body>
+</html>
