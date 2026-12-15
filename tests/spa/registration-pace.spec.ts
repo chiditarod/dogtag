@@ -41,20 +41,27 @@ test.describe('SPA registration pace', () => {
 
     test('shows pace and newbie teams', async ({ page }) => {
       await openRace(page);
-      // Cell 0 is the trend sparkline; the four counts follow it.
-      const created = pace(page).getByRole('row', { name: /^Created/ });
-      const finalized = pace(page).getByRole('row', { name: /^Finalized/ });
-      await expect(created.getByRole('cell').nth(1)).toHaveText('1');
-      await expect(created.getByRole('cell').nth(2)).toHaveText('3');
-      await expect(created.getByRole('cell').nth(3)).toHaveText('6');
-      await expect(created.getByRole('cell').nth(4)).toHaveText('8');
-      await expect(finalized.getByRole('cell').nth(1)).toHaveText('0');
-      await expect(finalized.getByRole('cell').nth(2)).toHaveText('2');
-      await expect(finalized.getByRole('cell').nth(3)).toHaveText('4');
-      await expect(finalized.getByRole('cell').nth(4)).toContainText('5');
-      await expect(finalized.getByRole('cell').nth(4)).toContainText('of 150');
-      await expect(page.getByText('2 newbie teams')).toBeVisible();
-      await expect(page.getByText('(40% of finalized)')).toBeVisible();
+      // Read each count by its column header, so the sparkline cell's position does not matter.
+      const headers = await pace(page).getByRole('columnheader').allInnerTexts();
+      const column = (name: string) => headers.findIndex((h) => h.trim().startsWith(name));
+      const rowCells = (name: RegExp) => pace(page).getByRole('row', { name }).getByRole('cell');
+      const created = rowCells(/^Created/);
+      const finalized = rowCells(/^Finalized/);
+      const lastCell = (cells: typeof created, header: string) => cells.nth(column(header) - 1);
+      // The first header (measure) has no cell: row headers are not cells, so the cell index is one less.
+      expect(column('Last hour')).toBeGreaterThan(0);
+      await expect(lastCell(created, 'Last hour')).toHaveText('1');
+      await expect(lastCell(created, 'Last day')).toHaveText('3');
+      await expect(lastCell(created, 'Last week')).toHaveText('6');
+      await expect(lastCell(created, 'Total')).toHaveText('8');
+      await expect(lastCell(finalized, 'Last hour')).toHaveText('0');
+      await expect(lastCell(finalized, 'Last day')).toHaveText('2');
+      await expect(lastCell(finalized, 'Last week')).toHaveText('4');
+      await expect(lastCell(finalized, 'Total')).toContainText('5');
+      await expect(lastCell(finalized, 'Total')).toContainText('of 150');
+      const teams = page.getByRole('region', { name: 'Teams', exact: true });
+      await expect(teams.getByText('2 newbie teams')).toBeVisible();
+      await expect(teams.getByText('(40% of finalized)')).toBeVisible();
     });
 
     test('switches the chart period', async ({ page }) => {
