@@ -1,4 +1,4 @@
-import type { StaffRace, StaffRaceSummary } from './api/types';
+import type { PaceBucket, RaceProgress, StaffRace, StaffRaceSummary } from './api/types';
 
 /** A short stand-in for the zone list the API sends. */
 export const TIME_ZONES = ['America/Chicago', 'America/New_York', 'Europe/London'];
@@ -41,7 +41,7 @@ export function staffRace(overrides: Partial<StaffRace> = {}): StaffRace {
     filter_field: ['racer-type'],
     experience_labels_text: 'New\nVeteran',
     money: { gross_cents: 710000, refunded_cents: 10000, net_cents: 700000 },
-    teams: { finalized: 40, total: 52, registering: 12 },
+    teams: { finalized: 40, total: 52, registering: 12, newbie: 9 },
     racer_emails: ['ada@example.com', 'bo@example.com'],
     payment_requirements: [
       {
@@ -55,6 +55,47 @@ export function staffRace(overrides: Partial<StaffRace> = {}): StaffRace {
     ],
     can_destroy: false,
     has_teams: true,
+    ...overrides,
+  };
+}
+
+const NOW = Date.parse('2026-12-14T21:05:00Z');
+
+function buckets(count: number, ms: number, created: number[], finalized: number[]): PaceBucket[] {
+  return Array.from({ length: count }, (_, i) => ({
+    start: new Date(NOW - (count - i) * ms).toISOString(),
+    end: new Date(NOW - (count - 1 - i) * ms).toISOString(),
+    created: created[i] ?? 0,
+    finalized: finalized[i] ?? 0,
+  }));
+}
+
+/** Sample for `GET /staff/races/:id/progress`; the day, hour and week series sum to `recent`. */
+export function raceProgress(overrides: Partial<RaceProgress> = {}): RaceProgress {
+  const created = [52, 66, 75, 81, 89, 93, 96, 101];
+  const finalized = [4, 15, 24, 31, 36, 42, 46, 48];
+  return {
+    now: new Date(NOW).toISOString(),
+    time_zone: 'America/Chicago',
+    max_teams: 150,
+    totals: { created: 101, finalized: 48 },
+    recent: {
+      hour: { created: 1, finalized: 0 },
+      day: { created: 3, finalized: 2 },
+      week: { created: 49, finalized: 44 },
+    },
+    series: {
+      hour: buckets(12, 5 * 60_000, [0, 0, 0, 1], []),
+      day: buckets(24, 3_600_000, [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1], [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+      ]),
+      week: buckets(7, 86_400_000, [14, 9, 6, 5, 8, 4, 3], [11, 9, 7, 5, 6, 4, 2]),
+      since_opening: created.map((c, i) => ({
+        date: `2026-12-${String(7 + i).padStart(2, '0')}`,
+        created: c,
+        finalized: finalized[i],
+      })),
+    },
     ...overrides,
   };
 }

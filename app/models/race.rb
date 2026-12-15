@@ -278,15 +278,6 @@ class Race < ApplicationRecord
     (registration_close - t).ceil
   end
 
-  def stats
-    # One query for every team's payments, net of refunds (same rule as Team#money_paid_in_cents).
-    money_raised = CompletedRequirement.where(team_id: teams.select(:id)).sum(&:net_paid_cents)
-
-    {
-      'money_raised' => money_raised
-    }
-  end
-
   private
 
   def normalize_jsonform

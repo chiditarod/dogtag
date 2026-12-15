@@ -82,6 +82,7 @@ describe StagingSeed do
       expect(deposit.tiers.pluck(:price)).to eq([8800])
       expect(registration.tiers.order(:begin_at).pluck(:price)).to eq([13000, 15000, 17000])
       expect(registration.amount_due_cents).to eq(13000)
+      expect(race.setup_problems).to be_empty
     end
 
     it "covers each team state in XXII" do

@@ -129,7 +129,8 @@ class StagingSeed
     requirement
   end
 
-  def team(race, captain, name, people:, answered: false, paid: [], finalized_number: nil)
+  def team(race, captain, name, people:, answered: false, paid: [], finalized_number: nil, created_ago: nil,
+           finalized_after: 6.hours)
     team = Team.create!(race: race, user: captain, name: name, description: "#{name}, a staging seed team.",
       experience: 2, jsonform: (ANSWERS.to_json if answered))
     people.times { add_person(team) }
@@ -140,7 +141,13 @@ class StagingSeed
           "amount" => requirement.active_tier.price)
       )
     end
-    team.update_columns(finalized: true, assigned_team_number: finalized_number, notified_at: now) if finalized_number
+    created_at = created_ago ? now - created_ago : team.created_at
+    team.update_columns(created_at: created_at, updated_at: created_at) if created_ago
+    if finalized_number
+      finalized_at = [created_at + finalized_after, now].min
+      team.update_columns(finalized: true, assigned_team_number: finalized_number, notified_at: finalized_at,
+        finalized_at: finalized_at)
+    end
     team
   end
 
@@ -178,11 +185,15 @@ class StagingSeed
   def create_current_race
     race = open_race("CHIditarod XXII (staging)", people_per_team: 5, max_teams: 150, jsonform: jsonform, classy: true)
     race.update!(confirmation_text: CONFIRMATION_TEXT)
-    deposit = payment(race, "Cart Deposit", [[8800, now - 1.day]])
-    fee = payment(race, "Race Registration", [[13000, now - 1.day], [15000, now + 20.days], [17000, now + 40.days]])
-    team(race, @frank, "Shopping Spree", people: 5, answered: true, paid: [deposit, fee], finalized_number: 1)
-    team(race, @paula, "Half Paid Haulers", people: 5, answered: true, paid: [deposit])
-    team(race, @rita, "Cart Before the Horse", people: 2)
+    opened = now - 7.days
+    deposit = payment(race, "Cart Deposit", [[8800, opened]])
+    fee = payment(race, "Race Registration", [[13000, opened], [15000, now + 20.days], [17000, now + 40.days]])
+    # Spread over the week since opening (half on day one, then tapering) so the pace card has a shape.
+    team(race, @frank, "Shopping Spree", people: 5, answered: true, paid: [deposit, fee], finalized_number: 1,
+      created_ago: 6.days + 20.hours, finalized_after: 1.day)
+    team(race, @paula, "Half Paid Haulers", people: 5, answered: true, paid: [deposit], created_ago: 6.days + 18.hours)
+    team(race, @rita, "Cart Before the Horse", people: 2, created_ago: 2.hours)
+    race.update_columns(registration_open: opened)
   end
 
   # One spot, already taken: the race is full, so it is closed to racers.

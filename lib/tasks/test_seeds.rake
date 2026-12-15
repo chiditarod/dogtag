@@ -26,6 +26,7 @@
 #   rails test_seeds:who_registered            (racer, operator and refunder; an open race with 2 finalized and 2 unfinalized teams, and a full race)
 #   rails test_seeds:staff_users_emails       (an admin, an operator and a refunder; Ada, who owns Doge Sled with a payment and three team emails, plus a notice to her old address; a lookalike address's email; Zed, a deletable racer; one other team's reminder)
 #   rails test_seeds:staff_team_panel         (an operator, a refunder and an owner; a closed race (inside final edits) with a 3-of-5 team, a payment and two emails, a buddy team with its own payment, and an open race with a 2-of-3 team and a $50 fee)
+#   rails test_seeds:registration_pace        (an operator; an open race (limit 150) with 8 teams spread over ten days: 1 created in the last hour, 3 in the last day, 6 in the last week; 5 finalized (2 in the last day, 4 in the last week); 2 finalized newbie teams (one by staff override) and an unfinalized one)
 #   rails test_seeds:legacy_redirects         (an owner with a one-racer team in an open race, a user with a fresh reset token and an admin; old racer and staff URLs)
 #   rails test_seeds:bonus_pass               (an operator; a full open race and a closed race (inside final edits), one mock fee each; a latecomer with no team; a racer with an empty team in the closed race)
 #   rails test_seeds:admin_delete_teams       (an admin and an operator; a race with an unpaid, a finalized and a paid team, and a race of three deletable teams (unpaid, refunded, refunded and reopened))
@@ -1507,6 +1508,59 @@ namespace :test_seeds do
       theme_answer: "Have to wait and see!"
     )
     puts "✅ Seeded #{team.name} (ID: #{team.id}, closed) and #{open_team.name} (ID: #{open_team.id}, open)"
+  end
+
+  desc "An operator and an open race with 8 teams spread over ten days (5 finalized, 3 newbie) for the registration pace card"
+  task registration_pace: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "securerandom"
+
+    puts "🌱 Seeding registration pace test..."
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+    short = unique_id[0..7]
+
+    operator = FactoryBot.create(:user,
+      first_name: "Pace", last_name: "Operator",
+      email: "pace-operator-#{unique_id}@example.com",
+      password: "password123", password_confirmation: "password123",
+      roles: [:operator]
+    )
+    owner = FactoryBot.create(:user, first_name: "Pace", last_name: "Owner",
+      email: "pace-owner-#{unique_id}@example.com",
+      password: "password123", password_confirmation: "password123")
+    race = FactoryBot.create(:race, name: "Race Pace #{short}", max_teams: 150)
+
+    # [hours since created, hours from created to finalized (nil = unfinalized), new_team, new_team_overridden]
+    # Windows trail from now, so: created 1 / 3 / 6 / 8 and finalized 0 / 2 / 4 / 5 (hour / day / week / total).
+    plan = [
+      [0.5, nil, true, false],
+      [5, 3, false, false],
+      [10, 6, true, true],
+      [72, 24, false, false],
+      [120, 48, false, false],
+      [96, nil, false, false],
+      [216, 12, true, false],
+      [228, nil, false, false]
+    ]
+    plan.each_with_index do |(created_hours_ago, finalized_after, newbie, overridden), index|
+      created_at = created_hours_ago.hours.ago
+      team = FactoryBot.create(:team, name: "Test Team Pace #{short} #{index + 1}", race: race, user: owner)
+      attrs = { created_at: created_at, updated_at: created_at, new_team: newbie, new_team_overridden: overridden }
+      if finalized_after
+        finalized_at = created_at + finalized_after.hours
+        attrs.merge!(finalized: true, assigned_team_number: index + 1, notified_at: finalized_at,
+          finalized_at: finalized_at)
+      end
+      team.update_columns(attrs)
+    end
+    race.update_columns(registration_open: 10.days.ago)
+
+    write_test_credentials(unique_id,
+      operator: { email: operator.email, password: "password123" },
+      raceId: race.id,
+      raceName: race.name
+    )
+    puts "✅ Seeded #{race.name} (ID: #{race.id}) with #{plan.size} teams for #{operator.email}"
   end
 
   desc "An admin and an operator; a race with an unpaid, a finalized and a paid team, and a race of three deletable teams (unpaid, refunded, refunded and reopened) (admin team deletion)"

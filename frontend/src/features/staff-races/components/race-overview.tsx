@@ -11,6 +11,7 @@ import { t } from '@/locales/en';
 import type { StaffRace, StaffRacePaymentRequirement } from '../api/types';
 import { useStaffRace } from '../api/use-staff-races';
 import { DeleteRace } from './delete-race';
+import { RegistrationPace } from './registration-pace';
 import { StatusBadge } from './status-badge';
 
 const STAFF_EMAIL = 'dogtag@chiditarod.org';
@@ -57,7 +58,7 @@ function questionCount(jsonform: string | null): number | null {
 }
 
 function TeamsCard({ race }: { race: StaffRace }) {
-  const { finalized, registering } = race.teams;
+  const { finalized, registering, newbie } = race.teams;
   return (
     <OverviewCard title={t('staff.race.teams')}>
       <p className="text-2xl font-bold">
@@ -68,6 +69,15 @@ function TeamsCard({ race }: { race: StaffRace }) {
       {race.over_limit_by > 0 && (
         <p className="text-sm font-semibold text-starText">{t('staff.race.overLimit', { n: race.over_limit_by })}</p>
       )}
+      <p className="text-sm">
+        <strong>{newbie === 1 ? t('staff.race.newbieOne') : t('staff.race.newbie', { n: newbie })}</strong>
+        {finalized > 0 && (
+          <span className="text-navy/70">
+            {' '}
+            {t('staff.race.newbieShare', { pct: Math.round((newbie / finalized) * 100) })}
+          </span>
+        )}
+      </p>
       {registering > 0 && (
         <p className="text-sm text-navy/70">
           {t('staff.races.stillRegistering', { n: registering })}
@@ -294,6 +304,7 @@ export function RaceOverview({ raceId }: { raceId: string | undefined }) {
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+        <RegistrationPace raceId={String(race.id)} />
         <TeamsCard race={race} />
         <MoneyCard race={race} />
         <ExportCard race={race} />

@@ -101,6 +101,8 @@ class Team < ApplicationRecord
       next if finalized || !ready_to_finalize?
 
       self.notified_at = Time.zone.now
+      # has_attribute?: a dyno booted before the migration lacks the column.
+      self.finalized_at = notified_at if has_attribute?(:finalized_at)
       self.assigned_team_number ||= next_available_team_num
       self.finalized = true
       finalize_hooks_under_lock
@@ -126,6 +128,8 @@ class Team < ApplicationRecord
     end
 
     self.notified_at = nil
+    # has_attribute?: a dyno booted before the migration lacks the column.
+    self.finalized_at = nil if has_attribute?(:finalized_at)
     self.finalized = nil
     self.save
   end

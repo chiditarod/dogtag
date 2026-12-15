@@ -8,12 +8,13 @@ import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 import type { StaffRace } from '../api/types';
 import { staffRaceKey } from '../api/use-staff-races';
-import { TIME_ZONES, staffRace } from '../test-fixtures';
+import { TIME_ZONES, raceProgress, staffRace } from '../test-fixtures';
 
 function serve(race: StaffRace, roles = ['operator']) {
   server.use(
     http.get('/api/v1/me', () => HttpResponse.json({ user: { ...user, roles } })),
     http.get(`/api/v1/staff/races/${race.id}`, () => HttpResponse.json({ race, time_zones: TIME_ZONES })),
+    http.get(`/api/v1/staff/races/${race.id}/progress`, () => HttpResponse.json({ progress: raceProgress() })),
     http.get('/api/v1/staff/races', () => HttpResponse.json({ races: [] })),
   );
 }
@@ -28,6 +29,30 @@ async function open(race: StaffRace, roles?: string[]) {
 const card = (name: string) => screen.getByRole('region', { name });
 
 describe('staff race overview', () => {
+  it('shows the newbie teams with their share of finalized', async () => {
+    await open(staffRace({ teams: { finalized: 48, total: 101, registering: 53, newbie: 17 } }));
+    const teams = card('Teams');
+    expect(within(teams).getByText('17 newbie teams')).toBeInTheDocument();
+    expect(within(teams).getByText('(35% of finalized)')).toBeInTheDocument();
+    const text = teams.textContent ?? '';
+    expect(text.indexOf('48')).toBeLessThan(text.indexOf('17 newbie teams'));
+    expect(text.indexOf('17 newbie teams')).toBeLessThan(text.indexOf('53 still registering'));
+  });
+
+  it('says "1 newbie team" in the singular', async () => {
+    await open(staffRace({ teams: { finalized: 4, total: 4, registering: 0, newbie: 1 } }));
+    const teams = card('Teams');
+    expect(within(teams).getByText('1 newbie team')).toBeInTheDocument();
+    expect(within(teams).getByText('(25% of finalized)')).toBeInTheDocument();
+  });
+
+  it('shows no share when nothing is finalized', async () => {
+    await open(staffRace({ teams: { finalized: 0, total: 3, registering: 3, newbie: 0 } }));
+    const teams = card('Teams');
+    expect(within(teams).getByText('0 newbie teams')).toBeInTheDocument();
+    expect(within(teams).queryByText(/% of finalized/)).not.toBeInTheDocument();
+  });
+
   it('says how far over the team limit the race is, and nothing at the limit', async () => {
     const { unmount } = await open(staffRace({ over_limit_by: 1 }));
     expect(screen.getByText('Over the team limit by 1')).toBeInTheDocument();
@@ -71,7 +96,7 @@ describe('staff race overview', () => {
     await open(
       staffRace({
         full: true,
-        teams: { finalized: 100, total: 103, registering: 3 },
+        teams: { finalized: 100, total: 103, registering: 3, newbie: 20 },
         money: { gross_cents: 0, refunded_cents: 0, net_cents: 0 },
       }),
     );

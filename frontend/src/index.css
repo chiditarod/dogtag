@@ -16,6 +16,8 @@
     --color-star: 228 0 43; /* #e4002b */
     --color-star-text: 196 0 31; /* #c4001f */
     --color-link: 47 90 174; /* #2f5aae */
+    --color-chart-created: 47 90 174; /* #2f5aae */
+    --color-chart-finalized: 228 0 43; /* #e4002b */
     color-scheme: light;
   }
 
@@ -27,6 +29,8 @@
     --color-star: 228 0 43; /* #e4002b */
     --color-star-text: 255 125 143; /* #ff7d8f */
     --color-link: 142 182 255; /* #8eb6ff */
+    --color-chart-created: 111 156 240; /* #6f9cf0 */
+    --color-chart-finalized: 255 77 106; /* #ff4d6a */
     color-scheme: dark;
   }
 

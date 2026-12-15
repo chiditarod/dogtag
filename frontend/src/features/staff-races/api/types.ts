@@ -52,7 +52,8 @@ export interface StaffRace extends Omit<StaffRaceSummary, 'teams'> {
   /** One label per line. */
   experience_labels_text: string;
   money: RaceMoney;
-  teams: { finalized: number; total: number; registering: number };
+  /** `newbie`: finalized teams flagged as new teams (first-time racers or staff override). */
+  teams: { finalized: number; total: number; registering: number; newbie: number };
   /** Distinct emails of racers on finalized teams. */
   racer_emails: string[];
   payment_requirements: StaffRacePaymentRequirement[];
@@ -116,4 +117,37 @@ export interface RacePayload {
   final_edits_close?: string;
   race_datetime?: string;
   filter_field?: string[];
+}
+
+export type PacePeriod = 'hour' | 'day' | 'week' | 'since_opening';
+
+export interface PaceCounts {
+  created: number;
+  finalized: number;
+}
+
+/** A trailing window bucket; `start` and `end` are ISO 8601 UTC. */
+export interface PaceBucket extends PaceCounts {
+  start: string;
+  end: string;
+}
+
+/** A cumulative count at the end of one calendar day (`YYYY-MM-DD`) in the race's zone. */
+export interface PacePoint extends PaceCounts {
+  date: string;
+}
+
+/** `GET /staff/races/:id/progress` (`progress`). */
+export interface RaceProgress {
+  now: string;
+  time_zone: string;
+  max_teams: number | null;
+  totals: PaceCounts;
+  recent: Record<'hour' | 'day' | 'week', PaceCounts>;
+  series: {
+    hour: PaceBucket[];
+    day: PaceBucket[];
+    week: PaceBucket[];
+    since_opening: PacePoint[];
+  };
 }
