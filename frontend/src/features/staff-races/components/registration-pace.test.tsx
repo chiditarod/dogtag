@@ -5,8 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { user } from '@/test/fixtures';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
+import type { QueryClient } from '@tanstack/react-query';
 import type { RaceProgress } from '../api/types';
 import { TIME_ZONES, raceProgress, staffRace } from '../test-fixtures';
+
+let client: QueryClient;
+let navigate: (path: string) => Promise<void>;
 
 async function open(progress: RaceProgress | 'error' = raceProgress()) {
   const race = staffRace({ id: 7 });
@@ -19,7 +23,9 @@ async function open(progress: RaceProgress | 'error' = raceProgress()) {
         : HttpResponse.json({ progress }),
     ),
   );
-  renderApp('/staff/races/7');
+  const app = renderApp('/staff/races/7');
+  client = app.queryClient;
+  navigate = (path) => app.router.navigate(path);
   await screen.findByRole('heading', { name: race.name, level: 1 });
   return await screen.findByRole('region', { name: 'Registration pace' });
 }
@@ -73,6 +79,58 @@ describe('registration pace card', () => {
 
     await userEvent.click(within(card).getByRole('radio', { name: 'Last week' }));
     expect(within(card).queryByText('Registration closed')).not.toBeInTheDocument();
+  });
+
+  // A card left open while registration closes: the next refetch reads closed.
+  function closeOnRefetch() {
+    server.use(
+      http.get('/api/v1/staff/races/7/progress', () =>
+        HttpResponse.json({ progress: raceProgress({ closed: true, closes_on: '2026-12-12' }) }),
+      ),
+    );
+    return act(() => client.invalidateQueries({ queryKey: ['staff', 'races'] }));
+  }
+
+  it('moves to the full run when a refetch finds registration closed', async () => {
+    const card = await open();
+    expect(within(card).getByRole('radio', { name: 'Last day' })).toHaveAttribute('aria-checked', 'true');
+    await closeOnRefetch();
+    expect(await within(card).findByRole('radio', { name: 'Full run' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('keeps a picked period when a refetch finds registration closed', async () => {
+    const card = await open();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Last week' }));
+    await closeOnRefetch();
+    await within(card).findByRole('radio', { name: 'Full run' });
+    expect(within(card).getByRole('radio', { name: 'Last week' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  // With the other race already cached its page renders at once, so only the card's key resets the period.
+  it('starts another race on its own default period, even from the cache', async () => {
+    const other = staffRace({ id: 8, name: 'Other Race' });
+    server.use(
+      http.get('/api/v1/staff/races/8', () => HttpResponse.json({ race: other, time_zones: TIME_ZONES })),
+      http.get('/api/v1/staff/races/8/progress', () => HttpResponse.json({ progress: raceProgress() })),
+    );
+    await open();
+    const visit = async (path: string, name: string) => {
+      await act(() => navigate(path));
+      await screen.findByRole('heading', { name, level: 1 });
+      const card = await screen.findByRole('region', { name: 'Registration pace' });
+      await within(card).findByRole('radio', { name: 'Last day' });
+      return card;
+    };
+    await visit('/staff/races/8', 'Other Race');
+    const first = await visit('/staff/races/7', staffRace({ id: 7 }).name);
+    await userEvent.click(within(first).getByRole('radio', { name: 'Last week' }));
+    const next = await visit('/staff/races/8', 'Other Race');
+    expect(within(next).getByRole('radio', { name: 'Last day' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('marks a close on the first day of the line', async () => {
+    const card = await open(raceProgress({ closed: true, closes_on: '2026-12-07' }));
+    expect(await within(card).findByText('Registration closed')).toBeInTheDocument();
   });
 
   it('marks no close on an open race whose registration closes today', async () => {

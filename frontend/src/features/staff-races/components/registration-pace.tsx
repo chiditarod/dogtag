@@ -195,7 +195,10 @@ function PaceTable({ progress, period, periods }: { progress: RaceProgress; peri
 }
 
 function Body({ progress, headingId }: { progress: RaceProgress; headingId: string }) {
-  const [period, setPeriod] = useState<PacePeriod>(() => defaultPeriod(progress));
+  // Until someone picks a period the card follows the default, so a refetch that finds registration
+  // has closed moves it to the full run; a period someone picked stays.
+  const [picked, setPicked] = useState<PacePeriod | null>(null);
+  const period = picked ?? defaultPeriod(progress);
   const periods = periodsFor(progress.closed);
   const [showTable, setShowTable] = useState(false);
   const tableId = useId();
@@ -205,7 +208,7 @@ function Body({ progress, headingId }: { progress: RaceProgress; headingId: stri
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PaceHeading id={headingId} />
-        <PeriodToggle period={period} periods={periods} onChange={setPeriod} />
+        <PeriodToggle period={period} periods={periods} onChange={setPicked} />
       </div>
       <Counts progress={progress} period={period} periods={periods} />
       {empty ? (

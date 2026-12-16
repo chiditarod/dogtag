@@ -304,7 +304,8 @@ export function RaceOverview({ raceId }: { raceId: string | undefined }) {
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
-        <RegistrationPace raceId={String(race.id)} />
+        {/* Keyed so another race never inherits this one's chosen period. */}
+        <RegistrationPace key={race.id} raceId={String(race.id)} />
         <TeamsCard race={race} />
         <MoneyCard race={race} />
         <ExportCard race={race} />

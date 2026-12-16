@@ -172,7 +172,7 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
                   </text>
                 </>
               )}
-              {closeIndex > 0 && (
+              {closeIndex >= 0 && (
                 <>
                   <line x1={x(closeIndex)} x2={x(closeIndex)} y1={0} y2={ih} strokeDasharray="2 3" className="stroke-navy/45" />
                   {/* A halo in the card colour keeps the label readable where it crosses a line. */}
