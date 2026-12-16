@@ -233,15 +233,11 @@ workflows:
               ruby_version: ["3.4.13"]
               gemfile: ["Gemfile"]
 
-      # Integration tests run on PRs and main branch
+      # Integration tests run on every branch: forked PRs build as pull/<n>,
+      # but same-repo branches (Dependabot's, for one) keep their own names.
       # Uses context for Stripe credentials (not available for forked PRs)
       - integration:
           context: stripe-test-credentials
-          filters:
-            branches:
-              only:
-                - main
-                - /^pull\/.*/ # PR branches
 
   # Nightly integration tests on main (for catching regressions)
   nightly:
