@@ -35,11 +35,17 @@ describe Payments::ReconcileStripeRefunds do
     pay(charge).tap { Stripe::Refund.create(charge: charge.id) }
   end
 
-  it "reports a refund made at Stripe without writing anything on a dry run" do
+  def another_team = FactoryBot.create(:team, :with_enough_people, race: requirement.race)
+
+  it "reports a refund made at Stripe, with the refund it would record, without writing anything on a dry run" do
+    stripe_refund = Stripe::Charge.retrieve(refunded_cr.charge_id).refunds.data.first
+
     result = reconcile
 
     expect(result.apply).to be(false)
-    expect(result.with(:refunded).map(&:completed_requirement_id)).to eq([refunded_cr.id])
+    expect(result.findings_for(:refunded).map(&:completed_requirement_id)).to eq([refunded_cr.id])
+    expect(result.findings_for(:refunded).first.detail)
+      .to eq("would record #{stripe_refund.id} at #{Time.at(stripe_refund.created).utc.iso8601}")
     expect(refunded_cr.reload.refunded_at).to be_nil
     expect(refunded_cr.payment_status).to eq("paid")
   end
@@ -50,7 +56,7 @@ describe Payments::ReconcileStripeRefunds do
 
     result = reconcile(apply: true)
 
-    expect(result.with(:recorded).map(&:completed_requirement_id)).to eq([refunded_cr.id])
+    expect(result.findings_for(:recorded).map(&:completed_requirement_id)).to eq([refunded_cr.id])
     refunded_cr.reload
     expect(refunded_cr.refunded_by).to be_nil
     expect(refunded_cr.refunded_at).to eq(Time.at(stripe_refund.created).utc)
@@ -78,7 +84,7 @@ describe Payments::ReconcileStripeRefunds do
 
     result = reconcile(apply: true)
 
-    expect(result.with(:recorded).size).to eq(1)
+    expect(result.findings_for(:recorded).size).to eq(1)
     expect(live.reload.refunded_at).to be_nil
   end
 
@@ -92,8 +98,8 @@ describe Payments::ReconcileStripeRefunds do
 
     result = reconcile(apply: true)
 
-    expect(result.with(:partially_refunded).map(&:completed_requirement_id)).to eq([partial.id])
-    expect(result.with(:amount_mismatch).map(&:completed_requirement_id)).to eq([mismatch.id])
+    expect(result.findings_for(:partially_refunded).map(&:completed_requirement_id)).to eq([partial.id])
+    expect(result.findings_for(:amount_mismatch).map(&:completed_requirement_id)).to eq([mismatch.id])
     expect(partial.reload.refunded_at).to be_nil
     expect(mismatch.reload.refunded_at).to be_nil
     expect(refunded_cr.reload.refunded_at).to be_present
@@ -105,8 +111,8 @@ describe Payments::ReconcileStripeRefunds do
 
     result = reconcile(apply: true)
 
-    expect(result.with(:not_found).map(&:completed_requirement_id)).to eq([lost.id])
-    expect(result.with(:recorded).size).to eq(1)
+    expect(result.findings_for(:not_found).map(&:completed_requirement_id)).to eq([lost.id])
+    expect(result.findings_for(:recorded).size).to eq(1)
   end
 
   it "limits itself to one race" do
@@ -120,6 +126,72 @@ describe Payments::ReconcileStripeRefunds do
 
     expect(refunded_cr.reload.refunded_at).to be_present
     expect(other.reload.refunded_at).to be_nil
+  end
+
+  it "asks Stripe for the refunds when the charge leaves them out (API 2022-11-15 on)" do
+    stripe_refund = Stripe::Charge.retrieve(refunded_cr.charge_id).refunds.data.first
+    stub_charge(refunded_cr, refunded: true, amount: 5000, amount_refunded: 5000)
+    other = pay(new_charge, for_team: another_team) # its refund is in the list too and must not be used
+    Stripe::Refund.create(charge: other.charge_id)
+
+    reconcile(race: requirement.race, apply: true)
+
+    refunded_cr.reload
+    expect(refunded_cr.stripe_refund_id).to eq(stripe_refund.id)
+    expect(refunded_cr.refunded_at).to eq(Time.at(stripe_refund.created).utc)
+  end
+
+  it "leaves a refunded charge alone when Stripe names no refund for it" do
+    stub_charge(refunded_cr, refunded: true, amount: 5000, amount_refunded: 5000, refunds: { data: [] })
+    allow(Stripe::Refund).to receive(:list).and_return(Stripe::ListObject.construct_from(data: []))
+
+    result = reconcile(apply: true)
+
+    expect(result.findings_for(:no_refund_details).map(&:completed_requirement_id)).to eq([refunded_cr.id])
+    expect(refunded_cr.reload.refunded_at).to be_nil
+  end
+
+  it "reports a Stripe error or any other error on one payment and keeps going" do
+    timeout = pay(new_charge, for_team: another_team)
+    broken = pay(new_charge, for_team: another_team)
+    allow(Stripe::Charge).to receive(:retrieve).with(timeout.charge_id).and_raise(Stripe::APIConnectionError,
+                                                                                  "timed out")
+    allow(Stripe::Charge).to receive(:retrieve).with(broken.charge_id).and_raise(ActiveRecord::StatementInvalid, "boom")
+    progress = []
+
+    result = reconcile(apply: true, progress: ->(done, total) { progress << [done, total] })
+
+    expect(result.findings_for(:stripe_error).map(&:completed_requirement_id)).to eq([timeout.id])
+    expect(result.findings_for(:stripe_error).first.detail).to eq("Stripe::APIConnectionError: timed out")
+    expect(result.findings_for(:error).map(&:completed_requirement_id)).to eq([broken.id])
+    expect(result.findings_for(:recorded).map(&:completed_requirement_id)).to eq([refunded_cr.id])
+    expect(progress).to eq([[1, 3], [2, 3], [3, 3]])
+  end
+
+  it "reports a payment whose lock is held and writes nothing" do
+    allow(Payments::AdvisoryLock).to receive(:with_lock).and_return(Payments::AdvisoryLock::HELD)
+
+    result = reconcile(apply: true)
+
+    expect(result.findings_for(:lock_held).map(&:completed_requirement_id)).to eq([refunded_cr.id])
+    expect(refunded_cr.reload.refunded_at).to be_nil
+  end
+
+  it "lists a payment whose charge id is only in its metadata, and skips one with no charge at all" do
+    legacy = pay(new_charge, for_team: another_team)
+    legacy_charge = legacy.charge_id
+    set_columns(legacy, charge_id: nil)
+    no_charge = pay(new_charge, for_team: another_team)
+    set_columns(no_charge, charge_id: "", metadata: JSON.generate({}))
+    expect(Stripe::Charge).not_to receive(:retrieve).with(legacy_charge)
+
+    result = reconcile(apply: true)
+
+    expect(result.findings_for(:charge_only_in_metadata).map(&:completed_requirement_id)).to eq([legacy.id])
+    expect(result.findings_for(:charge_only_in_metadata).first.charge_id).to eq(legacy_charge)
+    expect(result.checked).to eq(1)
+    expect(result.findings.map(&:completed_requirement_id)).not_to include(no_charge.id)
+    expect(legacy.reload.refunded_at).to be_nil
   end
 
   it "skips payments without a Stripe charge and mock payments" do
@@ -145,8 +217,31 @@ describe Payments::ReconcileStripeRefunds do
 
     result = reconcile(apply: true)
 
-    expect(result.with(:recorded)).to be_empty
+    expect(result.findings_for(:recorded)).to be_empty
     expect(refunded_cr.reload.refunded_at).to eq(Time.utc(2026, 12, 1))
     expect(refunded_cr.refunded_by_id).to eq(team.user_id)
+  end
+
+  describe ".stripe_key" do
+    def key(apply:, env: {}, default: nil) = described_class.stripe_key(apply: apply, env: env, default: default)
+
+    it "prefers STRIPE_READ_ONLY_KEY and allows writing with it" do
+      expect(key(apply: true, env: { "STRIPE_READ_ONLY_KEY" => "rk_live_abc" },
+                 default: "sk_live_full")).to eq("rk_live_abc")
+    end
+
+    it "refuses to apply with the app's full live key, but allows a dry run and test keys" do
+      expect { key(apply: true, default: "sk_live_full") }.to raise_error(described_class::UnsafeKey, /read-only key/)
+      expect(key(apply: false, default: "sk_live_full")).to eq("sk_live_full")
+      expect(key(apply: true, default: "sk_test_abc")).to eq("sk_test_abc")
+    end
+
+    it "refuses a STRIPE_READ_ONLY_KEY that is not restricted, and no key at all" do
+      expect do
+        key(apply: false,
+            env: { "STRIPE_READ_ONLY_KEY" => "sk_live_full" })
+      end.to raise_error(described_class::UnsafeKey, /restricted/)
+      expect { key(apply: false) }.to raise_error(described_class::UnsafeKey, /No Stripe key/)
+    end
   end
 end
