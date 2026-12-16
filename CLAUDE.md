@@ -221,6 +221,7 @@ Optional: `FEEDBACK_EMAIL` (default `registration@chiditarod.org`), `REFUND_BATC
 
 The 2026 production runbook is `docs/runbooks/2026-production-launch.md`; copy it for the next year.
 Registration-season scaling (Standard dynos, manual web scaling per opening, connection budget) is `docs/runbooks/registration-season-scaling.md`.
+The Stripe charge-safety release (#434 charge attempts and timeouts, #435 gateway) waits until the registration opening push is over; its phased checklist, gate and rollback are `docs/runbooks/stripe-charge-rollout.md`.
 
 1. **Race record:** copy last year's race and requirements, shift dates one year, three payment tiers; the owner confirms final dates and prices.
 2. **JSONForm:** start from last year's payload, update year-specific text (orientation, food drive, partner), have the owner review, commit to `../dogtag-private/jsonform/`.
