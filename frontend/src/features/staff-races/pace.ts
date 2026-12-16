@@ -6,12 +6,30 @@ import type { PaceBucket, PaceCounts, PacePeriod, RaceProgress } from './api/typ
 export const CHART_HEIGHT_CLASS = 'h-[120px] sm:h-[130px]';
 export const CHART_FALLBACK_HEIGHT = 130;
 
-export const PERIODS: { id: PacePeriod; label: string; short: string }[] = [
+export interface PeriodOption {
+  id: PacePeriod;
+  label: string;
+  short: string;
+}
+
+export const PERIODS: PeriodOption[] = [
   { id: 'hour', label: t('staff.race.pace.lastHour'), short: t('staff.race.pace.hourShort') },
   { id: 'day', label: t('staff.race.pace.lastDay'), short: t('staff.race.pace.dayShort') },
   { id: 'week', label: t('staff.race.pace.lastWeek'), short: t('staff.race.pace.weekShort') },
   { id: 'since_opening', label: t('staff.race.pace.sinceOpening'), short: t('staff.race.pace.total') },
 ];
+
+/** The toggle's options: a closed race's last one spans opening to final edits, so it reads `Full run`. */
+export function periodsFor(closed: boolean): PeriodOption[] {
+  return closed
+    ? PERIODS.map((p) => (p.id === 'since_opening' ? { ...p, label: t('staff.race.pace.fullRun') } : p))
+    : PERIODS;
+}
+
+/** The card opens on the whole span once registration has closed (the recent windows are empty by then). */
+export function defaultPeriod(progress: RaceProgress): PacePeriod {
+  return progress.closed ? 'since_opening' : 'day';
+}
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
@@ -73,14 +91,36 @@ export function zoneDate(iso: string, timeZone: string): string {
 export function paceSummary(progress: RaceProgress, period: PacePeriod): string {
   if (period === 'since_opening') {
     const { created, finalized } = progress.totals;
+    const days = progress.series.since_opening;
+    const summary =
+      progress.closed && days.length > 0
+        ? t('staff.race.pace.summaryFullRun', {
+            from: pointLabel(days[0].date, false),
+            to: pointLabel(days[days.length - 1].date, false),
+            created,
+            finalized,
+          })
+        : t('staff.race.pace.summarySince', { created, finalized });
     return (
-      t('staff.race.pace.summarySince', { created, finalized }) +
+      summary +
       (progress.max_teams === null ? '' : t('staff.race.pace.summaryLimit', { max: progress.max_teams }))
     );
   }
   const label = PERIODS.find((p) => p.id === period)?.label ?? '';
   const { created, finalized } = progress.recent[period];
   return t('staff.race.pace.summaryWindow', { period: label, created, finalized });
+}
+
+/** What the chart draws for a period: bars count new teams per slot, a line is the running total. */
+const BAR_SLOT = {
+  hour: 'staff.race.pace.slotFiveMinutes',
+  day: 'staff.race.pace.slotHour',
+  week: 'staff.race.pace.slotDay',
+} as const;
+
+export function chartKindNote(period: PacePeriod): string {
+  if (period === 'since_opening') return t('staff.race.pace.kindLine');
+  return t('staff.race.pace.kindBars', { slot: t(BAR_SLOT[period]) });
 }
 
 export interface PaceRow extends PaceCounts {

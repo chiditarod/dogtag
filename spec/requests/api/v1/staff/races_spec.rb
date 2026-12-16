@@ -163,7 +163,9 @@ describe "API v1 staff races", type: :request do
       expect(json["progress"]["totals"]).to eq("created" => 2, "finalized" => 1)
       expect(json["progress"]["series"]["day"].size).to eq(24)
       expect(json["progress"]["recent"]["hour"]["finalized"]).to eq(1)
-      expect(json["progress"]).to include("time_zone" => newer.time_zone, "max_teams" => newer.max_teams)
+      expect(json["progress"]).to include("time_zone" => newer.time_zone, "max_teams" => newer.max_teams,
+                                          "closed" => false,
+                                          "closes_on" => newer.registration_close.in_time_zone(newer.time_zone).to_date.iso8601)
       expect(json["progress"]["now"]).to end_with("Z")
       bucket = json["progress"]["series"]["day"].first
       expect(bucket["start"]).to end_with("Z")

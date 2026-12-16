@@ -5,7 +5,8 @@ counts = ->(row) { { created: row[:created], finalized: row[:finalized] } }
 
 json.progress do
   json.now iso.call(@progress[:now])
-  json.extract! @progress, :time_zone, :max_teams
+  json.extract! @progress, :time_zone, :max_teams, :closed
+  json.closes_on @progress[:closes_on]&.iso8601
   json.totals counts.call(@progress[:totals])
   json.recent do
     %i[hour day week].each { |period| json.set! period, counts.call(@progress[:recent][period]) }

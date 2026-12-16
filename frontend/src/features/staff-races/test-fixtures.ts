@@ -78,6 +78,9 @@ export function raceProgress(overrides: Partial<RaceProgress> = {}): RaceProgres
     now: new Date(NOW).toISOString(),
     time_zone: 'America/Chicago',
     max_teams: 150,
+    closed: false,
+    // The race fixture's registration_close (midnight Feb 2 in Chicago) reads as Feb 1.
+    closes_on: '2027-02-01',
     totals: { created: 101, finalized: 48 },
     recent: {
       hour: { created: 1, finalized: 0 },

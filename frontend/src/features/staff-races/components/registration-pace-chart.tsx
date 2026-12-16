@@ -11,6 +11,23 @@ const FALLBACK_WIDTH = 600;
 const GAP = 2;
 const MAX_BAR = 16;
 const MARGIN = { top: 10, bottom: 22 };
+/** Rough 11px label widths, to keep the close-day label off the team limit label. */
+const CHAR_WIDTH = 6.5;
+const LABEL_HEIGHT = 16;
+const CLOSE_LABEL_Y = 9;
+
+/**
+ * Where the close-day label's baseline goes: at the top, unless the team limit label is there too;
+ * then just under the limit line.
+ */
+function closeLabelY(labelX: number, anchorEnd: boolean, limit: { y: number; width: number } | null): number {
+  if (!limit) return CLOSE_LABEL_Y;
+  const width = t('staff.race.pace.registrationClosed').length * CHAR_WIDTH;
+  const [left, right] = anchorEnd ? [labelX - width, labelX] : [labelX, labelX + width];
+  const overlapsX = left < 4 + limit.width && right > 4;
+  const overlapsY = Math.abs(limit.y - 5 - CLOSE_LABEL_Y) < LABEL_HEIGHT;
+  return overlapsX && overlapsY ? limit.y + LABEL_HEIGHT : CLOSE_LABEL_Y;
+}
 
 /** The box's size, tracked with a ResizeObserver; fixed sizes where there is none (tests). */
 function useSize() {
@@ -58,6 +75,17 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
   const band = scaleBand<number>({ domain: rows.map((_, i) => i), range: [0, iw] });
   const bandWidth = band.bandwidth();
   const x = since ? (i: number) => (n > 1 ? (i * iw) / (n - 1) : iw / 2) : (i: number) => (band(i) ?? 0) + bandWidth / 2;
+  // The last day of registration, once it has closed: after it only final edits and payments change.
+  // An open race closing today has that day on the line too, but nothing has closed yet.
+  const closeIndex = since && progress.closed ? rows.findIndex((r) => r.key === progress.closes_on) : -1;
+  const limitLabel = progress.max_teams === null ? '' : t('staff.race.pace.teamLimit', { max: progress.max_teams });
+  const closeAnchorEnd = closeIndex > n / 2;
+  const closeX = x(closeIndex) + (closeAnchorEnd ? -4 : 4);
+  const closeY = closeLabelY(
+    closeX,
+    closeAnchorEnd,
+    progress.max_teams === null ? null : { y: y(progress.max_teams), width: limitLabel.length * CHAR_WIDTH },
+  );
   const every = labelEvery(period, narrow, n, iw);
   const step = since ? iw / Math.max(1, n - 1) : bandWidth;
   const barWidth = Math.max(2, Math.min(MAX_BAR, (bandWidth - 4 - GAP) / 2));
@@ -131,6 +159,7 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
               {progress.max_teams !== null && (
                 <>
                   <line
+                    data-limit
                     x1={0}
                     x2={iw}
                     y1={y(progress.max_teams)}
@@ -139,7 +168,25 @@ export default function RegistrationPaceChart({ progress, period }: { progress: 
                     className="stroke-navy/55"
                   />
                   <text x={4} y={y(progress.max_teams) - 5} className="fill-navy text-[11px] font-semibold">
-                    {t('staff.race.pace.teamLimit', { max: progress.max_teams })}
+                    {limitLabel}
+                  </text>
+                </>
+              )}
+              {closeIndex >= 0 && (
+                <>
+                  <line x1={x(closeIndex)} x2={x(closeIndex)} y1={0} y2={ih} strokeDasharray="2 3" className="stroke-navy/45" />
+                  {/* A halo in the card colour keeps the label readable where it crosses a line. */}
+                  <text
+                    data-close-label
+                    x={closeX}
+                    y={closeY}
+                    textAnchor={closeAnchorEnd ? 'end' : 'start'}
+                    paintOrder="stroke"
+                    strokeWidth={3}
+                    strokeLinejoin="round"
+                    className="fill-navy/70 stroke-card text-[11px]"
+                  >
+                    {t('staff.race.pace.registrationClosed')}
                   </text>
                 </>
               )}

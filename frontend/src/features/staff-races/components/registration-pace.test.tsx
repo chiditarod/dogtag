@@ -5,8 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { user } from '@/test/fixtures';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
+import type { QueryClient } from '@tanstack/react-query';
 import type { RaceProgress } from '../api/types';
 import { TIME_ZONES, raceProgress, staffRace } from '../test-fixtures';
+
+let client: QueryClient;
+let navigate: (path: string) => Promise<void>;
 
 async function open(progress: RaceProgress | 'error' = raceProgress()) {
   const race = staffRace({ id: 7 });
@@ -19,7 +23,9 @@ async function open(progress: RaceProgress | 'error' = raceProgress()) {
         : HttpResponse.json({ progress }),
     ),
   );
-  renderApp('/staff/races/7');
+  const app = renderApp('/staff/races/7');
+  client = app.queryClient;
+  navigate = (path) => app.router.navigate(path);
   await screen.findByRole('heading', { name: race.name, level: 1 });
   return await screen.findByRole('region', { name: 'Registration pace' });
 }
@@ -46,6 +52,105 @@ describe('registration pace card', () => {
     expect(await within(card).findByRole('img')).toHaveAccessibleName(
       'Since opening: 101 teams created, 48 finalized. Team limit 150.',
     );
+  });
+
+  it('says what the chart draws: bars per slot of the window, a line for the running total', async () => {
+    const card = await open();
+    expect(within(card).getByText('Each bar counts the teams created or finalized in one hour.')).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Last hour' }));
+    expect(
+      within(card).getByText('Each bar counts the teams created or finalized in one 5-minute slot.'),
+    ).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Last week' }));
+    expect(within(card).getByText('Each bar counts the teams created or finalized in one day.')).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
+    expect(within(card).getByText('Lines show the running total each day.')).toBeInTheDocument();
+  });
+
+  it('opens a closed race on the full run, with the registration close marked', async () => {
+    const card = await open(raceProgress({ closed: true, closes_on: '2026-12-12' }));
+    expect(within(card).queryByRole('radio', { name: 'Since opening' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('radio', { name: 'Full run' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(card).getByRole('radio', { name: 'Last day' })).toHaveAttribute('aria-checked', 'false');
+    expect(await within(card).findByRole('img')).toHaveAccessibleName(
+      'Full run, Dec 7 to Dec 14: 101 teams created, 48 finalized. Team limit 150.',
+    );
+    expect(within(card).getByText('Registration closed')).toBeInTheDocument();
+
+    await userEvent.click(within(card).getByRole('radio', { name: 'Last week' }));
+    expect(within(card).queryByText('Registration closed')).not.toBeInTheDocument();
+  });
+
+  // A card left open while registration closes: the next refetch reads closed.
+  function closeOnRefetch() {
+    server.use(
+      http.get('/api/v1/staff/races/7/progress', () =>
+        HttpResponse.json({ progress: raceProgress({ closed: true, closes_on: '2026-12-12' }) }),
+      ),
+    );
+    return act(() => client.invalidateQueries({ queryKey: ['staff', 'races'] }));
+  }
+
+  it('moves to the full run when a refetch finds registration closed', async () => {
+    const card = await open();
+    expect(within(card).getByRole('radio', { name: 'Last day' })).toHaveAttribute('aria-checked', 'true');
+    await closeOnRefetch();
+    expect(await within(card).findByRole('radio', { name: 'Full run' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('keeps a picked period when a refetch finds registration closed', async () => {
+    const card = await open();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Last week' }));
+    await closeOnRefetch();
+    await within(card).findByRole('radio', { name: 'Full run' });
+    expect(within(card).getByRole('radio', { name: 'Last week' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  // With the other race already cached its page renders at once, so only the card's key resets the period.
+  it('starts another race on its own default period, even from the cache', async () => {
+    const other = staffRace({ id: 8, name: 'Other Race' });
+    server.use(
+      http.get('/api/v1/staff/races/8', () => HttpResponse.json({ race: other, time_zones: TIME_ZONES })),
+      http.get('/api/v1/staff/races/8/progress', () => HttpResponse.json({ progress: raceProgress() })),
+    );
+    await open();
+    const visit = async (path: string, name: string) => {
+      await act(() => navigate(path));
+      await screen.findByRole('heading', { name, level: 1 });
+      const card = await screen.findByRole('region', { name: 'Registration pace' });
+      await within(card).findByRole('radio', { name: 'Last day' });
+      return card;
+    };
+    await visit('/staff/races/8', 'Other Race');
+    const first = await visit('/staff/races/7', staffRace({ id: 7 }).name);
+    await userEvent.click(within(first).getByRole('radio', { name: 'Last week' }));
+    const next = await visit('/staff/races/8', 'Other Race');
+    expect(within(next).getByRole('radio', { name: 'Last day' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('marks a close on the first day of the line', async () => {
+    const card = await open(raceProgress({ closed: true, closes_on: '2026-12-07' }));
+    expect(await within(card).findByText('Registration closed')).toBeInTheDocument();
+  });
+
+  it('marks no close on an open race whose registration closes today', async () => {
+    const card = await open(raceProgress({ closed: false, closes_on: '2026-12-14' }));
+    await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
+    const chart = await within(card).findByRole('img');
+    expect(chart).toHaveTextContent('Team limit 150');
+    expect(within(card).queryByText('Registration closed')).not.toBeInTheDocument();
+  });
+
+  // A limit at the top of the scale puts its label at the top left.
+  it('moves an early close label under the team limit label', async () => {
+    const card = await open(raceProgress({ closed: true, closes_on: '2026-12-08', max_teams: 200 }));
+    const label = await within(card).findByText('Registration closed');
+    expect(Number(label.getAttribute('y'))).toBeGreaterThan(9);
+  });
+
+  it('keeps a late close label at the top, clear of the team limit label', async () => {
+    const card = await open(raceProgress({ closed: true, closes_on: '2026-12-13', max_teams: 200 }));
+    expect(await within(card).findByText('Registration closed')).toHaveAttribute('y', '9');
   });
 
   it('moves the selection with the arrow keys', async () => {
@@ -134,7 +239,7 @@ describe('registration pace card', () => {
     await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
     const chart = await within(card).findByRole('img');
     expect(chart).toHaveTextContent('Team limit 150');
-    expect(chart.querySelector('line[stroke-dasharray]')).toBeInTheDocument();
+    expect(chart.querySelector('line[data-limit]')).toBeInTheDocument();
   });
 
   it('leaves the team limit out when there is none', async () => {
@@ -142,7 +247,7 @@ describe('registration pace card', () => {
     await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
     const chart = await within(card).findByRole('img');
     expect(chart).not.toHaveTextContent('Team limit');
-    expect(chart.querySelector('line[stroke-dasharray]')).not.toBeInTheDocument();
+    expect(chart.querySelector('line[data-limit]')).not.toBeInTheDocument();
   });
 
   it('lays out one block per measure for narrow screens', async () => {
