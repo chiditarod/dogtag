@@ -36,11 +36,24 @@ RSpec.describe Races::RegistrationProgress do
     expect(result[:time_zone]).to eq("America/Chicago")
   end
 
+  # Race#registration_status reads the clock, so these freeze it at now.
   it "says whether registration has closed and on which day in the race's zone" do
-    expect(progress).to include(closed: false, closes_on: (now + 10.days).in_time_zone(chicago).to_date)
+    Timecop.freeze(now) do
+      expect(progress).to include(closed: false, closes_on: Date.new(2026, 12, 24))
 
-    race.update_columns(registration_close: now - 1.day)
-    expect(progress).to include(closed: true, closes_on: (now - 1.day).in_time_zone(chicago).to_date)
+      race.update_columns(registration_close: now - 1.day)
+      expect(progress).to include(closed: true, closes_on: Date.new(2026, 12, 13))
+    end
+  end
+
+  it "puts a close at exactly midnight on the day before, as the deadline reads" do
+    Timecop.freeze(now) do
+      race.update_columns(registration_close: chicago.local(2026, 12, 13))
+      expect(progress).to include(closed: true, closes_on: Date.new(2026, 12, 12))
+
+      race.update_columns(registration_close: chicago.local(2026, 12, 13, 0, 1))
+      expect(progress[:closes_on]).to eq(Date.new(2026, 12, 13))
+    end
   end
 
   it "puts events on bucket edges in the right bucket" do

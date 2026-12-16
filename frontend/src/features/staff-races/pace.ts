@@ -112,8 +112,15 @@ export function paceSummary(progress: RaceProgress, period: PacePeriod): string 
 }
 
 /** What the chart draws for a period: bars count new teams per slot, a line is the running total. */
+const BAR_SLOT = {
+  hour: 'staff.race.pace.slotFiveMinutes',
+  day: 'staff.race.pace.slotHour',
+  week: 'staff.race.pace.slotDay',
+} as const;
+
 export function chartKindNote(period: PacePeriod): string {
-  return period === 'since_opening' ? t('staff.race.pace.kindLine') : t('staff.race.pace.kindBars');
+  if (period === 'since_opening') return t('staff.race.pace.kindLine');
+  return t('staff.race.pace.kindBars', { slot: t(BAR_SLOT[period]) });
 }
 
 export interface PaceRow extends PaceCounts {

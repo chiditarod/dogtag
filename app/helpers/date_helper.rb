@@ -43,9 +43,15 @@ module DateHelper
     human_date(deadline_display_time(datetime))
   end
 
+  # The one rule behind deadline_readable and deadline_date, also used outside views
+  # (Races::RegistrationProgress#closes_on). Pass a time already in the race's zone.
+  def self.deadline_display_time(datetime)
+    datetime.seconds_since_midnight.zero? ? datetime - 1.minute : datetime
+  end
+
   private
 
   def deadline_display_time(datetime)
-    datetime.seconds_since_midnight.zero? ? datetime - 1.minute : datetime
+    DateHelper.deadline_display_time(datetime)
   end
 end

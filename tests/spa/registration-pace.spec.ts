@@ -90,7 +90,7 @@ test.describe('SPA registration pace', () => {
       await expect(pace(page).getByText('Lines show the running total each day.')).toBeVisible();
 
       await group.getByRole('radio', { name: 'Last day' }).click();
-      await expect(pace(page).getByText('Bars show new teams in each slot.')).toBeVisible();
+      await expect(pace(page).getByText('Each bar counts the teams created or finalized in one hour.')).toBeVisible();
     });
   });
 
@@ -107,6 +107,21 @@ test.describe('SPA registration pace', () => {
       await expect(pace(page)).toBeVisible();
       await expect(page.locator('html')).toHaveClass(/dark/);
       expect(await fits()).toBe(true);
+    });
+
+    test('fits a closed race, its close label inside the chart', async ({ page }) => {
+      await openRace(page, 'closed');
+      await expect(pace(page).getByRole('radiogroup', { name: 'Chart period' }).getByRole('radio', { name: 'Full run' })).toBeChecked();
+      const label = pace(page).getByText('Registration closed');
+      await expect(label).toBeVisible();
+      await expect(pace(page).getByText('Lines show the running total each day.')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= 320)).toBe(true);
+
+      const chart = await pace(page).getByRole('img', { name: /^Full run/ }).boundingBox();
+      const box = await label.boundingBox();
+      expect(chart && box).toBeTruthy();
+      expect(box!.x).toBeGreaterThanOrEqual(chart!.x);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(chart!.x + chart!.width);
     });
   });
 });

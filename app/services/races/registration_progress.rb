@@ -5,8 +5,9 @@
 # - series[:hour|:day|:week] are trailing windows ending at now (see WINDOWS); each series sums
 #   exactly to its recent count.
 # - series[:since_opening] is cumulative per calendar day in the race's time zone.
-# - closed is true once registration has closed (Race#registration_status); closes_on is the day it
-#   closed (or closes) in the race's zone, for the chart's marker.
+# - closed is true once registration has closed (Race#registration_status); closes_on is the last day
+#   of registration in the race's zone, for the chart's marker: a close at exactly midnight is the
+#   day before, as the deadline reads everywhere else (DateHelper.deadline_display_time).
 # - A finalized team with no finalized_at (finalized before it was recorded) counts in the totals
 #   and in since_opening from the first day, but in no window.
 module Races
@@ -25,7 +26,7 @@ module Races
         time_zone: race.time_zone,
         max_teams: race.max_teams,
         closed: race.registration_status == :closed,
-        closes_on: race.registration_close&.in_time_zone(Time.find_zone!(race.time_zone))&.to_date,
+        closes_on: closes_on,
         totals: { created: created_times.size, finalized: finalized_at_values.size },
         recent: buckets.transform_values { |list| tally(list) },
         series: buckets.merge(since_opening: since_opening)
@@ -35,6 +36,11 @@ module Races
     private
 
     attr_reader :race, :now
+
+    def closes_on
+      close = race.registration_close&.in_time_zone(Time.find_zone!(race.time_zone))
+      close && DateHelper.deadline_display_time(close).to_date
+    end
 
     def tally(list)
       { created: list.sum { it[:created] }, finalized: list.sum { it[:finalized] } }

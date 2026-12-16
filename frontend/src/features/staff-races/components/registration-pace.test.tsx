@@ -48,15 +48,21 @@ describe('registration pace card', () => {
     );
   });
 
-  it('says what the chart draws: bars for a window, a line for the running total', async () => {
+  it('says what the chart draws: bars per slot of the window, a line for the running total', async () => {
     const card = await open();
-    expect(within(card).getByText('Bars show new teams in each slot.')).toBeInTheDocument();
+    expect(within(card).getByText('Each bar counts the teams created or finalized in one hour.')).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Last hour' }));
+    expect(
+      within(card).getByText('Each bar counts the teams created or finalized in one 5-minute slot.'),
+    ).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('radio', { name: 'Last week' }));
+    expect(within(card).getByText('Each bar counts the teams created or finalized in one day.')).toBeInTheDocument();
     await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
     expect(within(card).getByText('Lines show the running total each day.')).toBeInTheDocument();
   });
 
   it('opens a closed race on the full run, with the registration close marked', async () => {
-    const card = await open(raceProgress({ closed: true }));
+    const card = await open(raceProgress({ closed: true, closes_on: '2026-12-12' }));
     expect(within(card).queryByRole('radio', { name: 'Since opening' })).not.toBeInTheDocument();
     expect(within(card).getByRole('radio', { name: 'Full run' })).toHaveAttribute('aria-checked', 'true');
     expect(within(card).getByRole('radio', { name: 'Last day' })).toHaveAttribute('aria-checked', 'false');
@@ -67,6 +73,26 @@ describe('registration pace card', () => {
 
     await userEvent.click(within(card).getByRole('radio', { name: 'Last week' }));
     expect(within(card).queryByText('Registration closed')).not.toBeInTheDocument();
+  });
+
+  it('marks no close on an open race whose registration closes today', async () => {
+    const card = await open(raceProgress({ closed: false, closes_on: '2026-12-14' }));
+    await userEvent.click(within(card).getByRole('radio', { name: 'Since opening' }));
+    const chart = await within(card).findByRole('img');
+    expect(chart).toHaveTextContent('Team limit 150');
+    expect(within(card).queryByText('Registration closed')).not.toBeInTheDocument();
+  });
+
+  // A limit at the top of the scale puts its label at the top left.
+  it('moves an early close label under the team limit label', async () => {
+    const card = await open(raceProgress({ closed: true, closes_on: '2026-12-08', max_teams: 200 }));
+    const label = await within(card).findByText('Registration closed');
+    expect(Number(label.getAttribute('y'))).toBeGreaterThan(9);
+  });
+
+  it('keeps a late close label at the top, clear of the team limit label', async () => {
+    const card = await open(raceProgress({ closed: true, closes_on: '2026-12-13', max_teams: 200 }));
+    expect(await within(card).findByText('Registration closed')).toHaveAttribute('y', '9');
   });
 
   it('moves the selection with the arrow keys', async () => {
