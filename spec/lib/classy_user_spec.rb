@@ -62,6 +62,26 @@ describe ClassyUser do
         expect { ClassyUser.link_user_to_classy!(user, race) }.to raise_error(TransientError)
         expect(user.reload.classy_id).to be_nil
       end
+
+      it "keeps the email out of the TransientError message" do
+        stub_request(:get, "#{api}/members/#{user.email}").to_return(status: 404)
+
+        expect { ClassyUser.link_user_to_classy!(user, race) }.to raise_error(TransientError) do |error|
+          expect(error.message).not_to include(user.email)
+          expect(error.message).to include("user_id=#{user.id}")
+        end
+      end
+
+      it "never logs the user's email" do
+        stub_request(:get, "#{api}/members/#{user.email}").to_return(
+          status: 200, headers: json_headers, body: { "id" => 777 }.to_json
+        )
+
+        log = capture_log { ClassyUser.link_user_to_classy!(user, race) }
+
+        expect(log).not_to include(user.email)
+        expect(log).to include("user_id=#{user.id}")
+      end
     end
 
     # let(:user) { FactoryBot.create :user, :with_classy_id }

@@ -38,7 +38,7 @@ module Workers
       log = {
         message: event,
         jid: self.jid,
-        data: data
+        data: filtered(data)
       }
       if exception.present?
         log[:error] = {
@@ -48,6 +48,13 @@ module Workers
         }
       end
       Rails.logger.send(level, log)
+    end
+
+    private
+
+    # The masking the request logs use, so job arguments (an old email address) stay out of the log.
+    def filtered(data)
+      ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters).filter(data)
     end
   end
 end

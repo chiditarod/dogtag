@@ -48,7 +48,7 @@ class ClassyUser
     err_email_used = /This email address is already used/
     if response.code == 400 && Array(b.dig("error", "email_address")).index{|e| e =~ err_email_used} != nil
 
-      Rails.logger.info "classy reported member account already exists for email: #{user.email}"
+      Rails.logger.info "classy reported member account already exists for user_id=#{user.id}"
 
       # step 2 - attempt to add the user as a supporter for the classy org id
       response = cc.create_supporter(organization_id, user.first_name, user.last_name, user.email)
@@ -66,21 +66,21 @@ class ClassyUser
       # return the existing member_id. we need to query for it in the local classy cache
       err_member_id_used = /is already a supporter for Organization/
       if response.code == 400 && Array(b.dig("error", "member_id")).index{|e| e =~ err_member_id_used} != nil
-        Rails.logger.info "classy reported supporter account already exists for email: #{user.email}"
+        Rails.logger.info "classy reported supporter account already exists for user_id=#{user.id}"
 
         # select the most recent record for this email and use that classy member id
         record = ClassyCacheOrgMember.where(email: user.email).order(classy_updated_at: :desc).limit(1).first
         if record.nil?
-          Rails.logger.info "did not find classy member_id in cache for email: #{user.email}, looking up member by email"
+          Rails.logger.info "did not find classy member_id in cache for user_id=#{user.id}, looking up member by email"
           member = cc.get_member(user.email)
-          raise TransientError.new("error: could not find classy member for email: #{user.email}") if member.nil?
+          raise TransientError.new("error: could not find classy member for user_id=#{user.id}") if member.nil?
 
           user.classy_id = member["id"].to_i
           user.save!
-          Rails.logger.info "found classy member_id: #{user.classy_id} via classy api for email: #{user.email}"
+          Rails.logger.info "found classy member_id: #{user.classy_id} via classy api for user_id=#{user.id}"
           return user
         end
-        Rails.logger.info "found classy member_id: #{record.classy_member_id} in classy cache for email: #{user.email}"
+        Rails.logger.info "found classy member_id: #{record.classy_member_id} in classy cache for user_id=#{user.id}"
         user.classy_id = record.classy_member_id
         user.save!
       else

@@ -5,7 +5,7 @@ describe "API v1 people", type: :request do
   let!(:race) { FactoryBot.create(:race) }
   let!(:team) { FactoryBot.create(:team, user: user, race: race) }
   let(:person_params) do
-    { first_name: "Ada", last_name: "Lovelace", email: "ada@example.com", phone: "(312) 555-0144",
+    { first_name: "Adalinda", last_name: "Lovelace", email: "ada@example.com", phone: "(312) 555-0144",
       experience: 1, instagram: "@ada" }
   end
 
@@ -18,9 +18,20 @@ describe "API v1 people", type: :request do
       end.to change { team.people.count }.by(1)
 
       expect(response).to have_http_status(:created)
-      expect(json["person"]).to include("first_name" => "Ada", "phone" => "312-555-0144", "instagram" => "@ada")
+      expect(json["person"]).to include("first_name" => "Adalinda", "phone" => "312-555-0144", "instagram" => "@ada")
       expect(json["person"].keys).to match_array(%w[id first_name last_name email phone experience instagram tiktok])
       expect(json["checklist"]["racers"]).to include("filled" => 1, "total" => 2)
+    end
+
+    it "keeps the racer's personal details out of the log" do
+      log = capture_log do
+        post "/api/v1/teams/#{team.id}/people", params: { person: person_params }, as: :json
+      end
+
+      expect(log).to include("Parameters:")
+      ["ada@example.com", "555-0144", "Adalinda", "Lovelace", "@ada"].each do |detail|
+        expect(log).not_to include(detail)
+      end
     end
 
     it "returns the team's captain_id, which is the account holder once they add themselves" do

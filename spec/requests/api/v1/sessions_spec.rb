@@ -40,6 +40,16 @@ describe "API v1 sessions", type: :request do
       expect(session_user_id).to eq(user.id)
     end
 
+    it "keeps the email and password out of the log" do
+      log = capture_log do
+        post "/api/v1/session", params: { email: user.email, password: "12345678" }, as: :json
+      end
+
+      expect(log).to include("Parameters:")
+      expect(log).not_to include(user.email)
+      expect(log).not_to include("12345678")
+    end
+
     it "rejects bad credentials" do
       post "/api/v1/session", params: { email: user.email, password: "nope" }, as: :json
       expect(response).to have_http_status(:unprocessable_entity)
