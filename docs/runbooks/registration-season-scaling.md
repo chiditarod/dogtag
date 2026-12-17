@@ -1,6 +1,6 @@
 # Registration season scaling runbook (manual)
 
-Owner decision, 2026-12-12: during registration season `web` and `worker` run on **Standard-1X** (about +$36 a month over Basic), and web is scaled **by hand** with this runbook. The automatic reconciler is deferred, not rejected (design in `docs/research/2026-12-10-launch-burst-scaling.md`, sections 6 and 7). Background, numbers and sources are in that doc.
+Owner decision, 2026-12-12: during registration season `web` and `worker` run on **Standard-1X**, and web is scaled **by hand** with this runbook. The automatic reconciler is deferred, not rejected (design in `docs/research/2026-12-10-launch-burst-scaling.md`, sections 6 and 7). Background, numbers and sources are in that doc.
 
 **Production changes need the owner's confirmation at the time.** Every command below is written against `dogtag-staging`. Run the same command with `-a dogtag` only when the owner says go, right then. Read-only commands (`ps`, `pg:info`, `redis:info`, `logs`) are safe on either app.
 
@@ -12,7 +12,7 @@ Anything marked **verify on staging** has not been tried on our apps.
 - A dyno type change restarts those dynos, and Basic has no preboot, so each Basic↔Standard move is a short outage. Moving once at the start of the season and once at the end keeps restarts away from openings.
 - On Standard, changing the **number** of web dynos adds or stops dynos without restarting the running ones.
 
-Cost: Standard-1X is $25 a month at most per dyno, Basic $7, billed per second. Two dynos on Standard for the season: about +$36 a month. Each extra web dyno: about $0.035 an hour ($25 a month if left running).
+Cost: Standard-1X costs more than Basic and is billed per second, so an extra web dyno for a window costs little; one left running is billed for the whole month.
 
 ## 1. Season start: move to Standard
 
@@ -101,7 +101,7 @@ heroku ps:scale web=1 -a dogtag-staging
 heroku ps -a dogtag-staging
 ```
 
-Leave both process types on Standard-1X until the season ends. A forgotten extra web dyno costs about $25 a month each, so check `heroku ps -a dogtag` the next day.
+Leave both process types on Standard-1X until the season ends. A forgotten extra web dyno is billed for the whole month, so check `heroku ps -a dogtag` the next day.
 
 ## 6. Season end: back to Basic
 

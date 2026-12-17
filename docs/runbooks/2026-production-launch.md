@@ -35,8 +35,8 @@ Still missing:
 
 Unused leftovers (harmless): `LOG_LEVEL_RAILS`, `DOMAIN_NAME`, `GOOGLE_ANALYTICS`, `NEW_RELIC_APP_NAME`.
 
-Monthly cost once running matches staging: about $22 (Postgres essential-0 $5,
-Redis mini $3, Basic web $7 and Basic worker $7).
+Monthly cost once running matches staging (Postgres essential-0, Redis mini,
+Basic web and Basic worker).
 
 ## Steps
 

@@ -4,13 +4,13 @@ Research notes, 2026-12-10, updated 2026-12-12. The research itself was read-onl
 
 ## 0. Summary
 
-- **Owner decision, 2026-12-12:** keep `web` and `worker` on **Standard-1X for registration season** (about +$36 a month over Basic) and scale by hand with the manual runbook, [`docs/runbooks/registration-season-scaling.md`](../runbooks/registration-season-scaling.md). The automatic reconciler (sections 6 and 7) is **deferred, not rejected**: the design stays here for a later season. See 7.7.
+- **Owner decision, 2026-12-12:** keep `web` and `worker` on **Standard-1X for registration season** and scale by hand with the manual runbook, [`docs/runbooks/registration-season-scaling.md`](../runbooks/registration-season-scaling.md). The automatic reconciler (sections 6 and 7) is **deferred, not rejected**: the design stays here for a later season. See 7.7.
 - **Tier changes need anti-flap rules (section 7.5a).** Each Basic↔Standard move restarts every dyno, so the scaler moves up early and once, moves down only late at night with no window in the next 24 hours, and freezes on Standard after two tier changes in a day.
 - **Production cannot scale out today.** `dogtag` runs one **Basic** web dyno and one **Basic** worker dyno. Basic allows only one dyno per process type, and an app on the Basic tier must use the same dyno type for every process. So any scale-out means moving **both** `web` and `worker` to Standard (or Performance) for the window, then back. Each type change restarts those dynos.
 - **The database and Redis plans run out before the web dynos do.** Postgres `essential-0` allows **20 connections** and Redis `mini` allows **20 connections** (both measured on both apps today). Each Unicorn process holds one Postgres connection and, once it queues a job, one Redis connection. Sidekiq holds up to 5 of each, plus Sidekiq's own internal Redis connections. That limits the web tier to about **12 Unicorn processes (4 dynos × 3)** before something refuses connections. Anything bigger needs a plan change made ahead of time. Those changes are slow and manual, and cost little per month, so they belong on the owner's checklist, not in automation.
 - **The headliner countdown (PR #398) creates a synchronized spike.** At zero, every open tab refetches `GET /api/v1/races` in the same second, with no jitter, then again after 5, 10 and 20 s and every 30 s after that (the backoff from the PR #398 review fixes) until the server reports the race open. With 2,000 tabs that's about 80 Unicorn-seconds of work arriving at once. Today's 3 processes would need roughly 27 s to clear it, close to the router's 30 s H12 limit. Adding jitter and caching that one response would cut the load more cheaply than any number of dynos.
 - **Recommended approach (deferred on 2026-12-12; see the first bullet):** an in-app reconciler that checks every minute. It computes the desired formation from the races (featured race first) and applies it through a small `Scaling::Adapter` (Heroku first). It always returns the app to the baseline outside a window. It runs from two independent places (sidekiq-cron on the worker, plus Heroku Scheduler in a one-off dyno), under hard caps, a dry-run mode, a pause switch that needs no restart, and a Rollbar audit trail. Reactive autoscaling (Judoscale) is an optional second layer once the scheduled floor works.
-- **Rough cost for one 2.5-hour window: under $1 to about $3 of dyno time.** The real money risk is forgetting to scale down: about $75–$750 a month depending on the profile. That's what the always-on return to baseline is for. Heroku has no native spending cap that I could find.
+- **The dyno time for one 2.5-hour window costs little.** The real cost risk is forgetting to scale down, which bills the larger formation for the whole month. That's what the always-on return to baseline is for. Heroku has no native spending cap that I could find.
 - **Owner decisions** are collected in section 7.7. The main ones: the dyno size and count for the headliner profile, whether to keep Standard as the permanent baseline, and the Postgres and Redis plans for registration season.
 - **Unrelated to scaling, but more likely once it's in place:** correctness races in finalization (section 4.7; duplicate team numbers are fixed by PR #430, going over `max_teams` is now detected but still possible), and Unicorn's 15 s timeout being shorter than the Stripe client's 80 s read timeout (section 4.6; PR #434, pending merge, addresses it).
 
@@ -55,16 +55,16 @@ From the repo:
 - Least privilege on Heroku is therefore a dedicated bot account with Deploy on `dogtag` only (a separate one, or a separate token, for staging), with a token created as `--scope write` (no config var access at the OAuth layer) and `--expires-in` about one year. That a `write` token can PATCH a formation is an inference from "read and write access to all of your apps and resources" (**verify on staging**).
 - Personal direct authorizations don't expire unless `--expires-in` is set. Team direct authorizations expire after at most a year. [OAuth article]
 
-### 2.3 Dyno types and prices (Common Runtime, Cedar)
+### 2.3 Dyno types (Common Runtime, Cedar)
 
-| Type | RAM | CPU | $/month max | ≈ $/hour | Scale out? | Preboot | Heroku autoscaling |
-|---|---|---|---|---|---|---|---|
-| Eco | 0.5 GB | shared 1x | $5 pool | — | no (1 per type) | no | no |
-| Basic | 0.5 GB | shared 1x (1x–4x burst) | $7 | ~$0.01 | **no (1 per type)** | no | no |
-| Standard-1X | 0.5 GB | shared 1x (1x–4x) | $25 | ~$0.03 (0.035) | yes | yes | no |
-| Standard-2X | 1 GB | shared 2x (2x–8x) | $50 | ~$0.06 (0.07) | yes | yes | no |
-| Performance-M | 2.5 GB | dedicated, 12x | $250 | ~$0.34 | yes (max 10 per type) | yes | **yes** |
-| Performance-L | 14 GB | dedicated, 50x | $500 | ~$0.69 | yes (max 10 per type) | yes | yes |
+| Type | RAM | CPU | Scale out? | Preboot | Heroku autoscaling |
+|---|---|---|---|---|---|
+| Eco | 0.5 GB | shared 1x | no (1 per type) | no | no |
+| Basic | 0.5 GB | shared 1x (1x–4x burst) | **no (1 per type)** | no | no |
+| Standard-1X | 0.5 GB | shared 1x (1x–4x) | yes | yes | no |
+| Standard-2X | 1 GB | shared 2x (2x–8x) | yes | yes | no |
+| Performance-M | 2.5 GB | dedicated, 12x | yes (max 10 per type) | yes | **yes** |
+| Performance-L | 14 GB | dedicated, 50x | yes (max 10 per type) | yes | yes |
 
 Sources: [Dyno types], [Usage & billing], [Dyno tiers], [Scaling limits].
 
@@ -92,12 +92,12 @@ Sources: [Dyno types], [Usage & billing], [Dyno tiers], [Scaling limits].
 
 ### 2.7 Heroku's own autoscaling
 - Performance, Private and Shield dynos only. **Web only.** The target is a p95 response time. It forecasts from the last 60 one-minute samples, adds or removes **one dyno at a time, at least a minute apart**, and scales down more slowly. Any manual `ps:scale` (CLI or API) **turns autoscaling off**. Heroku warns about a race condition when it is combined with third-party worker autoscalers. It stops scaling when 20% or more of requests fail. [Autoscaling]
-- A trend-following predictor misses a herd that lasts a few seconds. It also needs Performance-M at $0.34/h each, and our scheduled reconciler would switch it off. **Not recommended here.**
+- A trend-following predictor misses a herd that lasts a few seconds. It also needs Performance-M dynos, and our scheduled reconciler would switch it off. **Not recommended here.**
 
 ### 2.8 Judoscale (formerly Rails Autoscale)
 - A Heroku add-on (and also available for Render, Fly, AWS and Railway). It scales web on **request queue time** (or response time) and Sidekiq on **job queue latency** or depth. It supports **Standard** dynos. The vendor claims a 30 s reaction time, and "the first upscale event is always immediate when the threshold is breached". [Judoscale on Dev Center]
 - Schedules are **weekly**, which suits recurring patterns. For a one-off event, the docs suggest a **temporary scale override** from your own job through the Team API: `POST /v1/processes/{process_id}/scale_override`, lasting **up to one day**, after which it **ends on its own**. [Judoscale schedules]
-- Plans (direct; add-on prices are higher from Green up): White $0 (**20 autoscale events a month**), Yellow $20 (up to 5 Standard dynos, no Performance), Orange $40 (up to 10 Standard and 3 Performance), Green $85/$100, and so on. [Judoscale pricing] Which plans include schedules and overrides is **unverified**.
+- Plans (direct; add-on prices are higher from Green up): White, free (**20 autoscale events a month**), Yellow (up to 5 Standard dynos, no Performance), Orange (up to 10 Standard and 3 Performance), Green, and so on. [Judoscale pricing] Which plans include schedules and overrides is **unverified**.
 - It needs the adapter gems (`judoscale-rails`, `judoscale-sidekiq`; exact names **unverified**). That's a Gemfile change, so the owner must approve it.
 - It can't do anything for Basic dynos, because a Basic process type can only have one dyno. The tier switch has to happen first.
 
@@ -109,14 +109,14 @@ Sources: [Dyno types], [Usage & billing], [Dyno tiers], [Scaling limits].
 
 ### 2.10 Data plans
 
-| Plan | Connections | $/month | Notes |
-|---|---|---|---|
-| Postgres essential-0 / -1 | 20 | $5 / $9 | today |
-| Postgres essential-2 | **40** | $20 | in-place `addons:upgrade` within the Essential tier |
-| Postgres standard-0 | 200 | $50 | moving out of Essential needs **`pg:copy`** (about 3 min/GB of downtime; dogtag is about 18 MB) plus maintenance mode. Server-side PgBouncer is available, but in **transaction mode, which is incompatible with advisory locks** |
-| Redis mini | 20 | $3 | no persistence, no HA |
-| Redis premium-0 | **40** | $15 | HA. A plan change copies the data to a new instance and changes over in "several minutes" |
-| Redis premium-1 | 80 | $30 | |
+| Plan | Connections | Notes |
+|---|---|---|
+| Postgres essential-0 / -1 | 20 | today |
+| Postgres essential-2 | **40** | in-place `addons:upgrade` within the Essential tier |
+| Postgres standard-0 | 200 | moving out of Essential needs **`pg:copy`** (about 3 min/GB of downtime; dogtag is about 18 MB) plus maintenance mode. Server-side PgBouncer is available, but in **transaction mode, which is incompatible with advisory locks** |
+| Redis mini | 20 | no persistence, no HA |
+| Redis premium-0 | **40** | HA. A plan change copies the data to a new instance and changes over in "several minutes" |
+| Redis premium-1 | 80 | |
 
 Sources: [Postgres plans], [Updating Postgres], [Connection pooling], [Postgres pricing], [Key-Value Store], [Key-Value Store pricing].
 
@@ -236,7 +236,7 @@ Updated 2026-12-12 against `main` after PRs #430, #431 and #432 merged on 2026-1
 | Handles demand above the estimate | only if someone is watching | no (fixed profile) | yes, within plan and dyno caps | yes |
 | Scale-down | a person must remember | automatic, enforced every tick | automatic (traffic-based; overrides expire within a day) | automatic, two independent mechanisms |
 | Basic → Standard switch | manual | automatic | not handled (needs (a) or (b)) | handled by (b) |
-| Cost | $0 tooling | $0 tooling | $0 (White, 20 events/month) to $40/month (Orange) | as (c) |
+| Cost | no tooling cost | no tooling cost | free (White, 20 events/month) or a paid plan | as (c) |
 | Main risk | forgetting to scale down, a typo, 3 a.m. timing | bugs in our scaler, token scope | add-on outage, events cap, needs a Gemfile change | interaction between the two (see below) |
 | Platform-agnostic | commands per platform | yes, via adapters | Judoscale also supports Render, Fly, AWS and Railway | partly |
 
@@ -244,7 +244,7 @@ Updated 2026-12-12 against `main` after PRs #430, #431 and #432 merged on 2026-1
 
 | Failure | (a) Manual | (b) Reconciler (recommended design) | (c) Judoscale |
 |---|---|---|---|
-| Scale-down never happens (cost runaway) | likely eventually: $75–$750 a month | every tick enforces the baseline outside a window. A second runner (Scheduler) does the same. Rollbar critical if the app stays above baseline past `SCALING_MAX_WINDOW_HOURS`. Billing Alarm add-on as a last resort | traffic-based scale-down; overrides expire within a day |
+| Scale-down never happens (cost runaway) | likely eventually: the larger formation billed for the month | every tick enforces the baseline outside a window. A second runner (Scheduler) does the same. Rollbar critical if the app stays above baseline past `SCALING_MAX_WINDOW_HOURS`. Billing Alarm add-on as a last resort | traffic-based scale-down; overrides expire within a day |
 | Scale-up runs late | a person is late | a lead of 45 min plus a 1-minute tick: a missed tick costs a minute. Alert if desired ≠ current within T−15 min | reactive only, so always "late" for the herd |
 | The worker running the job is itself being scaled | n/a | the PATCH returns before the restart. The job writes its intent before the call and the result after, and is idempotent, so a killed job is redone on the next tick. Transitions that change the **worker's type** are better left to the Scheduler one-off runner, which isn't part of the formation | n/a (external) |
 | Token leak | n/a (personal CLI) | a dedicated bot account with Deploy on that one app, a `write`-scoped token (no config vars), an expiry, separate tokens per app, filtered from logs and Rollbar. The in-app caps **don't** limit someone using a leaked token directly | Judoscale holds its own credentials |
@@ -458,11 +458,11 @@ A change of **quantity** within Standard adds or stops dynos and leaves the runn
    - at least `SCALING_TIER_MIN_DWELL_HOURS` (for example 6) have passed since the last tier change.
    - the formation has sat at the Standard baseline (quantity already back to 1) for at least 60 minutes, so a quantity change and a tier change never happen in the same hour.
    - it is inside `SCALING_TIER_DOWN_HOURS` in the race's time zone (for example 03:00–06:00), because the move down restarts everything.
-3. **A hard budget on tier changes.** At most `SCALING_MAX_TIER_CHANGES_PER_DAY` (2: one up, one down) in any rolling 24 hours, counted from applied `tier_up`/`tier_down` rows in `scaling_events` (the database, not Redis). If a third would be needed, the scaler **freezes on Standard**, does nothing else to the tier, and alerts Rollbar at `critical`. Only a person releases it (`rake scaling:release_tier`). Being stuck on Standard costs about $1.20 a day, which is far cheaper than a restart loop.
+3. **A hard budget on tier changes.** At most `SCALING_MAX_TIER_CHANGES_PER_DAY` (2: one up, one down) in any rolling 24 hours, counted from applied `tier_up`/`tier_down` rows in `scaling_events` (the database, not Redis). If a third would be needed, the scaler **freezes on Standard**, does nothing else to the tier, and alerts Rollbar at `critical`. Only a person releases it (`rake scaling:release_tier`). Being stuck on Standard costs far less than a restart loop.
 4. **Moved openings don't cause flapping.** Windows are recomputed from `registration_open` on every run, but the down rules only look forward. If staff move an opening later while the app is already on Standard, the quiet-hours rule normally keeps it there. If they move it far enough away for every down rule to pass, it goes down once and comes back up once, inside the budget.
 5. **A half-applied change is not a new change.** The tier move is one batch formation call. If Heroku rejects it or the job dies mid-call, the next run sees the same desired state and retries. Only a change confirmed by reading the formation back is recorded as `tier_up` or `tier_down`, so retries don't use up the budget, and an unconfirmed attempt is never counted as done.
 6. **One controller owns the tier.** If Judoscale (or Heroku autoscaling) is added later, it may change only `web` **quantity**, within Standard, between a min and max. During a window the reconciler treats its desired quantity as a **minimum**: if the autoscaler has added dynos, the reconciler doesn't remove them. Outside windows the reconciler sets the autoscaler's limits back to the baseline instead of fighting it dyno by dyno. Neither may ever move the tier, so two controllers can't take turns undoing each other.
-7. **A season floor for registration season.** `rake scaling:floor[standard,until]` writes a `floor` row (no config change, so no restart). While it's active the scaler never goes below Standard. This suits weeks with several openings, and it's what the owner would choose after deciding (7.7 item 2) that Standard is worth +$36 a month for the season.
+7. **A season floor for registration season.** `rake scaling:floor[standard,until]` writes a `floor` row (no config change, so no restart). While it's active the scaler never goes below Standard. This suits weeks with several openings, and it's what the owner would choose after deciding (7.7 item 2) that Standard is worth its cost for the season.
 
 ```ruby
 # app/services/scaling/tier_policy.rb (sketch)
@@ -540,8 +540,8 @@ Set config vars **days before** the launch. Each change creates a release and re
 
 ### 7.7 Owner decisions
 1. **Headliner profile:** dyno size and count (for example 8 × Standard-1X versus 3 × Performance-M), chosen after the staging load test. Plus a budget ceiling per launch.
-2. **Baseline tier:** stay on Basic (switching tier for each window restarts both dynos twice, and there's no preboot), or move production to **Standard-1X permanently** (+$36 a month for web and worker). That allows quantity-only changes, preboot and Judoscale. **Decided 2026-12-12:** Standard-1X for registration season, scaled by hand with the manual runbook; the automatic reconciler is deferred, not rejected. When the season ends, moving back to Basic is part of the runbook.
-3. **Data plans for registration season:** Postgres essential-2 ($20, in place) or standard-0 ($50, `pg:copy` with brief downtime; it isn't needed for the pooler, since that can't be used here). Redis premium-0 ($15, with persistence and HA) or premium-1 ($30). Upgrade **days** before, not inside the window.
+2. **Baseline tier:** stay on Basic (switching tier for each window restarts both dynos twice, and there's no preboot), or move production to **Standard-1X permanently** (web and worker). That allows quantity-only changes, preboot and Judoscale. **Decided 2026-12-12:** Standard-1X for registration season, scaled by hand with the manual runbook; the automatic reconciler is deferred, not rejected. When the season ends, moving back to Basic is part of the runbook.
+3. **Data plans for registration season:** Postgres essential-2 (in place) or standard-0 (`pg:copy` with brief downtime; it isn't needed for the pooler, since that can't be used here). Redis premium-0 (with persistence and HA) or premium-1. Upgrade **days** before, not inside the window.
 4. **Token ownership:** a bot account in a Heroku Team with Deploy on `dogtag` only. Who holds and rotates it.
 5. App-level load reductions (section 3) and the correctness fixes (sections 4.6 and 4.7). Status 2026-12-12: team numbers fixed (PR #430); over-limit detected but not prevented (4.7); the Stripe timeout fix is PR #434, pending merge.
 6. Whether to add Judoscale (a Gemfile change) and at which plan.
@@ -550,18 +550,18 @@ Set config vars **days before** the launch. Each change creates a release and re
 
 ---
 
-## 8. Capacity and cost for one window (T−30 min to T+2 h = 2.5 h)
+## 8. Capacity for one window (T−30 min to T+2 h = 2.5 h)
 
-Assumptions: section 3's per-request times, `WEB_CONCURRENCY=3`, Sidekiq concurrency 5, Standard-1X at $25/720 h ≈ $0.035/h, Performance-M at $0.347/h, per-second billing. Add-on prices are monthly maximums, prorated hourly.
+Assumptions: section 3's per-request times, `WEB_CONCURRENCY=3`, Sidekiq concurrency 5, per-second billing for dynos; add-ons are prorated hourly.
 
-| Scenario | Formation for the window | Dyno cost for the window | Data plans needed | If scale-down never happens (per month) |
-|---|---|---|---|---|
-| **S**: about 300 tabs | web 2 × Standard-1X, worker 1 × Standard-1X | 3 × 0.035 × 2.5 ≈ **$0.26** | current plans OK (PG 13/20, Redis about 14/20) | $75 vs $14 today |
-| **M**: about 1,000 tabs | web 4 × Standard-1X, worker 1 × Standard-1X | 5 × 0.035 × 2.5 ≈ **$0.43** | **essential-2 + premium-0** (at the 20/20 limit otherwise) | $125 + data plans |
-| **L**: about 2,000 tabs | web 8 × Standard-1X, worker 1 × Standard-1X | 9 × 0.035 × 2.5 ≈ **$0.78** | essential-2 + premium-0 (premium-1 for headroom) | $225 + data plans |
-| **L, alternative** | web 3 × Performance-M (`WEB_CONCURRENCY=8`, a config change days before), worker 1 × Standard-1X | 3 × 0.347 × 2.5 + 0.09 ≈ **$2.70** | same | about $775 |
+| Scenario | Formation for the window | Data plans needed |
+|---|---|---|
+| **S**: about 300 tabs | web 2 × Standard-1X, worker 1 × Standard-1X | current plans OK (PG 13/20, Redis about 14/20) |
+| **M**: about 1,000 tabs | web 4 × Standard-1X, worker 1 × Standard-1X | **essential-2 + premium-0** (at the 20/20 limit otherwise) |
+| **L**: about 2,000 tabs | web 8 × Standard-1X, worker 1 × Standard-1X | essential-2 + premium-0 (premium-1 for headroom) |
+| **L, alternative** | web 3 × Performance-M (`WEB_CONCURRENCY=8`, a config change days before), worker 1 × Standard-1X | same |
 
-Data plan uplift if kept for the season (for example a month): essential-2 +$15, premium-0 +$12. Judoscale (optional): $0–$40 a month. Stripe, Classy and SMTP: no extra cost.
+Data plan upgrades cost extra for as long as they are kept. Judoscale is optional. Stripe, Classy and SMTP: no extra cost.
 
 **The dyno time costs almost nothing; the cost risk is a formation left running.** Hence the baseline enforcement every tick, two runners, the max-window alert, and the Billing Alarm.
 
