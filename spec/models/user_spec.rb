@@ -147,8 +147,21 @@ describe User do
     it 'true if user.roles contains :operator' do
       expect(FactoryBot.build(:operator_user).gets_admin_menu?).to be true
     end
+    it 'false if cartographer only' do
+      expect(FactoryBot.build(:cartographer_user).gets_admin_menu?).to be false
+    end
     it 'false if normal user' do
       expect(FactoryBot.build(:user).gets_admin_menu?).to be false
+    end
+  end
+
+  describe 'roles bitmask order' do
+    it 'appends :cartographer without shifting existing role bits' do
+      expect(User.valid_roles).to eq(%i[admin refunder operator cartographer])
+      expect(User.mask_for(:admin)).to eq(1)
+      expect(User.mask_for(:refunder)).to eq(2)
+      expect(User.mask_for(:operator)).to eq(4)
+      expect(User.mask_for(:cartographer)).to eq(8)
     end
   end
 

@@ -75,6 +75,10 @@ class Ability
       can :manage, SuperBonusPass
     end
 
+    if user.is? :cartographer
+      can :manage, :cartographer
+    end
+
     # Admin-only actions have no rule of their own, so only this matches them: :staff_update on User and
     # :force_destroy on Team (Teams::AdminDelete). Never authorize those with :update or :destroy.
     if user.is? :admin

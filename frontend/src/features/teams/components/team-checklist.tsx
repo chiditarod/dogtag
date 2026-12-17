@@ -20,7 +20,7 @@ import {
 import { YoureInCard } from '@/features/teams/components/youre-in-card';
 import { useTeamPermissions } from '@/features/teams/use-team-permissions';
 import { StaffTeamPanel } from '@/features/staff-teams/components/staff-team-panel';
-import { isStaff } from '@/features/staff/utils';
+import { isTeamStaff } from '@/features/staff/utils';
 import type { Team } from '@/types/api';
 import { GuidedTour } from '@/features/tour/components/guided-tour';
 import { markSeen, shouldAutoStart } from '@/features/tour/storage';
@@ -140,7 +140,7 @@ export function TeamChecklist({ teamId }: { teamId: string }) {
     if (
       team.access.edit_team &&
       !team.checklist.finalized &&
-      !isStaff(me) &&
+      !isTeamStaff(me) &&
       shouldAutoStart(me.id)
     ) {
       setTourOpen(true);

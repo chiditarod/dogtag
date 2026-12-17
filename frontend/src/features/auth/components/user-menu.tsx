@@ -3,6 +3,7 @@ import { HoverTip } from '@/components/ui/hover-tip';
 import { Icon } from '@/components/ui/icon';
 import { useLogout } from '@/features/auth/api/use-login';
 import { useMe } from '@/features/auth/api/use-me';
+import { staffLandingPath } from '@/features/staff/nav';
 import { isStaff } from '@/features/staff/utils';
 import { t } from '@/locales/en';
 
@@ -64,7 +65,7 @@ export function UserMenu({ staffLink = true }: UserMenuProps) {
       </HoverTip>
       {staffLink && isStaff(user) && (
         <HoverTip label={t('layout.staff')}>
-          <Link to="/staff/payments" aria-label={t('layout.staff')} className={ICON_CLASS}>
+          <Link to={staffLandingPath(user.roles ?? [])} aria-label={t('layout.staff')} className={ICON_CLASS}>
             <Icon>
               <path d="M12 3 4.5 6v5.5c0 4.4 3.1 7.9 7.5 9.5 4.4-1.6 7.5-5.1 7.5-9.5V6L12 3Z" />
               <path d="m9 12 2.2 2.2L15.2 10" />
