@@ -23,6 +23,17 @@ describe "API v1 people", type: :request do
       expect(json["checklist"]["racers"]).to include("filled" => 1, "total" => 2)
     end
 
+    it "keeps the racer's personal details out of the log" do
+      log = capture_log do
+        post "/api/v1/teams/#{team.id}/people", params: { person: person_params }, as: :json
+      end
+
+      expect(log).to include("Parameters:")
+      ["ada@example.com", "555-0144", "Ada", "Lovelace", "@ada"].each do |detail|
+        expect(log).not_to include(detail)
+      end
+    end
+
     it "returns the team's captain_id, which is the account holder once they add themselves" do
       post "/api/v1/teams/#{team.id}/people", params: { person: person_params }, as: :json
       expect(json["captain_id"]).to be_nil

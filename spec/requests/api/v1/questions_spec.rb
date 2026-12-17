@@ -93,6 +93,20 @@ describe "API v1 questions", type: :request do
       expect(json["checklist"]).to be_a(Hash)
     end
 
+    it "keeps the answers and buddy text out of the log" do
+      log = capture_log do
+        put path, params: { answers: valid_answers, collaborating: true, other_buddies: "Zed and the Zebras" }, as: :json
+      end
+
+      expect(response).to have_http_status(:ok)
+
+      expect(log).to include("Parameters:")
+      expect(log).not_to include("Zed and the Zebras")
+      valid_answers.values.grep(String).reject { |v| v.length < 6 }.each do |answer|
+        expect(log).not_to include(answer)
+      end
+    end
+
     describe "without an answers key" do
       it "leaves saved answers unchanged" do
         team.update_column(:jsonform, valid_answers.to_json)
