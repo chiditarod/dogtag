@@ -74,4 +74,9 @@ Rollbar.configure do |config|
   config.exception_level_filters.merge!(
     'ActionController::BadRequest' => 'ignore'
   )
+
+  # Web request data already goes through the Rails parameter filter. Sidekiq reports use this list instead
+  # (it takes strings and symbols only, no regexes), so share the personal fields: job arguments such as
+  # `old_email` stay out of Rollbar (#465).
+  config.scrub_fields |= Rails.application.config.filter_parameters.grep(Symbol)
 end
