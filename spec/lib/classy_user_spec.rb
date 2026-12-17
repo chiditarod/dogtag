@@ -76,18 +76,11 @@ describe ClassyUser do
         stub_request(:get, "#{api}/members/#{user.email}").to_return(
           status: 200, headers: json_headers, body: { "id" => 777 }.to_json
         )
-        io = StringIO.new
-        original = Rails.logger
-        Rails.logger = ActiveSupport::Logger.new(io)
 
-        begin
-          ClassyUser.link_user_to_classy!(user, race)
-        ensure
-          Rails.logger = original
-        end
+        log = capture_log { ClassyUser.link_user_to_classy!(user, race) }
 
-        expect(io.string).not_to include(user.email)
-        expect(io.string).to include("user_id=#{user.id}")
+        expect(log).not_to include(user.email)
+        expect(log).to include("user_id=#{user.id}")
       end
     end
 

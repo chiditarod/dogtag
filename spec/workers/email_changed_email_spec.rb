@@ -22,6 +22,13 @@ describe Workers::EmailChangedEmail do
     let!(:user) { FactoryBot.create :user }
     let(:job)   {{ 'user_id' => user.id, 'old_email' => 'before@example.com' }}
 
+    it "keeps the old address out of the log" do
+      log = capture_log { worker.perform(job) }
+
+      expect(log).to include("received")
+      expect(log).not_to include("before@example.com")
+    end
+
     it "mails the old address and logs 'complete'" do
       expect(worker).to receive(:log).with("received", {job: job})
       expect(worker).to receive(:log).with("complete")

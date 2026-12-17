@@ -3,10 +3,9 @@
 # Runs the block with the Rails and Action Controller loggers writing to a string, and returns it.
 module LogCapture
   def capture_log
-    io = StringIO.new
-    capture = ActiveSupport::Logger.new(io)
     originals = [Rails.logger, ActionController::Base.logger]
-    Rails.logger = ActionController::Base.logger = capture
+    io = StringIO.new
+    Rails.logger = ActionController::Base.logger = ActiveSupport::Logger.new(io)
     yield
     io.string
   ensure
@@ -15,5 +14,5 @@ module LogCapture
 end
 
 RSpec.configure do |config|
-  config.include LogCapture, type: :request
+  config.include LogCapture
 end
