@@ -1,9 +1,11 @@
+import { lazy, Suspense } from 'react';
 import {
   createBrowserRouter,
   Outlet,
   type RouteObject,
 } from 'react-router-dom';
 import { NotFound } from '@/components/ui/not-found';
+import { QueryLoading } from '@/components/ui/query-state';
 import { StaffLayout } from '@/components/layouts/staff-layout';
 import { RegisterLayout } from '@/components/layouts/register-layout';
 import { AccountRoute } from '@/app/routes/account';
@@ -30,6 +32,8 @@ import { RequireAuth } from '@/features/auth/components/require-auth';
 import { RequireStaff } from '@/features/staff/components/require-staff';
 import { rolesFor } from '@/features/staff/nav';
 import { StaffIndexRedirect } from '@/features/staff/components/staff-index-redirect';
+
+const CartographerShellRoute = lazy(() => import('@/features/staff-cartographer/routes/cartographer-shell-route'));
 
 export const BASENAME = '/register';
 
@@ -105,8 +109,17 @@ export const routes: RouteObject[] = [
               { path: 'races/:raceId/requirements/:requirementId', element: <StaffFeeRoute /> },
             ],
           },
-          { path: 'users', element: <StaffUsersRoute /> },
-          { path: 'users/:userId', element: <StaffUserRoute /> },
+          {
+            element: (
+              <RequireStaff roles={rolesFor('/staff/users')}>
+                <Outlet />
+              </RequireStaff>
+            ),
+            children: [
+              { path: 'users', element: <StaffUsersRoute /> },
+              { path: 'users/:userId', element: <StaffUserRoute /> },
+            ],
+          },
           {
             element: (
               <RequireStaff roles={rolesFor('/staff/emails')}>
@@ -115,7 +128,39 @@ export const routes: RouteObject[] = [
             ),
             children: [{ path: 'emails', element: <StaffEmailsRoute /> }],
           },
-          { path: 'payments', element: <StaffPaymentsRoute /> },
+          {
+            element: (
+              <RequireStaff roles={rolesFor('/staff/payments')}>
+                <Outlet />
+              </RequireStaff>
+            ),
+            children: [{ path: 'payments', element: <StaffPaymentsRoute /> }],
+          },
+          {
+            element: (
+              <RequireStaff roles={rolesFor('/staff/cartographer')}>
+                <Outlet />
+              </RequireStaff>
+            ),
+            children: [
+              {
+                path: 'cartographer',
+                element: (
+                  <Suspense fallback={<QueryLoading />}>
+                    <CartographerShellRoute />
+                  </Suspense>
+                ),
+              },
+              {
+                path: 'cartographer/*',
+                element: (
+                  <Suspense fallback={<QueryLoading />}>
+                    <CartographerShellRoute />
+                  </Suspense>
+                ),
+              },
+            ],
+          },
           { path: '*', element: <NotFound /> },
         ],
       },

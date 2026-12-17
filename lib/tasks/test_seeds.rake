@@ -30,6 +30,7 @@
 #   rails test_seeds:legacy_redirects         (an owner with a one-racer team in an open race, a user with a fresh reset token and an admin; old racer and staff URLs)
 #   rails test_seeds:bonus_pass               (an operator; a full open race and a closed race (inside final edits), one mock fee each; a latecomer with no team; a racer with an empty team in the closed race)
 #   rails test_seeds:admin_delete_teams       (an admin and an operator; a race with an unpaid, a finalized and a paid team, and a race of three deletable teams (unpaid, refunded, refunded and reopened))
+#   rails test_seeds:staff_cartographer_access (a cartographer owning an open team, an operator and an admin)
 #   rails test_seeds:cleanup                   (clean up all test data)
 #
 # All tasks abort in production unless ALLOW_TEST_SEEDS_IN_PRODUCTION=true.
@@ -1669,6 +1670,53 @@ namespace :test_seeds do
       b_team_names: [b_unpaid.name, b_refunded.name, reopened.name]
     )
     puts "✅ Seeded #{race_a.name} (ID: #{race_a.id}) and #{race_b.name} (ID: #{race_b.id})"
+  end
+
+  desc "A cartographer owning an open team, an operator and an admin (staff cartographer RBAC)"
+  task staff_cartographer_access: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "json"
+    require "securerandom"
+
+    puts "🌱 Seeding staff cartographer access test..."
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+    short = unique_id[0..7]
+
+    make_user = lambda do |label, roles|
+      FactoryBot.create(:user,
+        first_name: label.capitalize,
+        last_name: "Carto#{short}",
+        email: "cartographer-access-#{label}-#{unique_id}@example.com",
+        password: "password123",
+        password_confirmation: "password123",
+        roles: roles)
+    end
+
+    cartographer = make_user.call("cartographer", [:cartographer])
+    operator = make_user.call("operator", [:operator])
+    admin = make_user.call("admin", [:admin])
+
+    race = FactoryBot.create(:race, name: "Race Cartographer Access #{short}",
+      race_datetime: 5.years.from_now,
+      registration_open: 3.weeks.ago,
+      registration_close: 4.years.from_now,
+      final_edits_close: 4.years.from_now + 1.week,
+      max_teams: 20, people_per_team: 2)
+    fee = MockPaymentRequirement.create!(name: "Cart Deposit", race: race)
+    Tier.create!(requirement: fee, price: 5000, begin_at: 4.weeks.ago)
+    team = FactoryBot.create(:team, name: "Test Team Cartographer #{short}", race: race, user: cartographer)
+
+    write_test_credentials(unique_id,
+      cartographer_id: cartographer.id,
+      cartographer_email: cartographer.email,
+      operator_email: operator.email,
+      admin_email: admin.email,
+      password: "password123",
+      team_id: team.id,
+      team_name: team.name,
+      race_name: race.name
+    )
+    puts "✅ Seeded #{team.name} (ID: #{team.id}) for #{cartographer.email}"
   end
 
   desc "Clean up all test data"

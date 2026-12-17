@@ -6,13 +6,14 @@ import { t } from '@/locales/en';
 import type { StaffUser } from '../api/types';
 import { useUpdateStaffUser } from '../api/use-staff-users';
 
-const ROLES = ['admin', 'operator', 'refunder'] as const;
+const ROLES = ['admin', 'operator', 'refunder', 'cartographer'] as const;
 type Role = (typeof ROLES)[number];
 
 const LABELS = {
   admin: 'staff.users.role.admin',
   operator: 'staff.users.role.operator',
   refunder: 'staff.users.role.refunder',
+  cartographer: 'staff.users.role.cartographer',
 } as const;
 
 const FIELD_LABELS: Record<string, Parameters<typeof t>[0]> = {
