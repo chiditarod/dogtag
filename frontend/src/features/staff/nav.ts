@@ -8,6 +8,7 @@ export const STAFF_NAV: StaffNavItem[] = [
   { to: '/staff/users', labelKey: 'staff.nav.users', roles: ['admin', 'operator', 'refunder'] },
   { to: '/staff/emails', labelKey: 'staff.nav.emails', roles: ['admin', 'operator'] },
   { to: '/staff/payments', labelKey: 'staff.nav.payments', roles: ['admin', 'operator', 'refunder'] },
+  { to: '/staff/cartographer', labelKey: 'staff.nav.cartographer', roles: ['admin', 'cartographer'] },
 ];
 
 /** Items a user with these roles may see. The server stays the real gate. */
@@ -23,7 +24,10 @@ export function rolesFor(to: string): string[] {
 const RACES_PATH = '/staff/races';
 const PAYMENTS_PATH = '/staff/payments';
 
-/** Where `/staff` lands: Races for those who see it, else Payments (so a refunder is not sent to Users). */
+/** Where `/staff` lands: Races, else Payments, else the first nav item the user can open. */
 export function staffLandingPath(roles: string[]): string {
-  return staffNavItems(roles).some((item) => item.to === RACES_PATH) ? RACES_PATH : PAYMENTS_PATH;
+  const items = staffNavItems(roles);
+  if (items.some((item) => item.to === RACES_PATH)) return RACES_PATH;
+  if (items.some((item) => item.to === PAYMENTS_PATH)) return PAYMENTS_PATH;
+  return items[0]?.to ?? PAYMENTS_PATH;
 }

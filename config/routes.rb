@@ -91,6 +91,9 @@ Rails.application.routes.draw do
           # `retry` is a Ruby keyword, so the action is retry_failed.
           post :retry, on: :member, action: :retry_failed
         end
+        namespace :cartographer do
+          resource :status, only: [:show], controller: "status"
+        end
       end
       match "*path", to: "base#route_not_found", via: :all
     end

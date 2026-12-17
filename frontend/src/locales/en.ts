@@ -31,6 +31,7 @@ export const en = {
   'staff.nav.users': 'Users',
   'staff.nav.emails': 'Emails',
   'staff.nav.payments': 'Payments',
+  'staff.nav.cartographer': 'Cartographer',
   'staff.races.heading': 'Races',
   'staff.races.new': 'New race',
   'staff.races.list': 'Races',
@@ -218,6 +219,7 @@ export const en = {
   'staff.users.role.admin': 'Admin',
   'staff.users.role.operator': 'Operator',
   'staff.users.role.refunder': 'Refunder',
+  'staff.users.role.cartographer': 'Cartographer',
   'staff.users.count_one': '{n} user',
   'staff.users.count_other': '{n} users',
   'staff.users.empty': 'No users match this search.',
@@ -244,7 +246,7 @@ export const en = {
     'Admins only; operators and refunders see these as text. No password needed here.',
   'staff.users.rolesHeading': 'Roles',
   'staff.users.rolesHelp':
-    'Admin: everything. Operator: races, fees, team edits, exports, emails. Refunder: users, teams and refunds.',
+    'Admin: everything. Operator: races, fees, team edits, exports, emails. Refunder: users, teams and refunds. Cartographer: route planning and team route assignments.',
   'staff.users.selfAdmin': "You can't remove your own Admin role.",
   'staff.users.saveRoles': 'Save roles',
   'staff.users.fixDetailsFirst': "Fix this user's details first: {problems}",
@@ -415,6 +417,8 @@ export const en = {
   'staff.payments.capReached': 'Batch limit is {limit}. Refund these first.',
   'staff.notAllowed.heading': 'Not allowed',
   'staff.notAllowed.body': 'Your account does not have access to the staff pages.',
+  'staff.cartographer.heading': 'Cartographer',
+  'staff.cartographer.placeholder': 'Route planning and team route assignments will live here.',
   'feedback.open': 'Report a problem',
   'feedback.title': 'Report a problem or share feedback',
   'feedback.intro':

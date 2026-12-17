@@ -22,10 +22,26 @@ describe('UserMenu', () => {
     first.unmount();
 
     asUser(['refunder']);
-    renderApp('/');
+    const refunder = renderApp('/');
     expect(await screen.findByRole('link', { name: t('layout.staff') })).toHaveAttribute(
       'href',
       '/register/staff/payments',
+    );
+    refunder.unmount();
+
+    asUser(['cartographer']);
+    const cartographer = renderApp('/');
+    expect(await screen.findByRole('link', { name: t('layout.staff') })).toHaveAttribute(
+      'href',
+      '/register/staff/cartographer',
+    );
+    cartographer.unmount();
+
+    asUser(['operator']);
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: t('layout.staff') })).toHaveAttribute(
+      'href',
+      '/register/staff/races',
     );
   });
 
