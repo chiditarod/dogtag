@@ -8,12 +8,16 @@ import { QueryError, QueryLoading } from '@/components/ui/query-state';
 import { ApiError } from '@/lib/api-client';
 import { t } from '@/locales/en';
 import {
+  isJobActive,
+  useCartographerJob,
+  useCreateExport,
   useDeleteRoute,
   useRoute,
   useRoutePlan,
   useUpdateRoute,
 } from '../api/cartographer-api';
 import { InlineTextEditor } from './inline-text-editor';
+import { JobProgress } from './job-progress';
 import { LegDistanceStrip } from './leg-distance-strip';
 import { RouteMap } from './route-map';
 
@@ -28,9 +32,17 @@ export function RouteDetailPage() {
   const routeQuery = useRoute(parsedPlanId, parsedRouteId);
   const updateRoute = useUpdateRoute(parsedPlanId);
   const deleteRoute = useDeleteRoute(parsedPlanId);
+  const createExport = useCreateExport(parsedPlanId);
 
+  const [pdfJobId, setPdfJobId] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const pdfJobQuery = useCartographerJob(pdfJobId);
+  const pdfJob = pdfJobQuery.data;
+  const pdfExportId =
+    pdfJob?.status === 'completed' && typeof pdfJob.metadata?.export_id === 'number'
+      ? pdfJob.metadata.export_id
+      : null;
 
   if (planQuery.isLoading || routeQuery.isLoading) return <QueryLoading />;
   if (planQuery.isError || !planQuery.data || routeQuery.isError || !routeQuery.data) {
@@ -61,6 +73,20 @@ export function RouteDetailPage() {
     }
   };
 
+  const handleDownloadPdf = async () => {
+    setActionError(null);
+    try {
+      const created = await createExport.mutateAsync({
+        export_type: 'route_pdf',
+        route_ids: [route.id],
+      });
+      setPdfJobId(created.id);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.message : t('staff.cartographer.exports.error'),
+      );
+    }
+  };
   const handleDelete = async () => {
     setActionError(null);
     try {
@@ -106,6 +132,14 @@ export function RouteDetailPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            loading={createExport.isPending}
+            disabled={pdfJob ? isJobActive(pdfJob.status) : false}
+            onClick={() => void handleDownloadPdf()}
+          >
+            {t('staff.cartographer.exports.downloadPdf')}
+          </Button>
           <a
             href={`/api/v1/staff/cartographer/route_plans/${plan.id}/routes/export_csv?ids=${route.id}`}
             className="inline-flex min-h-11 items-center justify-center rounded-md border border-flag bg-card px-4 py-2 font-sans text-sm font-semibold text-navy transition-colors hover:bg-page focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
@@ -117,6 +151,16 @@ export function RouteDetailPage() {
           </Button>
         </div>
       </div>
+
+      <JobProgress job={pdfJob} isStarting={createExport.isPending} />
+      {pdfExportId && (
+        <a
+          href={`/api/v1/staff/cartographer/exports/${pdfExportId}/download`}
+          className="inline-block text-sm font-semibold text-link hover:underline"
+        >
+          {t('staff.cartographer.exports.downloadReady', { filename: `route-${route.id}.pdf` })}
+        </a>
+      )}
 
       {actionError && (
         <p role="alert" className="text-sm text-starText">

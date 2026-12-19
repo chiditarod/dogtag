@@ -259,3 +259,18 @@ export interface CartographerTeamAssignmentsResponse {
   teams: CartographerBoardTeam[];
   routes: CartographerBoardRoute[];
 }
+
+export type CartographerExportType = 'route_pdf' | 'timecard_pdf' | 'checkin_card_pdf';
+
+export interface CartographerExport {
+  id: number;
+  route_plan_id: number;
+  job_id: number | null;
+  export_type: CartographerExportType;
+  filename: string;
+  content_type: string;
+  byte_size: number;
+  download_url: string;
+  expires_at: string | null;
+  created_at: string | null;
+}

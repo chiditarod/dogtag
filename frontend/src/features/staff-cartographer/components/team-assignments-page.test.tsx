@@ -64,6 +64,9 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     server.use(
       http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
       http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
       http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', ({ request }) => {
         const inc = new URL(request.url).searchParams.get('include_unfinalized') === 'true';
         return HttpResponse.json(buildBoard(inc));
@@ -167,6 +170,9 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     server.use(
       http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
       http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
       http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', () =>
         HttpResponse.json(
           makeTeamAssignmentsResponse({
@@ -333,6 +339,9 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     server.use(
       http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
       http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
       http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', () =>
         HttpResponse.json(
           makeTeamAssignmentsResponse({

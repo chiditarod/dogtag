@@ -17,6 +17,7 @@ import {
 } from '../api/cartographer-api';
 import { buildLocationColorMap } from '../utils/location-badges';
 import { CreateRouteModal } from './create-route-modal';
+import { ExportsCard } from './exports-card';
 import { OperationPanel } from './operation-panel';
 import { RoutePlanLogoCard } from './route-plan-logo-card';
 import { RoutesList } from './routes-list';
@@ -215,6 +216,8 @@ export function RoutePlanDetailPage() {
         <OperationPanel plan={plan} generatedRouteCount={generatedRouteCount} />
         <RoutePlanLogoCard plan={plan} />
       </div>
+
+      <ExportsCard planId={plan.id} />
 
       <div className="lg:sticky lg:top-0 lg:z-20 bg-page/95 py-1 backdrop-blur-sm">
         <SelectionFrequencyMatrix

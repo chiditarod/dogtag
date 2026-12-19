@@ -43,6 +43,9 @@ describe('Cartographer Routes workspace and Help page', () => {
       http.get('/api/v1/staff/cartographer/route_plans/10/routes', () =>
         HttpResponse.json({ routes }),
       ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
       http.get('/api/v1/staff/cartographer/legs', () =>
         HttpResponse.json({
           count: 2,
@@ -164,12 +167,39 @@ describe('Cartographer Routes workspace and Help page', () => {
     const createObjectURL = vi.fn(() => 'blob:route-csv');
     const revokeObjectURL = vi.fn();
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    let exportAttempt = 0;
 
     server.use(
       http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
       http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
       http.get('/api/v1/staff/cartographer/route_plans/10/routes/50', () => HttpResponse.json(route)),
       http.get('/api/v1/staff/cartographer/route_plans/10/routes', () => HttpResponse.json({ routes: [] })),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () => HttpResponse.json({ exports: [] })),
+      http.post('/api/v1/staff/cartographer/route_plans/10/exports', () => {
+        exportAttempt += 1;
+        if (exportAttempt === 1) {
+          return HttpResponse.json({ error: 'PDF failed' }, { status: 422 });
+        }
+        return HttpResponse.json(
+          makeJob({
+            id: 41,
+            status: 'completed',
+            message: 'Generated route-50.pdf',
+            metadata: { export_id: 31, filename: 'route-50.pdf' },
+          }),
+          { status: 202 },
+        );
+      }),
+      http.get('/api/v1/staff/cartographer/jobs/41', () =>
+        HttpResponse.json(
+          makeJob({
+            id: 41,
+            status: 'completed',
+            message: 'Generated route-50.pdf',
+            metadata: { export_id: 31, filename: 'route-50.pdf' },
+          }),
+        ),
+      ),
       http.patch('/api/v1/staff/cartographer/route_plans/10/routes/50', async ({ request }) => {
         const body = (await request.json()) as { route: { name?: string | null; notes?: string | null } };
         route = { ...route, ...body.route };
@@ -198,6 +228,15 @@ describe('Cartographer Routes workspace and Help page', () => {
     expect(mapImg.getAttribute('src')).not.toContain('zoom=');
     fireEvent.error(mapImg);
     expect(await screen.findByRole('alert')).toHaveTextContent('Map preview could not be loaded.');
+
+    // Download PDF handles 422 error then completed export link.
+    await userEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
+    expect(await screen.findByText('PDF failed')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
+    expect(await screen.findByRole('link', { name: 'Download route-50.pdf' })).toHaveAttribute(
+      'href',
+      '/api/v1/staff/cartographer/exports/31/download',
+    );
 
     // CSV download links directly to the server export endpoint.
     expect(screen.getByRole('link', { name: 'Download CSV' })).toHaveAttribute(
@@ -234,6 +273,9 @@ describe('Cartographer Routes workspace and Help page', () => {
       http.get('/api/v1/staff/cartographer/route_plans/20', () => HttpResponse.json(loopPlan)),
       http.get('/api/v1/staff/cartographer/route_plans/20/routes', () =>
         HttpResponse.json({ routes: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/20/exports', () =>
+        HttpResponse.json({ exports: [] }),
       ),
       http.get('/api/v1/staff/cartographer/legs', () => HttpResponse.json({ count: 0, legs: [] })),
       http.get('/api/v1/staff/cartographer/route_plans/20/routes/99', () =>

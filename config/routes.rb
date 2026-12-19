@@ -104,6 +104,7 @@ Rails.application.routes.draw do
           resources :locations, only: [:index, :show, :create, :update, :destroy]
           resources :legs, only: [:index, :destroy]
           resources :jobs, only: [:index, :show]
+          get "exports/:id/download", to: "exports#download", constraints: { id: /\d+/ }
           namespace :operations do
             post :geocode
             post :generate_legs
@@ -139,6 +140,7 @@ Rails.application.routes.draw do
             end
             put "team_assignments/:team_id", to: "team_assignments#upsert", constraints: { team_id: /\d+/ }
             delete "team_assignments/:team_id", to: "team_assignments#destroy", constraints: { team_id: /\d+/ }
+            resources :exports, only: [:index, :create], controller: "exports"
           end
         end
       end

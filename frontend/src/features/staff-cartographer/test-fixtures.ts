@@ -1,6 +1,7 @@
 import type {
   CartographerBoardRoute,
   CartographerBoardTeam,
+  CartographerExport,
   CartographerJob,
   CartographerLeg,
   CartographerLocation,
@@ -267,6 +268,22 @@ export function makeTeamAssignmentsResponse(
     filter_fields: [],
     teams: [makeBoardTeam({ id: 1, name: 'Alpha Dogs' }), makeBoardTeam({ id: 2, name: 'Beta Pack', assigned_team_number: 11, display_number: 11 })],
     routes: [makeBoardRoute({ id: 50, name: 'North Loop' }), makeBoardRoute({ id: 51, name: 'South Loop' })],
+    ...overrides,
+  };
+}
+
+export function makeExport(overrides: Partial<CartographerExport> = {}): CartographerExport {
+  return {
+    id: 21,
+    route_plan_id: 10,
+    job_id: 7,
+    export_type: 'route_pdf',
+    filename: 'route-plan-10-routes.pdf',
+    content_type: 'application/pdf',
+    byte_size: 4096,
+    download_url: '/api/v1/staff/cartographer/exports/21/download',
+    expires_at: '2026-12-20T00:00:00Z',
+    created_at: '2026-12-19T20:00:00Z',
     ...overrides,
   };
 }
