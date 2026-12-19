@@ -91,6 +91,8 @@ class Api::V1::Staff::RacesController < Api::V1::Staff::BaseController
     Race.preload_registration_data([@race])
     @team_counts = team_counts([@race])
     @racer_emails = Person.where(team_id: @race.finalized_teams.select(:id)).distinct.order(:email).pluck(:email)
+    @print_logo_updated_at = Cartographer::RaceLogo.where(race_id: @race.id).pick(:updated_at)
+    @has_print_logo = !@print_logo_updated_at.nil?
   end
 
   def render_saved(status)

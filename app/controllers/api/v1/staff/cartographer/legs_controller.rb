@@ -9,16 +9,17 @@ module Api
           MAX_LIMIT = 500
 
           def index
-            scope = if params[:route_plan_id].present?
-                      plan = ::Cartographer::RoutePlan.find(params[:route_plan_id])
-                      ::Cartographer::Leg.valid_for_route_plan(plan)
-                    else
-                      ::Cartographer::Leg.all
-                    end
-
-            limit = (Integer(params[:limit].to_s, 10, exception: false) || DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
-            @total_count = scope.count
-            @legs = scope.includes(:start, :finish).order(:id).limit(limit).to_a
+            if params[:route_plan_id].present?
+              plan = ::Cartographer::RoutePlan.find(params[:route_plan_id])
+              scope = ::Cartographer::Leg.valid_for_route_plan(plan)
+              @total_count = scope.count
+              @legs = scope.includes(:start, :finish).order(:id).to_a
+            else
+              scope = ::Cartographer::Leg.all
+              limit = (Integer(params[:limit].to_s, 10, exception: false) || DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
+              @total_count = scope.count
+              @legs = scope.includes(:start, :finish).order(:id).limit(limit).to_a
+            end
           end
 
           def destroy
