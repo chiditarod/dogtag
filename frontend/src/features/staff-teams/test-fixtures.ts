@@ -24,6 +24,8 @@ export function buildStaffTeam(
     race_id: 1,
     finalized: false,
     team_number: null,
+    bib_number: null,
+    route_name: null,
     new_team: null,
     new_team_overridden: false,
     new_team_setting: 'auto',

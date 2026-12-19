@@ -89,6 +89,8 @@ describe('StaffTeamPanel', () => {
     // One badge on the laptop heading and one on the phone toggle; CSS shows one of them.
     expect(card.getAllByText(t('staff.team.badge'))).toHaveLength(2);
     expect(card.getByText(t('staff.team.teamNumberNone'))).toBeInTheDocument();
+    expect(card.getByText(t('staff.team.bibNone'))).toBeInTheDocument();
+    expect(card.getByText(t('staff.team.routeNone'))).toBeInTheDocument();
     expect(card.getByLabelText(t('staff.team.newTeam'))).toBeInTheDocument();
     expect(card.getByText('Yes', { selector: 'dd' })).toBeInTheDocument();
     expect(card.getByText('Secret Gentlemen, The; Mush Hour')).toBeInTheDocument();
@@ -121,6 +123,13 @@ describe('StaffTeamPanel', () => {
       'href',
       '/register/races/1/registrations',
     );
+  });
+
+  it('shows read-only bib number and assigned route when present', () => {
+    renderPanel({ staffTeam: operatorTeam({ bib_number: 42, route_name: 'North Loop' }) });
+    const card = within(screen.getByRole('region', { name: t('staff.team.heading') }));
+    expect(card.getByText('42')).toBeInTheDocument();
+    expect(card.getByText('North Loop')).toBeInTheDocument();
   });
 
   it('links to the account holder when they have Super Bonus Passes for the race', () => {

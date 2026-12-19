@@ -57,6 +57,12 @@ function Details({ team, staffTeam }: { team: Team; staffTeam: StaffTeam }) {
         <Row label={t('staff.team.teamNumber')}>
           {staffTeam.team_number ?? t('staff.team.teamNumberNone')}
         </Row>
+        <Row label={t('staff.team.bibNumber')}>
+          {staffTeam.bib_number ?? t('staff.team.bibNone')}
+        </Row>
+        <Row label={t('staff.team.assignedRoute')}>
+          {staffTeam.route_name ?? t('staff.team.routeNone')}
+        </Row>
         <Row label={t('staff.team.newTeam')} wide={can.set_new_team}>
           {can.set_new_team ? <NewTeamSelect staffTeam={staffTeam} /> : newTeamLabel(staffTeam)}
         </Row>

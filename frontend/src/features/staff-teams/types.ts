@@ -40,6 +40,8 @@ export interface StaffTeam {
   race_id: number;
   finalized: boolean;
   team_number: number | null;
+  bib_number: number | null;
+  route_name: string | null;
   new_team: boolean | null;
   new_team_overridden: boolean;
   new_team_setting: NewTeamSetting;

@@ -1854,6 +1854,129 @@ namespace :test_seeds do
     puts "✅ Seeded cartographer plans for #{cartographer.email}"
   end
 
+  desc "Cartographer user, admin user, race, active plan with 2 selected routes, and 4 teams (3 finalized, 1 unfinalized)"
+  task staff_cartographer_teams: [:guard, :environment] do
+    require "factory_bot_rails"
+    require "securerandom"
+
+    unique_id = ENV["TEST_UNIQUE_ID"] || SecureRandom.uuid
+    short = unique_id[0..7]
+
+    cartographer = FactoryBot.create(:user,
+      first_name: "Casey",
+      last_name: "Teams",
+      email: "cartographer-teams-#{unique_id}@example.com",
+      password: "password123",
+      password_confirmation: "password123",
+      roles: [:cartographer]
+    )
+
+    admin = FactoryBot.create(:user,
+      first_name: "Ada",
+      last_name: "Admin",
+      email: "cartographer-teams-admin-#{unique_id}@example.com",
+      password: "password123",
+      password_confirmation: "password123",
+      roles: [:admin]
+    )
+
+    race = FactoryBot.create(:race,
+      name: "Race Cartographer Teams #{short}",
+      registration_open: 2.days.ago,
+      registration_close: 4.years.from_now,
+      final_edits_close: 4.years.from_now + 1.week,
+      race_datetime: 4.years.from_now + 2.weeks,
+      max_teams: 50,
+      people_per_team: 5
+    )
+
+    locs = [
+      ["Test Location Team Start #{short}", 41.8863, -87.6668],
+      ["Test Location Team Stop A #{short}", 41.8963, -87.6668],
+      ["Test Location Team Stop B #{short}", 41.9063, -87.6768],
+      ["Test Location Team Finish #{short}", 41.9163, -87.6868]
+    ].map do |name, lat, lng|
+      Cartographer::Location.create!(
+        name: name,
+        street_address: "100 N Ashland Ave",
+        city: "Chicago",
+        state: "IL",
+        zip: "60607",
+        country: "USA",
+        lat: lat,
+        lng: lng,
+        max_capacity: 100,
+        ideal_capacity: 50
+      )
+    end
+
+    legs = {}
+    locs.combination(2).each do |a, b|
+      legs[[a.id, b.id]] = Cartographer::Leg.create!(start: a, finish: b, distance: 1609.34)
+      legs[[b.id, a.id]] = Cartographer::Leg.find_by!(start: b, finish: a)
+    end
+
+    plan = Cartographer::RoutePlan.create!(
+      race: race,
+      name: "Board Plan #{short}",
+      active: true,
+      num_stops: 1,
+      min_total_distance: 1.0,
+      max_total_distance: 5.0,
+      min_leg_distance: 0.5,
+      max_leg_distance: 2.0,
+      start: locs[0],
+      finish: locs[3],
+      distance_unit: :mi
+    )
+    plan.locations = locs
+
+    route_a = Cartographer::Route.new(route_plan: plan, name: "North Loop #{short}", selected: true)
+    route_a.legs_routes.build(leg: legs[[locs[0].id, locs[1].id]], position: 1)
+    route_a.legs_routes.build(leg: legs[[locs[1].id, locs[3].id]], position: 2)
+    route_a.save!
+
+    route_b = Cartographer::Route.new(route_plan: plan, name: "South Loop #{short}", selected: true)
+    route_b.legs_routes.build(leg: legs[[locs[0].id, locs[2].id]], position: 1)
+    route_b.legs_routes.build(leg: legs[[locs[2].id, locs[3].id]], position: 2)
+    route_b.save!
+
+    owner = FactoryBot.create(:user,
+      first_name: "Olivia",
+      last_name: "Owner",
+      email: "cartographer-teams-owner-#{unique_id}@example.com",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+
+    team_a = FactoryBot.create(:team, race: race, user: owner, name: "Test Team Board Alpha #{short}",
+                                      finalized: true, assigned_team_number: 1)
+    team_b = FactoryBot.create(:team, race: race, user: owner, name: "Test Team Board Beta #{short}",
+                                      finalized: true, assigned_team_number: 2)
+    team_c = FactoryBot.create(:team, race: race, user: owner, name: "Test Team Board Gamma #{short}",
+                                      finalized: true, assigned_team_number: 3)
+    FactoryBot.create(:team, race: race, user: owner, name: "Test Team Board Pending #{short}", finalized: nil)
+
+    write_test_credentials(unique_id,
+      cartographer_email: cartographer.email,
+      admin_email: admin.email,
+      password: "password123",
+      race_id: race.id,
+      plan_id: plan.id,
+      plan_name: plan.name,
+      route_a_id: route_a.id,
+      route_a_name: route_a.name,
+      route_b_id: route_b.id,
+      route_b_name: route_b.name,
+      team_a_id: team_a.id,
+      team_a_name: team_a.name,
+      team_b_name: team_b.name,
+      team_c_name: team_c.name,
+      short_id: short
+    )
+    puts "✅ Seeded cartographer team board for #{cartographer.email}"
+  end
+
   desc "Clean up all test data"
   task cleanup: [:guard, :environment] do
     puts "🧹 Cleaning up test data..."

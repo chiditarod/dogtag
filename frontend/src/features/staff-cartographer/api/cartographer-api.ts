@@ -15,6 +15,7 @@ import type {
   CartographerRoutePlanInput,
   CartographerRouteSummary,
   CartographerStats,
+  CartographerTeamAssignmentsResponse,
   GeocodeResult,
 } from '../types';
 
@@ -32,6 +33,10 @@ export const cartographerKeys = {
   routes: (planId: number) => [...cartographerKeys.routePlan(planId), 'routes'] as const,
   route: (planId: number, routeId: number) =>
     [...cartographerKeys.routes(planId), routeId] as const,
+  teamAssignments: (planId: number, includeUnfinalized?: boolean) =>
+    includeUnfinalized === undefined
+      ? ([...cartographerKeys.routePlan(planId), 'teamAssignments'] as const)
+      : ([...cartographerKeys.routePlan(planId), 'teamAssignments', { includeUnfinalized }] as const),
   legs: (planId?: number) =>
     planId
       ? ([...cartographerKeys.all, 'legs', planId] as const)
@@ -536,6 +541,108 @@ export function useAutoSelectRoutes(planId: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+    },
+  });
+}
+
+export function useTeamAssignments(planId: number, includeUnfinalized: boolean) {
+  return useQuery({
+    queryKey: cartographerKeys.teamAssignments(planId, includeUnfinalized),
+    queryFn: () =>
+      apiFetch<CartographerTeamAssignmentsResponse>(
+        `/staff/cartographer/route_plans/${planId}/team_assignments?include_unfinalized=${includeUnfinalized}`,
+      ),
+    enabled: Number.isFinite(planId) && planId > 0,
+  });
+}
+
+export function useAssignTeam(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ teamId, routeId }: { teamId: number; routeId: number | null }) =>
+      apiFetch(`/staff/cartographer/route_plans/${planId}/team_assignments/${teamId}`, {
+        method: 'PUT',
+        json: { route_id: routeId },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+    },
+  });
+}
+
+export function useUnassignTeam(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (teamId: number) =>
+      apiFetch<void>(`/staff/cartographer/route_plans/${planId}/team_assignments/${teamId}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+    },
+  });
+}
+
+export function useBulkAssignTeams(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      assignments,
+      replace = false,
+    }: {
+      assignments: { team_id: number; route_id: number | null }[];
+      replace?: boolean;
+    }) =>
+      apiFetch<{ updated_count: number; assigned_teams: number }>(
+        `/staff/cartographer/route_plans/${planId}/team_assignments/bulk`,
+        {
+          method: 'POST',
+          json: { assignments, replace },
+        },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+    },
+  });
+}
+
+export function useClearTeamAssignments(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ deleted_count: number }>(
+        `/staff/cartographer/route_plans/${planId}/team_assignments/clear`,
+        { method: 'DELETE' },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+    },
+  });
+}
+
+export function useUpdateTeamBib(raceId: number, _planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ teamId, bibNumber }: { teamId: number; bibNumber: string }) =>
+      apiFetch(`/staff/cartographer/races/${raceId}/teams/${teamId}/bib`, {
+        method: 'PUT',
+        json: { bib_number: bibNumber.trim() === '' ? null : bibNumber.trim() },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.all });
+    },
+  });
+}
+
+export function useClearRaceBibs(raceId: number, _planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ cleared_count: number }>(`/staff/cartographer/races/${raceId}/bibs`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.all });
     },
   });
 }

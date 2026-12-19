@@ -154,6 +154,9 @@ export function RoutePlanDetailPage() {
               {t('staff.cartographer.plans.activate')}
             </Button>
           )}
+          <ButtonLink to={`/staff/cartographer/plans/${plan.id}/teams`} variant="secondary">
+            {t('staff.cartographer.teams.openBoard')}
+          </ButtonLink>
           <ButtonLink to={`/staff/cartographer/plans/${plan.id}/edit`} variant="secondary">
             {t('staff.cartographer.plans.edit')}
           </ButtonLink>
