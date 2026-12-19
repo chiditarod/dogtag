@@ -3,27 +3,27 @@
 require "spec_helper"
 
 describe "API v1 staff cartographer access", type: :request do
-  describe "GET /api/v1/staff/cartographer/status" do
+  describe "GET /api/v1/staff/cartographer/stats" do
     it "returns 401 when logged out" do
-      get "/api/v1/staff/cartographer/status"
+      get "/api/v1/staff/cartographer/stats"
       expect(response).to have_http_status(:unauthorized)
     end
 
     %i[user refunder_user operator_user].each do |factory|
       it "returns 403 for #{factory}" do
         api_login(FactoryBot.create(factory))
-        get "/api/v1/staff/cartographer/status"
+        get "/api/v1/staff/cartographer/stats"
         expect(response).to have_http_status(:forbidden)
-        expect(json["ok"]).to be_nil
+        expect(json["locations"]).to be_nil
       end
     end
 
     %i[cartographer_user admin_user].each do |factory|
       it "returns 200 for #{factory}" do
         api_login(FactoryBot.create(factory))
-        get "/api/v1/staff/cartographer/status"
+        get "/api/v1/staff/cartographer/stats"
         expect(response).to have_http_status(:ok)
-        expect(json).to eq("ok" => true)
+        expect(json).to include("locations")
       end
     end
   end

@@ -6,4 +6,5 @@ import { raceProgress } from '@/features/staff-races/test-fixtures';
 // asks for the registration pace, so every test that renders it gets a quiet default.
 export const server = setupServer(
   http.get('/api/v1/staff/races/:id/progress', () => HttpResponse.json({ progress: raceProgress() })),
+  http.get('/api/v1/staff/cartographer/jobs', () => HttpResponse.json({ jobs: [] })),
 );

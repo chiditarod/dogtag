@@ -144,14 +144,6 @@ export const routes: RouteObject[] = [
             ),
             children: [
               {
-                path: 'cartographer',
-                element: (
-                  <Suspense fallback={<QueryLoading />}>
-                    <CartographerShellRoute />
-                  </Suspense>
-                ),
-              },
-              {
                 path: 'cartographer/*',
                 element: (
                   <Suspense fallback={<QueryLoading />}>
