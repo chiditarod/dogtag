@@ -7,3 +7,8 @@ registration_reminders:
   cron: "0 9 * * * America/Chicago" # 9am Chicago time, follows DST
   class: "Workers::RegistrationReminders"
   queue: default
+
+cartographer_prune_exports:
+  cron: "17 * * * *"
+  class: "Workers::Cartographer::PruneExports"
+  queue: cartographer

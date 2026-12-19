@@ -10,9 +10,173 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_15_033118) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_21_190000) do
   # These are extensions that must be enabled in order to support this database
-  enable_extension "plpgsql"
+  enable_extension "pg_catalog.plpgsql"
+
+  create_table "cartographer_exports", force: :cascade do |t|
+    t.bigint "route_plan_id", null: false
+    t.bigint "job_id"
+    t.bigint "user_id"
+    t.text "export_type", null: false
+    t.text "filename", null: false
+    t.text "content_type", null: false
+    t.integer "byte_size", null: false
+    t.binary "data", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_cartographer_exports_on_expires_at"
+    t.index ["job_id"], name: "index_cartographer_exports_on_job_id"
+    t.index ["route_plan_id", "export_type", "created_at"], name: "index_cartographer_exports_on_plan_type_created"
+    t.index ["user_id"], name: "index_cartographer_exports_on_user_id"
+  end
+
+  create_table "cartographer_jobs", force: :cascade do |t|
+    t.bigint "route_plan_id"
+    t.bigint "user_id"
+    t.text "job_type", null: false
+    t.text "status", default: "pending", null: false
+    t.text "jid"
+    t.integer "progress", default: 0, null: false
+    t.integer "total", default: 0, null: false
+    t.text "message"
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["route_plan_id", "job_type", "status"], name: "index_cartographer_jobs_on_plan_type_status"
+    t.index ["user_id"], name: "index_cartographer_jobs_on_user_id"
+  end
+
+  create_table "cartographer_legs", force: :cascade do |t|
+    t.float "distance", null: false
+    t.bigint "start_id", null: false
+    t.bigint "finish_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["finish_id"], name: "index_cartographer_legs_on_finish_id"
+    t.index ["start_id", "finish_id"], name: "index_cartographer_legs_on_start_id_and_finish_id", unique: true
+    t.check_constraint "distance >= 0::double precision", name: "check_cartographer_legs_non_negative_distance"
+    t.check_constraint "start_id <> finish_id", name: "check_cartographer_legs_distinct_endpoints"
+  end
+
+  create_table "cartographer_legs_routes", force: :cascade do |t|
+    t.bigint "leg_id", null: false
+    t.bigint "route_id", null: false
+    t.integer "position", null: false
+    t.index ["leg_id"], name: "index_cartographer_legs_routes_on_leg_id"
+    t.index ["route_id", "position"], name: "index_cartographer_legs_routes_on_route_id_and_position", unique: true
+  end
+
+  create_table "cartographer_locations", force: :cascade do |t|
+    t.text "name", null: false
+    t.integer "max_capacity", null: false
+    t.integer "ideal_capacity", null: false
+    t.text "street_address"
+    t.text "city"
+    t.text "state"
+    t.text "zip"
+    t.text "country"
+    t.float "lat"
+    t.float "lng"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_cartographer_locations_on_name", unique: true
+  end
+
+  create_table "cartographer_locations_route_plans", force: :cascade do |t|
+    t.bigint "location_id", null: false
+    t.bigint "route_plan_id", null: false
+    t.index ["location_id"], name: "index_cartographer_locations_route_plans_on_location_id"
+    t.index ["route_plan_id", "location_id"], name: "index_cartographer_loc_plans_on_plan_and_loc", unique: true
+  end
+
+  create_table "cartographer_race_logos", force: :cascade do |t|
+    t.bigint "race_id", null: false
+    t.text "filename", null: false
+    t.text "content_type", null: false
+    t.integer "byte_size", null: false
+    t.binary "data", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["race_id"], name: "index_cartographer_race_logos_on_race_id", unique: true
+  end
+
+  create_table "cartographer_route_maps", force: :cascade do |t|
+    t.bigint "route_id", null: false
+    t.text "content_type", null: false
+    t.integer "byte_size", null: false
+    t.text "digest", null: false
+    t.binary "data", null: false
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["route_id"], name: "index_cartographer_route_maps_on_route_id", unique: true
+  end
+
+  create_table "cartographer_route_plan_logos", force: :cascade do |t|
+    t.bigint "route_plan_id", null: false
+    t.text "filename", null: false
+    t.text "content_type", null: false
+    t.integer "byte_size", null: false
+    t.binary "data", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["route_plan_id"], name: "index_cartographer_route_plan_logos_on_route_plan_id", unique: true
+  end
+
+  create_table "cartographer_route_plans", force: :cascade do |t|
+    t.bigint "race_id", null: false
+    t.text "name", null: false
+    t.boolean "active", default: false, null: false
+    t.integer "num_stops", null: false
+    t.float "min_total_distance", null: false
+    t.float "max_total_distance", null: false
+    t.float "min_leg_distance", null: false
+    t.float "max_leg_distance", null: false
+    t.bigint "start_id", null: false
+    t.bigint "finish_id", null: false
+    t.integer "distance_unit", default: 0, null: false
+    t.integer "extra_timecards", default: 0, null: false
+    t.text "checkin_card_content"
+    t.integer "blank_checkin_cards", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["finish_id"], name: "index_cartographer_route_plans_on_finish_id"
+    t.index ["race_id", "name"], name: "index_cartographer_route_plans_on_race_id_and_name", unique: true
+    t.index ["race_id"], name: "index_cartographer_route_plans_one_active_per_race", unique: true, where: "active"
+    t.index ["start_id"], name: "index_cartographer_route_plans_on_start_id"
+  end
+
+  create_table "cartographer_routes", force: :cascade do |t|
+    t.bigint "route_plan_id", null: false
+    t.text "name"
+    t.boolean "leg_threshold_crossed", default: false, null: false
+    t.boolean "complete", default: false, null: false
+    t.boolean "selected", default: false, null: false
+    t.boolean "custom", default: false, null: false
+    t.decimal "rarity_score", precision: 5, scale: 1
+    t.text "notes"
+    t.text "leg_sequence_fingerprint"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["route_plan_id", "leg_sequence_fingerprint"], name: "index_cartographer_routes_on_plan_and_fingerprint", unique: true, where: "(leg_sequence_fingerprint IS NOT NULL)"
+    t.index ["route_plan_id", "selected"], name: "index_cartographer_routes_on_plan_selected", where: "selected"
+    t.index ["route_plan_id"], name: "index_cartographer_routes_on_route_plan_id"
+  end
+
+  create_table "cartographer_team_assignments", force: :cascade do |t|
+    t.bigint "route_plan_id", null: false
+    t.bigint "team_id", null: false
+    t.bigint "route_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["route_id"], name: "index_cartographer_team_assignments_on_route_id"
+    t.index ["route_plan_id", "team_id"], name: "idx_on_route_plan_id_team_id_3c8e529493", unique: true
+    t.index ["team_id"], name: "index_cartographer_team_assignments_on_team_id"
+  end
 
   create_table "classy_cache_org_members", force: :cascade do |t|
     t.integer "classy_org_id"
@@ -186,12 +350,14 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_15_033118) do
     t.boolean "new_team_overridden"
     t.datetime "confirmation_seen_at"
     t.text "other_buddies"
-    t.boolean "collaborating"
     t.bigint "captain_id"
     t.boolean "captain_inferred"
+    t.boolean "collaborating"
     t.datetime "finalized_at"
+    t.integer "bib_number"
     t.index ["captain_id"], name: "index_teams_on_captain_id"
     t.index ["race_id", "assigned_team_number"], name: "index_teams_on_race_and_team_number", unique: true, where: "(assigned_team_number IS NOT NULL)"
+    t.index ["race_id", "bib_number"], name: "index_teams_on_race_id_and_bib_number", unique: true, where: "(bib_number IS NOT NULL)"
     t.index ["race_id"], name: "index_teams_on_race_id"
     t.index ["user_id"], name: "index_teams_on_user_id"
   end
@@ -229,6 +395,27 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_15_033118) do
     t.integer "classy_id"
   end
 
+  add_foreign_key "cartographer_exports", "cartographer_jobs", column: "job_id", on_delete: :nullify
+  add_foreign_key "cartographer_exports", "cartographer_route_plans", column: "route_plan_id", on_delete: :cascade
+  add_foreign_key "cartographer_exports", "users", on_delete: :nullify
+  add_foreign_key "cartographer_jobs", "cartographer_route_plans", column: "route_plan_id", on_delete: :cascade
+  add_foreign_key "cartographer_jobs", "users", on_delete: :nullify
+  add_foreign_key "cartographer_legs", "cartographer_locations", column: "finish_id", on_delete: :restrict
+  add_foreign_key "cartographer_legs", "cartographer_locations", column: "start_id", on_delete: :restrict
+  add_foreign_key "cartographer_legs_routes", "cartographer_legs", column: "leg_id", on_delete: :restrict
+  add_foreign_key "cartographer_legs_routes", "cartographer_routes", column: "route_id", on_delete: :cascade
+  add_foreign_key "cartographer_locations_route_plans", "cartographer_locations", column: "location_id", on_delete: :restrict
+  add_foreign_key "cartographer_locations_route_plans", "cartographer_route_plans", column: "route_plan_id", on_delete: :cascade
+  add_foreign_key "cartographer_race_logos", "races", on_delete: :cascade
+  add_foreign_key "cartographer_route_maps", "cartographer_routes", column: "route_id", on_delete: :cascade
+  add_foreign_key "cartographer_route_plan_logos", "cartographer_route_plans", column: "route_plan_id", on_delete: :cascade
+  add_foreign_key "cartographer_route_plans", "cartographer_locations", column: "finish_id", on_delete: :restrict
+  add_foreign_key "cartographer_route_plans", "cartographer_locations", column: "start_id", on_delete: :restrict
+  add_foreign_key "cartographer_route_plans", "races", on_delete: :cascade
+  add_foreign_key "cartographer_routes", "cartographer_route_plans", column: "route_plan_id", on_delete: :cascade
+  add_foreign_key "cartographer_team_assignments", "cartographer_route_plans", column: "route_plan_id", on_delete: :cascade
+  add_foreign_key "cartographer_team_assignments", "cartographer_routes", column: "route_id", on_delete: :cascade
+  add_foreign_key "cartographer_team_assignments", "teams", on_delete: :cascade
   add_foreign_key "completed_requirements", "users", column: "refunded_by_id", on_delete: :nullify
   add_foreign_key "completed_requirements", "users", column: "reopened_by_id", on_delete: :nullify
   add_foreign_key "refund_batch_items", "completed_requirements", on_delete: :cascade

@@ -45,6 +45,10 @@ class Api::V1::Staff::RacesController < Api::V1::Staff::BaseController
     authorize!(:destroy, @race)
     return render_errors("Delete or move this race's teams first", code: "race_has_teams") if @race.teams.exists?
 
+    if @race.cartographer_route_plans.exists?
+      return render_errors("Delete this race's route plans first", code: "race_has_route_plans")
+    end
+
     Race.transaction do
       # Tiers go with their requirement (dependent: :delete_all), so nothing is left behind.
       @race.requirements.each(&:destroy!)

@@ -438,6 +438,15 @@ describe "API v1 staff races", type: :request do
           expect(Race.exists?(race.id)).to be(true)
         end
 
+        it "refuses a race with any cartographer route plan" do
+          FactoryBot.create(:cartographer_route_plan, race:)
+          delete "/api/v1/staff/races/#{race.id}"
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(json["code"]).to eq("race_has_route_plans")
+          expect(Race.exists?(race.id)).to be(true)
+        end
+
         it "deletes an empty race with its requirements and tiers" do
           fee = FactoryBot.create(:payment_requirement_with_tier, race:)
           tier_ids = fee.tiers.pluck(:id)

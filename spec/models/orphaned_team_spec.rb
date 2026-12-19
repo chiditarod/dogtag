@@ -58,4 +58,11 @@ describe "Team whose account was deleted", type: :model do
     expect(Team.exists?(team.id)).to be(false)
     expect(Person.where(team_id: team.id)).to be_empty
   end
+
+  it "can have its bib number assigned via Cartographer::AssignBibNumber" do
+    result = Cartographer::AssignBibNumber.call(race: race, team_id: team.id, bib_number: 42)
+
+    expect(result.ok).to be(true)
+    expect(team.reload.bib_number).to eq(42)
+  end
 end
