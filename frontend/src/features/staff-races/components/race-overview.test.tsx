@@ -80,6 +80,15 @@ describe('staff race overview', () => {
       'href',
       '/register/staff/races/4/edit',
     );
+    expect(screen.queryByRole('link', { name: t('staff.race.routePlanning') })).not.toBeInTheDocument();
+  });
+
+  it('shows the Route planning link to admins', async () => {
+    await open(staffRace({ id: 4 }), ['admin']);
+    expect(screen.getByRole('link', { name: t('staff.race.routePlanning') })).toHaveAttribute(
+      'href',
+      '/register/staff/cartographer/plans?race_id=4',
+    );
   });
 
   it('shows team counts and money with net as the headline', async () => {

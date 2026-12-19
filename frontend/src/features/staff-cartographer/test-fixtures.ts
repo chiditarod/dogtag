@@ -1,4 +1,13 @@
-import type { CartographerJob, CartographerLocation, CartographerRace, CartographerStats } from './types';
+import type {
+  CartographerJob,
+  CartographerLeg,
+  CartographerLocation,
+  CartographerRace,
+  CartographerRouteDetail,
+  CartographerRoutePlan,
+  CartographerRouteSummary,
+  CartographerStats,
+} from './types';
 
 export function makeStats(overrides: Partial<CartographerStats> = {}): CartographerStats {
   return {
@@ -23,6 +32,8 @@ export function makeRace(overrides: Partial<CartographerRace> = {}): Cartographe
     finalized_team_count: 95,
     route_plan_count: 2,
     active_route_plan_id: 10,
+    has_logo: false,
+    logo_url: null,
     ...overrides,
   };
 }
@@ -63,6 +74,128 @@ export function makeJob(overrides: Partial<CartographerJob> = {}): CartographerJ
     finished_at: null,
     created_at: '2026-12-19T12:00:00Z',
     updated_at: '2026-12-19T12:00:00Z',
+    ...overrides,
+  };
+}
+
+export function makeRoutePlan(
+  overrides: Partial<CartographerRoutePlan> = {},
+): CartographerRoutePlan {
+  return {
+    id: 10,
+    race_id: 1,
+    race_name: 'CHIditarod XXII',
+    name: 'Main Plan',
+    active: false,
+    num_stops: 2,
+    max_teams: 150,
+    people_per_team: 5,
+    min_total_distance: 2,
+    max_total_distance: 6,
+    min_leg_distance: 0.2,
+    max_leg_distance: 2,
+    start_id: 1,
+    finish_id: 4,
+    distance_unit: 'mi',
+    extra_timecards: 2,
+    checkin_card_content: 'Bring dog food.',
+    blank_checkin_cards: 5,
+    location_ids: [1, 2, 3, 4],
+    route_count: 2,
+    complete_route_count: 2,
+    selected_route_count: 1,
+    has_logo: false,
+    logo_url: null,
+    has_plan_logo: false,
+    has_race_logo: false,
+    race_logo_url: null,
+    created_at: '2026-12-19T00:00:00Z',
+    updated_at: '2026-12-19T00:00:00Z',
+    start: { id: 1, name: 'Cobra Lounge' },
+    finish: { id: 4, name: 'Empty Bottle' },
+    locations: [
+      { id: 1, name: 'Cobra Lounge', street_address: '235 N Ashland', geocoded: true },
+      { id: 2, name: 'Five Star Bar', street_address: '1424 W Chicago', geocoded: true },
+      { id: 3, name: 'Phyllis Musical Inn', street_address: '1800 W Division', geocoded: true },
+      { id: 4, name: 'Empty Bottle', street_address: '1035 N Western', geocoded: true },
+    ],
+    leg_count: 12,
+    ...overrides,
+  };
+}
+
+export function makeLeg(overrides: Partial<CartographerLeg> = {}): CartographerLeg {
+  return {
+    id: 100,
+    start: { id: 1, name: 'Cobra Lounge' },
+    finish: { id: 2, name: 'Five Star Bar' },
+    distance: 1609.34,
+    created_at: '2026-12-19T00:00:00Z',
+    ...overrides,
+  };
+}
+
+export function makeRouteSummary(
+  overrides: Partial<CartographerRouteSummary> = {},
+): CartographerRouteSummary {
+  return {
+    id: 50,
+    route_plan_id: 10,
+    name: 'Alpha Route',
+    complete: true,
+    custom: false,
+    selected: false,
+    rarity_score: 0.75,
+    notes: null,
+    distance: 3.1,
+    distance_unit: 'mi',
+    leg_count: 3,
+    target_leg_count: 3,
+    created_at: '2026-12-19T00:00:00Z',
+    location_sequence: [
+      { id: 1, name: 'Cobra Lounge' },
+      { id: 2, name: 'Five Star Bar' },
+      { id: 3, name: 'Phyllis Musical Inn' },
+      { id: 4, name: 'Empty Bottle' },
+    ],
+    leg_distances: [
+      { distance: 1609, distance_display: '1.00 mi' },
+      { distance: 1770, distance_display: '1.10 mi' },
+      { distance: 1609, distance_display: '1.00 mi' },
+    ],
+    ...overrides,
+  };
+}
+
+export function makeRouteDetail(
+  overrides: Partial<CartographerRouteDetail> = {},
+): CartographerRouteDetail {
+  return {
+    ...makeRouteSummary(),
+    legs: [
+      {
+        id: 1,
+        start: { id: 1, name: 'Cobra Lounge', lat: 41.88, lng: -87.66 },
+        finish: { id: 2, name: 'Five Star Bar', lat: 41.89, lng: -87.66 },
+        distance: 1609,
+        distance_display: '1.00 mi',
+      },
+      {
+        id: 2,
+        start: { id: 2, name: 'Five Star Bar', lat: 41.89, lng: -87.66 },
+        finish: { id: 3, name: 'Phyllis Musical Inn', lat: 41.9, lng: -87.67 },
+        distance: 1770,
+        distance_display: '1.10 mi',
+      },
+      {
+        id: 3,
+        start: { id: 3, name: 'Phyllis Musical Inn', lat: 41.9, lng: -87.67 },
+        finish: { id: 4, name: 'Empty Bottle', lat: 41.9, lng: -87.68 },
+        distance: 1609,
+        distance_display: '1.00 mi',
+      },
+    ],
+    map_image_url: '/api/v1/staff/cartographer/route_plans/10/routes/50/map_image',
     ...overrides,
   };
 }

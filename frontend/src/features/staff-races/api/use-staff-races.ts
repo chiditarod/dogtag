@@ -76,3 +76,37 @@ export function useDeleteRace(id: number | string) {
     },
   });
 }
+
+export function useUploadStaffRaceLogo(id: number | string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const formData = new FormData();
+      formData.append('logo', file);
+      return apiFetch<{ has_logo: boolean; filename: string; content_type: string; byte_size: number }>(
+        `/staff/races/${id}/logo`,
+        {
+          method: 'PATCH',
+          body: formData,
+        },
+      );
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: staffRaceKey(id) }),
+        queryClient.invalidateQueries({ queryKey: ['staff', 'cartographer'] }),
+      ]),
+  });
+}
+
+export function useDeleteStaffRaceLogo(id: number | string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<void>(`/staff/races/${id}/logo`, { method: 'DELETE' }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: staffRaceKey(id) }),
+        queryClient.invalidateQueries({ queryKey: ['staff', 'cartographer'] }),
+      ]),
+  });
+}

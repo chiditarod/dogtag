@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DialogSheet } from '@/components/ui/dialog-sheet';
@@ -156,6 +157,22 @@ export function CartographerDashboard() {
                   <p className="text-xs text-navy/70">
                     {t('staff.cartographer.races.plans', { count: race.route_plan_count })}
                   </p>
+                  <div className="mt-1 flex flex-wrap justify-end gap-3 text-xs">
+                    <Link
+                      to={`/staff/cartographer/plans?race_id=${race.id}`}
+                      className="font-semibold text-link hover:underline"
+                    >
+                      {t('staff.cartographer.races.viewPlans')}
+                    </Link>
+                    {race.active_route_plan_id && (
+                      <Link
+                        to={`/staff/cartographer/plans/${race.active_route_plan_id}`}
+                        className="font-semibold text-link hover:underline"
+                      >
+                        {t('staff.cartographer.races.activePlan')}
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </li>
             ))}

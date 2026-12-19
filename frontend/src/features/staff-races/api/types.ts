@@ -59,6 +59,8 @@ export interface StaffRace extends Omit<StaffRaceSummary, 'teams'> {
   payment_requirements: StaffRacePaymentRequirement[];
   can_destroy: boolean;
   has_teams: boolean;
+  has_print_logo?: boolean;
+  print_logo_url?: string | null;
 }
 
 /** `GET /staff/races/:id`, and the body of create and update. */

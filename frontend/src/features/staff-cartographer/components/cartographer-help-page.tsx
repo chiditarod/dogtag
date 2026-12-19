@@ -1,0 +1,67 @@
+import { Link } from 'react-router-dom';
+import { Card } from '@/components/ui/card';
+import { t } from '@/locales/en';
+
+export function CartographerHelpPage() {
+  const steps = [
+    {
+      title: t('staff.cartographer.help.step1.title'),
+      body: t('staff.cartographer.help.step1.body'),
+      linkTo: '/staff/cartographer/locations',
+      linkLabel: t('staff.cartographer.help.step1.link'),
+    },
+    {
+      title: t('staff.cartographer.help.step2.title'),
+      body: t('staff.cartographer.help.step2.body'),
+      linkTo: '/staff/cartographer',
+      linkLabel: t('staff.cartographer.help.step2.link'),
+    },
+    {
+      title: t('staff.cartographer.help.step3.title'),
+      body: t('staff.cartographer.help.step3.body'),
+      linkTo: '/staff/cartographer/plans',
+      linkLabel: t('staff.cartographer.help.step3.link'),
+    },
+    {
+      title: t('staff.cartographer.help.step4.title'),
+      body: t('staff.cartographer.help.step4.body'),
+    },
+    {
+      title: t('staff.cartographer.help.step5.title'),
+      body: t('staff.cartographer.help.step5.body'),
+    },
+  ];
+
+  return (
+    <Card className="space-y-5">
+      <div className="space-y-1">
+        <h2 className="font-display text-xl font-semibold text-navy">
+          {t('staff.cartographer.help.heading')}
+        </h2>
+        <p className="text-sm text-navy/80">{t('staff.cartographer.help.intro')}</p>
+      </div>
+
+      <ol className="space-y-4">
+        {steps.map((step, index) => (
+          <li key={step.title} className="flex gap-3">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-bold text-card">
+              {index + 1}
+            </span>
+            <div className="min-w-0 space-y-1">
+              <h3 className="font-display text-base font-semibold text-navy">{step.title}</h3>
+              <p className="text-sm text-navy/80">{step.body}</p>
+              {step.linkTo && step.linkLabel && (
+                <Link
+                  to={step.linkTo}
+                  className="inline-block text-sm font-semibold text-link hover:underline"
+                >
+                  {step.linkLabel} →
+                </Link>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
