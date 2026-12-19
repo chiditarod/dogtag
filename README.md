@@ -40,6 +40,8 @@ APP_HOST                       # host (and :port, if any) used in email links; p
 SIDEKIQ_INLINE=true            # dev/e2e only: run jobs in-process without a Sidekiq worker (ignored in production)
 VITE_DEV_SERVER=http://localhost:5173  # dev only: redirect /register/* to the Vite dev server
 REFUND_BATCH_LIMIT=5           # optional: most payments one staff refund batch may hold (a positive integer; default 5, anything else falls back to 5)
+GOOGLE_API_KEY=                # optional: enables Cartographer geocoding and static route maps
+MOCK_MAP=true                  # dev/test only: mocks all 4 Google Maps touchpoints (geocode search, batch geocoding, coordinate-based walking legs, and rendered PNG route maps); ignored in production/staging
 ```
 
 ## Email delivery tracking
@@ -50,6 +52,16 @@ All email is sent through MXRoute over SMTP (the `SMTP_*` settings above). Every
 - **Verify a team:** `bundle exec rake "emails:verify[<team_id>]"` (on Heroku: `heroku run rake "emails:verify[<team_id>]"`) prints each expected email with a label of `OK`, `MISSING`, `NOT DELIVERED` or `UNTRACKED`. It exits 1 if any is `MISSING` or `NOT DELIVERED`.
   - `UNTRACKED` means the email would have been sent before logging began. It does not fail the check.
   - A `sent` row counts as OK.
+
+## Cartographer (Route Planning)
+
+Cartographer is integrated into Dogtag at `/register/staff/cartographer` and reads live PostgreSQL race, team, buddy (`team_buddies` and `teams.other_buddies`), and newbie data directly — no CSV uploads required.
+
+- **Access:** Requires the `:cartographer` role (or `:admin`, which inherits via `can :manage, :all`). `:operator` and `:refunder` do not inherit `:cartographer`. Standalone `:cartographer` users have no access to payments, refunds, emails, user accounts, raw `jsonform`, or individual racer contact PII (exposes team-level `team_buddies` and `teams.other_buddies` for buddy grouping).
+- **Background jobs & storage:** Geocoding, leg generation, route generation/ranking, and PDF exports (route sheets, timecards, check-in cards) run on the `cartographer` Sidekiq queue (`[important, 4], [default, 2], [cartographer, 1]`). Binary maps and PDF exports are capped at 100 MB combined and pruned hourly by `cartographer_prune_exports` (`config/schedule.yml`).
+- **Legacy migration:** Print the standalone export script with `bundle exec rake cartographer:export_standalone_script`, run it in the standalone Cartographer app to produce a JSON dump (teams are omitted), then import into Dogtag (pass `-` to read from `$stdin`, e.g. with `heroku run --no-tty`):
+  - Dry run (rolls back all writes): `bundle exec rake "cartographer:import[/path/to/export.json]" RACE_ID=<id>`
+  - Apply: `bundle exec rake "cartographer:import[/path/to/export.json]" RACE_ID=<id> APPLY=1`
 
 ## Teams whose account was deleted
 
@@ -163,12 +175,11 @@ Postgres, Redis and [Mailpit](https://mailpit.axllent.org) (local mail catcher) 
 
     docker compose up -d db redis mailpit
 
-The Playwright suite needs the same three services. To run the whole stack in containers instead, use `docker compose up -d`.
+The Playwright suite needs the same three services.
 
 ### Run the test suite
 
-    docker-compose run web bundle exec rspec   # from within the container
-    bundle exec rspec                          # or from the console
+    bundle exec rspec
 
     bin/check                                  # quiet run of lint (rubocop, brakeman, eslint), rspec, vitest, tsc and the SPA build
     bin/check e2e                              # Playwright (needs db, redis, mailpit running)

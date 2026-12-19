@@ -51,6 +51,9 @@ describe StagingSeed do
       expect(admin.valid_password?("admin-pass-1234")).to be(true)
       expect(User.find_by!(first_name: "Olive").is?(:operator)).to be(true)
       expect(User.find_by!(first_name: "Rene").is?(:refunder)).to be(true)
+      carla = User.find_by!(first_name: "Carla")
+      expect(carla.is?(:cartographer)).to be(true)
+      expect(carla.is?(:admin)).to be(false)
       expect(User.find_by!(first_name: "Nina").valid_password?("seed-pass-1234")).to be(true)
     end
 

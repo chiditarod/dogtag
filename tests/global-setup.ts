@@ -42,8 +42,9 @@ async function globalSetup() {
     console.log('  (No test data to clean up)');
   }
 
-  // The staff login for the registration suite (idempotent; cleanup keeps it).
+  // The staff logins for the registration and cartographer suites (idempotent; cleanup keeps them).
   execSync('bundle exec rails test_seeds:operator', { stdio: 'inherit', cwd: process.cwd() });
+  execSync('bundle exec rails test_seeds:cartographer', { stdio: 'inherit', cwd: process.cwd() });
 
   console.log(`✅ Global setup complete (run ${process.env.E2E_RUN_ID})\n`);
 }
