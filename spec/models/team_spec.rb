@@ -666,8 +666,25 @@ describe Team do
     it "puts the new team flag last so older columns keep their positions" do
       header, team_row = Team.export(race.id)
       expect(header.first(3)).to eq(%w[finalized number name])
-      expect(header.last(3)).to eq(%w[new_team collaborating racing_with])
+      expect(header.last(5)).to eq(%w[new_team collaborating racing_with bib_number route_name])
       expect(team_row.length).to eq(header.length)
+    end
+
+    it "appends bib_number and active route_plan route_name with formula escaping" do
+      active_plan = FactoryBot.create(:cartographer_route_plan, race: race, active: true)
+      inactive_plan = FactoryBot.create(:cartographer_route_plan, race: race, active: false)
+      active_route = FactoryBot.create(:cartographer_route, route_plan: active_plan, name: "=Route1")
+      inactive_route = FactoryBot.create(:cartographer_route, route_plan: inactive_plan, name: "Draft")
+      other_team = FactoryBot.create(:team, race: race)
+
+      team.update_column(:bib_number, 17)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: active_plan, team: team, route: active_route)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: inactive_plan, team: other_team, route: inactive_route)
+
+      header, *rows = Team.export(race.id)
+      by_name = rows.to_h { |r| [r[header.index("name")], [r[header.index("bib_number")], r[header.index("route_name")]]] }
+      expect(by_name[team.name]).to eq(["17", "'=Route1"])
+      expect(by_name[other_team.name]).to eq(["", ""])
     end
 
     it "writes the same-route answer as Yes, No or blank" do

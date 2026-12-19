@@ -8,6 +8,8 @@ json.staff_team do
   json.race_id team.race_id
   json.finalized team.finalized?
   json.team_number team.assigned_team_number
+  json.bib_number team.bib_number
+  json.route_name @active_route_name
   json.new_team team.new_team
   json.new_team_overridden team.new_team_overridden ? true : false
   json.new_team_setting team.new_team_setting

@@ -56,9 +56,11 @@ describe "API v1 staff team", type: :request do
       get "/api/v1/staff/teams/#{team.id}"
 
       body = json["staff_team"]
-      expect(body.keys).to match_array(%w[id race_id finalized team_number new_team new_team_overridden new_team_setting
-                                          computed_new_team years_raced collaborating racing_with captain captain_inferred
-                                          account_holder account_holder_bonus_passes sent_emails_count payments can])
+      expect(body.keys).to match_array(%w[id race_id finalized team_number bib_number route_name new_team new_team_overridden
+                                          new_team_setting computed_new_team years_raced collaborating racing_with captain
+                                          captain_inferred account_holder account_holder_bonus_passes sent_emails_count
+                                          payments can])
+      expect(body).to include("bib_number" => nil, "route_name" => nil)
       expect(body).to include("id" => team.id, "race_id" => race.id, "finalized" => false, "collaborating" => true,
         "sent_emails_count" => 2, "captain_inferred" => false, "new_team_overridden" => false, "new_team_setting" => "auto")
       expect(body["racing_with"]).to eq(team.reload.racing_with_names)
@@ -78,6 +80,20 @@ describe "API v1 staff team", type: :request do
       expect(body["can"].keys).to match_array(%w[update_team set_captain add_racers edit_racers remove_racers edit_questions
                                                  delete_team take_payment set_new_team view_emails view_payments])
       expect(body["can"]).to include("take_payment" => true, "set_new_team" => true, "view_emails" => true, "view_payments" => true)
+    end
+
+    it "includes bib_number and active route_plan route_name, ignoring inactive plans" do
+      active_plan = FactoryBot.create(:cartographer_route_plan, race: race, active: true)
+      inactive_plan = FactoryBot.create(:cartographer_route_plan, race: race, active: false)
+      active_route = FactoryBot.create(:cartographer_route, route_plan: active_plan, name: "Active Route")
+      inactive_route = FactoryBot.create(:cartographer_route, route_plan: inactive_plan, name: "Old Route")
+      team.update_column(:bib_number, 23)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: active_plan, team: team, route: active_route)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: inactive_plan, team: team, route: inactive_route)
+
+      api_login(FactoryBot.create(:operator_user))
+      get "/api/v1/staff/teams/#{team.id}"
+      expect(json["staff_team"]).to include("bib_number" => 23, "route_name" => "Active Route")
     end
 
     it "counts the account holder's passes for the race that can still be used" do
