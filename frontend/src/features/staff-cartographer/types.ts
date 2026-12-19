@@ -203,6 +203,12 @@ export interface CartographerLogoResponse {
   byte_size: number;
 }
 
+export interface CartographerTeamBuddyRef {
+  team_id: number;
+  name: string;
+  mutual?: boolean;
+}
+
 export interface CartographerBoardTeam {
   id: number;
   name: string;
@@ -213,14 +219,27 @@ export interface CartographerBoardTeam {
   finalized: boolean;
   route_id: number | null;
   route_name: string | null;
+  collaborating: boolean | null;
+  new_team: boolean | null;
+  other_buddies: string | null;
+  buddies?: CartographerTeamBuddyRef[];
+  named_by?: CartographerTeamBuddyRef[];
+  split_buddy_ids?: number[];
+  filter_values?: Record<string, string>;
 }
 
 export interface CartographerBoardRoute {
   id: number;
   name: string | null;
+  notes: string | null;
   selected: boolean;
   complete: boolean;
+  custom: boolean;
   assigned_count: number;
+  rookie_count: number;
+  distance: number;
+  distance_unit: DistanceUnit;
+  location_sequence: CartographerLocationRef[];
 }
 
 export interface CartographerTeamAssignmentsSummary {
@@ -230,10 +249,13 @@ export interface CartographerTeamAssignmentsSummary {
   assigned_teams: number;
   unassigned_finalized_teams: number;
   assigned_unfinalized_teams: number;
+  rookie_teams: number;
+  split_buddy_teams: number;
 }
 
 export interface CartographerTeamAssignmentsResponse {
   summary: CartographerTeamAssignmentsSummary;
+  filter_fields: string[];
   teams: CartographerBoardTeam[];
   routes: CartographerBoardRoute[];
 }

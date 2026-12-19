@@ -31,6 +31,23 @@ module Api
             end
           end
 
+          def auto_fill
+            result = ::Cartographer::AssignBibNumber.auto_fill(
+              race: @race,
+              team_ids: params[:team_ids],
+              start_number: params[:start_number]
+            )
+
+            if result.ok
+              render json: {
+                assigned_count: result.assigned_count,
+                assignments: result.assignments.transform_keys(&:to_s)
+              }
+            else
+              render_errors(result.message, status: :unprocessable_entity, code: result.code.to_s)
+            end
+          end
+
           def destroy_all
             # rubocop:disable Rails/SkipsModelValidations
             cleared = ::Team.where(race_id: @race.id).where.not(bib_number: nil).update_all(bib_number: nil)

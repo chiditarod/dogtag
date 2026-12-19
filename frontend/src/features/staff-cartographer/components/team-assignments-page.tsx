@@ -10,20 +10,60 @@ import { ApiError } from '@/lib/api-client';
 import { t } from '@/locales/en';
 import {
   useAssignTeam,
+  useAutoAssignTeams,
   useBulkAssignTeams,
   useClearTeamAssignments,
   useRoutePlan,
   useTeamAssignments,
   useUnassignTeam,
+  useUpdateRoute,
 } from '../api/cartographer-api';
 import type { CartographerBoardRoute, CartographerBoardTeam } from '../types';
+import { abbreviateLocation, buildLocationColorMap } from '../utils/location-badges';
 import { BibAssignmentModal } from './bib-assignment-modal';
+import { InlineTextEditor } from './inline-text-editor';
 
 const selectClass =
   'block min-h-9 w-full rounded-md border border-flag bg-card px-2 py-1 text-xs text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link';
 
 function routeLabel(route: CartographerBoardRoute): string {
   return route.name || t('staff.cartographer.routes.fallbackName', { id: route.id });
+}
+
+function routeOptionLabel(route: CartographerBoardRoute): string {
+  const name = routeLabel(route);
+  return route.custom ? `${name} (${t('staff.cartographer.routes.custom')})` : name;
+}
+
+function findUnassignedCluster(startId: number, teams: CartographerBoardTeam[]): number[] {
+  const byId = new Map(teams.map((team) => [team.id, team]));
+  const adjacency = new Map<number, Set<number>>();
+  for (const team of teams) {
+    const links = adjacency.get(team.id) ?? new Set<number>();
+    for (const ref of [...(team.buddies ?? []), ...(team.named_by ?? [])]) {
+      links.add(ref.team_id);
+      const other = adjacency.get(ref.team_id) ?? new Set<number>();
+      other.add(team.id);
+      adjacency.set(ref.team_id, other);
+    }
+    adjacency.set(team.id, links);
+  }
+
+  const visited = new Set<number>([startId]);
+  const queue = [startId];
+  const result: number[] = [];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const team = byId.get(current);
+    if (team && team.route_id === null) result.push(current);
+    for (const neighbor of adjacency.get(current) ?? []) {
+      if (!visited.has(neighbor) && byId.has(neighbor)) {
+        visited.add(neighbor);
+        queue.push(neighbor);
+      }
+    }
+  }
+  return result;
 }
 
 export function TeamAssignmentsPage() {
@@ -33,11 +73,18 @@ export function TeamAssignmentsPage() {
 
   const [includeUnfinalized, setIncludeUnfinalized] = useState(false);
   const [search, setSearch] = useState('');
+  const [rookiesOnly, setRookiesOnly] = useState(false);
+  const [splitOnly, setSplitOnly] = useState(false);
+  const [showDistance, setShowDistance] = useState(false);
+  const [showPath, setShowPath] = useState(false);
+  const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
   const [dragTeamId, setDragTeamId] = useState<number | null>(null);
   const [selectedTeamIds, setSelectedTeamIds] = useState<Set<number>>(new Set());
   const [bulkRouteId, setBulkRouteId] = useState('');
   const [bibModalOpen, setBibModalOpen] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [autoAssignWarnings, setAutoAssignWarnings] = useState<string[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const planQuery = useRoutePlan(id);
@@ -45,26 +92,58 @@ export function TeamAssignmentsPage() {
   const assignTeam = useAssignTeam(id);
   const unassignTeam = useUnassignTeam(id);
   const bulkAssign = useBulkAssignTeams(id);
+  const autoAssign = useAutoAssignTeams(id);
   const clearAssignments = useClearTeamAssignments(id);
+  const updateRoute = useUpdateRoute(id);
 
   const teams = useMemo(() => boardQuery.data?.teams ?? [], [boardQuery.data]);
   const allRoutes = useMemo(() => boardQuery.data?.routes ?? [], [boardQuery.data]);
+  const filterFields = useMemo(() => boardQuery.data?.filter_fields ?? [], [boardQuery.data]);
+
+  const filterOptions = useMemo(() => {
+    const options: Record<string, string[]> = {};
+    for (const field of filterFields) {
+      const values = new Set<string>();
+      for (const team of teams) {
+        const val = team.filter_values?.[field];
+        if (val) values.add(val);
+      }
+      options[field] = [...values].sort((a, b) => a.localeCompare(b));
+    }
+    return options;
+  }, [filterFields, teams]);
 
   const visibleRoutes = useMemo(
     () => allRoutes.filter((route) => route.selected || route.assigned_count > 0),
     [allRoutes],
   );
 
+  const locationColorMap = useMemo(() => {
+    const ids: number[] = [...(planQuery.data?.location_ids ?? [])];
+    for (const route of allRoutes) {
+      for (const loc of route.location_sequence) {
+        ids.push(loc.id);
+      }
+    }
+    return buildLocationColorMap(ids);
+  }, [planQuery.data, allRoutes]);
+
   const filteredTeams = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return teams;
-    return teams.filter(
-      (team) =>
+    return teams.filter((team) => {
+      if (rookiesOnly && team.new_team !== true) return false;
+      if (splitOnly && (team.split_buddy_ids?.length ?? 0) === 0) return false;
+      for (const [field, expected] of Object.entries(activeFilters)) {
+        if (expected && team.filter_values?.[field] !== expected) return false;
+      }
+      if (!query) return true;
+      return (
         team.name.toLowerCase().includes(query) ||
         String(team.display_number ?? '').includes(query) ||
-        String(team.assigned_team_number ?? '').includes(query),
-    );
-  }, [teams, search]);
+        String(team.assigned_team_number ?? '').includes(query)
+      );
+    });
+  }, [teams, search, rookiesOnly, splitOnly, activeFilters]);
 
   const unassignedTeams = useMemo(
     () => filteredTeams.filter((team) => team.route_id === null),
@@ -97,11 +176,14 @@ export function TeamAssignmentsPage() {
 
   const plan = planQuery.data;
   const { summary } = boardQuery.data;
-  const showDrift =
-    summary.unassigned_finalized_teams > 0 || summary.assigned_unfinalized_teams > 0;
+  const showAlerts =
+    summary.unassigned_finalized_teams > 0 ||
+    summary.assigned_unfinalized_teams > 0 ||
+    summary.split_buddy_teams > 0;
   const csvHref = `/api/v1/staff/cartographer/route_plans/${plan.id}/team_assignments/export_csv?include_unfinalized=${includeUnfinalized}`;
 
   const handleAssign = async (teamId: number, routeId: number | null) => {
+    setNotice(null);
     setActionError(null);
     try {
       if (routeId === null) {
@@ -118,6 +200,7 @@ export function TeamAssignmentsPage() {
 
   const handleBulkAssign = async () => {
     if (!bulkRouteId || selectedTeamIds.size === 0) return;
+    setNotice(null);
     setActionError(null);
     try {
       const targetRouteId = Number(bulkRouteId);
@@ -136,7 +219,44 @@ export function TeamAssignmentsPage() {
     }
   };
 
+  const handleAutoAssign = async () => {
+    setNotice(null);
+    setAutoAssignWarnings([]);
+    setActionError(null);
+    try {
+      const result = await autoAssign.mutateAsync(includeUnfinalized);
+      setNotice(
+        t('staff.cartographer.teams.autoAssigned', {
+          assigned: result.assigned_count,
+          clusters: result.clusters_placed,
+        }),
+      );
+      setAutoAssignWarnings(result.warnings ?? []);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.message : t('staff.cartographer.teams.actionError'),
+      );
+    }
+  };
+
+  const handlePatchRoute = async (
+    routeId: number,
+    patch: { name?: string | null; notes?: string | null },
+  ) => {
+    setActionError(null);
+    try {
+      await updateRoute.mutateAsync({ routeId, patch });
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.message : t('staff.cartographer.routes.actionError'),
+      );
+      throw err;
+    }
+  };
+
   const handleClearAll = async () => {
+    setNotice(null);
+    setAutoAssignWarnings([]);
     setActionError(null);
     try {
       await clearAssignments.mutateAsync();
@@ -158,60 +278,143 @@ export function TeamAssignmentsPage() {
     });
   };
 
-  const renderTeamCard = (team: CartographerBoardTeam, showCheckbox: boolean) => (
-    <li
-      key={team.id}
-      draggable
-      onDragStart={() => setDragTeamId(team.id)}
-      onDragEnd={() => setDragTeamId(null)}
-      className="space-y-2 rounded-md border border-flag/60 bg-page p-2.5"
-    >
-      <div className="flex items-start gap-2">
-        {showCheckbox && (
-          <input
-            type="checkbox"
-            checked={selectedTeamIds.has(team.id)}
-            aria-label={t('staff.cartographer.teams.selectTeam', { name: team.name })}
-            onChange={() => toggleSelected(team.id)}
-            className="mt-1 h-4 w-4 shrink-0 rounded border-flag"
-          />
-        )}
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-xs font-semibold text-navy/70">
-              #{team.display_number ?? '—'}
-            </span>
-            {team.bib_number !== null && (
-              <Badge tone="neutral">
-                {t('staff.cartographer.teams.bibBadge', { bib: team.bib_number })}
-              </Badge>
+  const selectCluster = (teamId: number) => {
+    const clusterIds = findUnassignedCluster(teamId, teams);
+    setSelectedTeamIds((prev) => new Set([...prev, ...clusterIds]));
+  };
+
+  const renderTeamCard = (team: CartographerBoardTeam, showCheckbox: boolean) => {
+    const buddies = team.buddies ?? [];
+    const namedBy = team.named_by ?? [];
+    const hasBuddies = buddies.length > 0 || namedBy.length > 0;
+    const isSplit = (team.split_buddy_ids?.length ?? 0) > 0;
+    const filterEntries = Object.entries(team.filter_values ?? {});
+
+    return (
+      <li
+        key={team.id}
+        draggable
+        onDragStart={() => setDragTeamId(team.id)}
+        onDragEnd={() => setDragTeamId(null)}
+        className="space-y-2 rounded-md border border-flag/60 bg-page p-2.5"
+      >
+        <div className="flex items-start gap-2">
+          {showCheckbox && (
+            <input
+              type="checkbox"
+              checked={selectedTeamIds.has(team.id)}
+              aria-label={t('staff.cartographer.teams.selectTeam', { name: team.name })}
+              onChange={() => toggleSelected(team.id)}
+              className="mt-1 h-4 w-4 shrink-0 rounded border-flag"
+            />
+          )}
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-start justify-between gap-1.5">
+              <div className="flex flex-1 flex-wrap items-center gap-1.5">
+                <span className="font-mono text-xs font-semibold text-navy/70">
+                  #{team.display_number ?? '—'}
+                </span>
+                {team.bib_number !== null && (
+                  <Badge tone="neutral">
+                    {t('staff.cartographer.teams.bibBadge', { bib: team.bib_number })}
+                  </Badge>
+                )}
+                {team.new_team === true && (
+                  <Badge tone="success">{t('staff.cartographer.teams.rookieBadge')}</Badge>
+                )}
+                {!team.finalized && (
+                  <Badge tone="warning">{t('staff.cartographer.teams.unfinalizedBadge')}</Badge>
+                )}
+                {isSplit && (
+                  <Badge tone="danger">{t('staff.cartographer.teams.splitBadge')}</Badge>
+                )}
+              </div>
+              {team.route_id !== null && (
+                <button
+                  type="button"
+                  aria-label={t('staff.cartographer.teams.unassignTeam', { name: team.name })}
+                  onClick={() => void handleAssign(team.id, null)}
+                  className="shrink-0 rounded px-1.5 py-0.5 text-sm font-bold leading-none text-navy/60 hover:bg-flag/20 hover:text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <p className="break-words text-sm font-semibold text-navy">{team.name}</p>
+
+            {(hasBuddies || team.other_buddies) && (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {buddies.map((ref) => (
+                  <Badge
+                    key={`out-${ref.team_id}`}
+                    tone="neutral"
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere] text-[11px]"
+                  >
+                    {ref.mutual ? `↔ ${ref.name}` : `→ ${ref.name}`}
+                  </Badge>
+                ))}
+                {namedBy.map((ref) => (
+                  <Badge
+                    key={`in-${ref.team_id}`}
+                    tone="neutral"
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere] text-[11px]"
+                  >
+                    ← {ref.name}
+                  </Badge>
+                ))}
+                {team.other_buddies && (
+                  <Badge
+                    tone="warning"
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere] text-[11px]"
+                  >
+                    {t('staff.cartographer.teams.otherBuddies', { text: team.other_buddies })}
+                  </Badge>
+                )}
+              </div>
             )}
-            {!team.finalized && (
-              <Badge tone="warning">{t('staff.cartographer.teams.unfinalizedBadge')}</Badge>
+
+            {filterEntries.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {filterEntries.map(([field, val]) => (
+                  <Badge key={field} tone="neutral" className="text-[11px]">
+                    {field}: {val}
+                  </Badge>
+                ))}
+              </div>
             )}
           </div>
-          <p className="break-words text-sm font-semibold text-navy">{team.name}</p>
         </div>
-      </div>
 
-      <select
-        aria-label={t('staff.cartographer.teams.assignRouteLabel', { name: team.name })}
-        value={team.route_id !== null ? String(team.route_id) : ''}
-        onChange={(event) => {
-          const val = event.target.value;
-          void handleAssign(team.id, val === '' ? null : Number(val));
-        }}
-        className={selectClass}
-      >
-        <option value="">{t('staff.cartographer.teams.unassignedOption')}</option>
-        {visibleRoutes.map((route) => (
-          <option key={route.id} value={route.id}>
-            {routeLabel(route)}
-          </option>
-        ))}
-      </select>
-    </li>
-  );
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label={t('staff.cartographer.teams.assignRouteLabel', { name: team.name })}
+            value={team.route_id !== null ? String(team.route_id) : ''}
+            onChange={(event) => {
+              const val = event.target.value;
+              void handleAssign(team.id, val === '' ? null : Number(val));
+            }}
+            className={`${selectClass} flex-1`}
+          >
+            <option value="">{t('staff.cartographer.teams.unassignedOption')}</option>
+            {visibleRoutes.map((route) => (
+              <option key={route.id} value={route.id}>
+                {routeOptionLabel(route)}
+              </option>
+            ))}
+          </select>
+          {showCheckbox && hasBuddies && (
+            <Button
+              variant="secondary"
+              className="min-h-9 px-2 py-1 text-xs"
+              onClick={() => selectCluster(team.id)}
+            >
+              {t('staff.cartographer.teams.selectCluster')}
+            </Button>
+          )}
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -240,7 +443,7 @@ export function TeamAssignmentsPage() {
         </div>
       </div>
 
-      {showDrift && (
+      {showAlerts && (
         <div
           role="status"
           className="space-y-1 rounded-md border border-amber-400/70 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-600/70 dark:bg-amber-950/40 dark:text-amber-200"
@@ -259,9 +462,36 @@ export function TeamAssignmentsPage() {
               })}
             </p>
           )}
+          {summary.split_buddy_teams > 0 && (
+            <p>
+              {t('staff.cartographer.teams.splitSummary', {
+                count: summary.split_buddy_teams,
+              })}
+            </p>
+          )}
         </div>
       )}
 
+      {notice && (
+        <p role="status" className="text-sm text-navy/80">
+          {notice}
+        </p>
+      )}
+      {autoAssignWarnings.length > 0 && (
+        <div
+          role="status"
+          className="space-y-1 rounded-md border border-amber-400/70 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-600/70 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <p className="font-semibold">
+            {t('staff.cartographer.teams.autoAssignWarningsHeading')}
+          </p>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {autoAssignWarnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {actionError && (
         <p role="alert" className="text-sm text-starText">
           {actionError}
@@ -288,9 +518,77 @@ export function TeamAssignmentsPage() {
             />
             {t('staff.cartographer.teams.includeUnfinalized')}
           </label>
+          <Button
+            variant={rookiesOnly ? 'primary' : 'secondary'}
+            className="min-h-9 px-3 py-1 text-xs"
+            onClick={() => setRookiesOnly((prev) => !prev)}
+          >
+            {t('staff.cartographer.teams.rookiesOnly')}
+          </Button>
+          <Button
+            variant={splitOnly ? 'primary' : 'secondary'}
+            aria-pressed={splitOnly}
+            className="min-h-9 px-3 py-1 text-xs"
+            onClick={() => setSplitOnly((prev) => !prev)}
+          >
+            {t('staff.cartographer.teams.splitOnly')}
+          </Button>
+          <Button
+            variant={showDistance ? 'primary' : 'secondary'}
+            aria-pressed={showDistance}
+            className="min-h-9 px-3 py-1 text-xs"
+            onClick={() => setShowDistance((prev) => !prev)}
+          >
+            {t('staff.cartographer.teams.showDistance')}
+          </Button>
+          <Button
+            variant={showPath ? 'primary' : 'secondary'}
+            aria-pressed={showPath}
+            className="min-h-9 px-3 py-1 text-xs"
+            onClick={() => setShowPath((prev) => !prev)}
+          >
+            {t('staff.cartographer.teams.showPath')}
+          </Button>
         </div>
 
+        {filterFields.length > 0 && (
+          <div className="flex flex-wrap gap-3">
+            {filterFields.map((field) => (
+              <div key={field} className="min-w-36 space-y-1">
+                <label
+                  htmlFor={`board-filter-${field}`}
+                  className="block text-xs font-semibold uppercase tracking-wide text-navy/70"
+                >
+                  {field}
+                </label>
+                <select
+                  id={`board-filter-${field}`}
+                  value={activeFilters[field] ?? ''}
+                  onChange={(event) =>
+                    setActiveFilters((prev) => ({ ...prev, [field]: event.target.value }))
+                  }
+                  className={selectClass}
+                >
+                  <option value="">{t('staff.cartographer.teams.allFilterValues')}</option>
+                  {(filterOptions[field] ?? []).map((val) => (
+                    <option key={val} value={val}>
+                      {val}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            loading={autoAssign.isPending}
+            onClick={() => void handleAutoAssign()}
+          >
+            {t('staff.cartographer.teams.autoAssign')}
+          </Button>
           <Button variant="secondary" onClick={() => setBibModalOpen(true)}>
             {t('staff.cartographer.teams.assignBibs')}
           </Button>
@@ -352,7 +650,7 @@ export function TeamAssignmentsPage() {
                   <option value="">{t('staff.cartographer.teams.chooseRoute')}</option>
                   {visibleRoutes.map((route) => (
                     <option key={route.id} value={route.id}>
-                      {routeLabel(route)}
+                      {routeOptionLabel(route)}
                     </option>
                   ))}
                 </select>
@@ -395,13 +693,63 @@ export function TeamAssignmentsPage() {
                   }
                 }}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="break-words font-display text-base font-semibold text-navy">
-                    {name}
-                  </h3>
-                  <Badge tone="neutral">
-                    {t('staff.cartographer.teams.routeCount', { count: routeTeams.length })}
-                  </Badge>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <h3 className="break-words font-display text-base font-semibold text-navy">
+                        {name}
+                      </h3>
+                      {route.custom && (
+                        <Badge tone="neutral">{t('staff.cartographer.routes.custom')}</Badge>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {showDistance && (
+                        <Badge tone="neutral">
+                          {route.distance} {route.distance_unit}
+                        </Badge>
+                      )}
+                      <Badge tone="neutral">
+                        {t('staff.cartographer.teams.routeCountWithRookies', {
+                          count: routeTeams.length,
+                          rookies: route.rookie_count,
+                        })}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="space-y-1 text-xs">
+                    <InlineTextEditor
+                      value={route.name}
+                      placeholder={t('staff.cartographer.routes.editName')}
+                      editLabel={t('staff.cartographer.routes.editName')}
+                      displayFallback={t('staff.cartographer.routes.editName')}
+                      onSave={(next) => handlePatchRoute(route.id, { name: next })}
+                    />
+                    <InlineTextEditor
+                      value={route.notes}
+                      placeholder={t('staff.cartographer.routes.editNotes')}
+                      editLabel={t('staff.cartographer.routes.editNotes')}
+                      onSave={(next) => handlePatchRoute(route.id, { notes: next })}
+                    />
+                  </div>
+                  {showPath && route.location_sequence.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {route.location_sequence.map((loc, index) => (
+                        <span
+                          key={`${route.id}-${loc.id}-${index}`}
+                          className="flex items-center gap-1"
+                        >
+                          {index > 0 && <span className="text-xs text-navy/50">→</span>}
+                          <Badge
+                            className={locationColorMap.get(loc.id) ?? ''}
+                            title={loc.name}
+                          >
+                            {abbreviateLocation(loc.name)}
+                          </Badge>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {routeTeams.length === 0 ? (

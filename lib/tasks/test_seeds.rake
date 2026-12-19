@@ -1887,7 +1887,16 @@ namespace :test_seeds do
       final_edits_close: 4.years.from_now + 1.week,
       race_datetime: 4.years.from_now + 2.weeks,
       max_teams: 50,
-      people_per_team: 5
+      people_per_team: 5,
+      filter_field: "cart_theme",
+      jsonform: {
+        schema: {
+          type: "object",
+          properties: {
+            cart_theme: { type: "string" }
+          }
+        }
+      }.to_json
     )
 
     locs = [
@@ -1950,11 +1959,17 @@ namespace :test_seeds do
     )
 
     team_a = FactoryBot.create(:team, race: race, user: owner, name: "Test Team Board Alpha #{short}",
-                                      finalized: true, assigned_team_number: 1)
+                                      finalized: true, assigned_team_number: 1, new_team: true,
+                                      other_buddies: "The Ghost Cart",
+                                      jsonform: { cart_theme: "Space" }.to_json)
     team_b = FactoryBot.create(:team, race: race, user: owner, name: "Test Team Board Beta #{short}",
-                                      finalized: true, assigned_team_number: 2)
+                                      finalized: true, assigned_team_number: 2, new_team: false,
+                                      jsonform: { cart_theme: "Space" }.to_json)
     team_c = FactoryBot.create(:team, race: race, user: owner, name: "Test Team Board Gamma #{short}",
-                                      finalized: true, assigned_team_number: 3)
+                                      finalized: true, assigned_team_number: 3, new_team: false,
+                                      jsonform: { cart_theme: "Pirates" }.to_json)
+    FactoryBot.create(:team_buddy, team: team_a, buddy_team: team_b)
+    FactoryBot.create(:team_buddy, team: team_b, buddy_team: team_a)
     FactoryBot.create(:team, race: race, user: owner, name: "Test Team Board Pending #{short}", finalized: nil)
 
     write_test_credentials(unique_id,

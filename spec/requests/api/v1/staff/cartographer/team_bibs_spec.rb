@@ -95,4 +95,25 @@ describe "API v1 staff cartographer team bibs", type: :request do
       expect(other_race_team.reload.bib_number).to eq(9)
     end
   end
+
+  describe "POST bibs/auto_fill" do
+    before { api_login(cartographer) }
+
+    it "sequentially assigns bibs and returns 422 on collision or invalid start_number" do
+      post "/api/v1/staff/cartographer/races/#{race.id}/bibs/auto_fill",
+           as: :json, params: { start_number: 101, team_ids: [team_a.id, team_b.id] }
+      expect(response).to have_http_status(:ok)
+      expect(json).to eq(
+        "assigned_count" => 2,
+        "assignments" => { team_a.id.to_s => 101, team_b.id.to_s => 102 }
+      )
+      expect(team_a.reload.bib_number).to eq(101)
+      expect(team_b.reload.bib_number).to eq(102)
+
+      post "/api/v1/staff/cartographer/races/#{race.id}/bibs/auto_fill",
+           as: :json, params: { start_number: 0, team_ids: [team_a.id] }
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json["code"]).to eq("invalid_bib_number")
+    end
+  end
 end

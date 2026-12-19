@@ -94,4 +94,53 @@ describe Cartographer::AssignBibNumber do
     expect(result.ok).to be(true)
     expect(legacy_team.reload.bib_number).to eq(88)
   end
+
+  describe ".auto_fill" do
+    it "assigns sequential bibs atomically, shifts overlapping bibs within the set, and rejects collisions/bad input" do
+      t1 = FactoryBot.create(:team, race: race, assigned_team_number: 1, bib_number: 102)
+      t2 = FactoryBot.create(:team, race: race, assigned_team_number: 2, bib_number: 103)
+      outside = FactoryBot.create(:team, race: race, assigned_team_number: 3, bib_number: 105)
+
+      bad_start = described_class.auto_fill(race: race, team_ids: [t1.id], start_number: 0)
+      expect(bad_start.ok).to be(false)
+      expect(bad_start.code).to eq(:invalid_bib_number)
+
+      empty = described_class.auto_fill(race: race, team_ids: [], start_number: 101)
+      expect(empty.ok).to be(false)
+      expect(empty.code).to eq(:invalid_team)
+
+      malformed = described_class.auto_fill(race: race, team_ids: [t1.id, "abc"], start_number: 200)
+      expect(malformed.ok).to be(false)
+      expect(malformed.code).to eq(:invalid_team)
+      expect(malformed.message).to include("positive integers")
+
+      zero_id = described_class.auto_fill(race: race, team_ids: [t1.id, 0], start_number: 200)
+      expect(zero_id.ok).to be(false)
+      expect(zero_id.code).to eq(:invalid_team)
+
+      overflow = described_class.auto_fill(
+        race: race, team_ids: [t1.id, t2.id], start_number: described_class::MAX_BIB_NUMBER
+      )
+      expect(overflow.ok).to be(false)
+      expect(overflow.code).to eq(:invalid_bib_number)
+
+      other_race_team = FactoryBot.create(:team)
+      foreign = described_class.auto_fill(race: race, team_ids: [t1.id, other_race_team.id], start_number: 200)
+      expect(foreign.ok).to be(false)
+      expect(foreign.code).to eq(:invalid_team)
+
+      collision = described_class.auto_fill(race: race, team_ids: [t1.id, t2.id], start_number: 104)
+      expect(collision.ok).to be(false)
+      expect(collision.code).to eq(:duplicate_bib_number)
+      expect(collision.message).to include("105")
+
+      ok = described_class.auto_fill(race: race, team_ids: [t1.id, t2.id], start_number: 101)
+      expect(ok.ok).to be(true)
+      expect(ok.assigned_count).to eq(2)
+      expect(ok.assignments).to eq(t1.id => 101, t2.id => 102)
+      expect(t1.reload.bib_number).to eq(101)
+      expect(t2.reload.bib_number).to eq(102)
+      expect(outside.reload.bib_number).to eq(105)
+    end
+  end
 end

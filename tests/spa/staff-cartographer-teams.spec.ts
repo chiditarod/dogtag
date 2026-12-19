@@ -50,15 +50,37 @@ test.describe('SPA staff cartographer team assignments', () => {
     await expect(page.getByRole('heading', { name: 'Team assignments' })).toBeVisible();
     await expect(page.getByText('3 finalized team(s) are unassigned in this plan.')).toBeVisible();
 
-    // Assign Alpha to North Loop, move to South Loop, then back to North Loop.
+    // Verify buddy chips, rookie badge, and cluster select before assigning.
+    await expect(page.getByText('Other buddies: The Ghost Cart')).toBeVisible();
+    await expect(page.getByText('Rookie', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Select cluster' }).first().click();
+    await expect(page.getByText('Assign selected (2) to')).toBeVisible();
+
+    // Assign Alpha to North Loop and Beta to South Loop so both are split buddies.
     await page.getByLabel(`Assign route for ${c.team_a_name}`).selectOption(String(c.route_a_id));
     await expect(page.getByTestId(`route-column-${c.route_a_id}`).getByText(c.team_a_name)).toBeVisible();
+    await page.getByLabel(`Assign route for ${c.team_b_name}`).selectOption(String(c.route_b_id));
+    await expect(page.getByTestId(`route-column-${c.route_b_id}`).getByText(c.team_b_name, { exact: true })).toBeVisible();
+    await expect(page.getByText('Split buddy', { exact: true }).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Split buddies only' }).click();
+    await expect(page.getByText(c.team_c_name)).not.toBeVisible();
+    await page.getByRole('button', { name: 'Split buddies only' }).click();
+
+    // Unassign Beta, move Alpha to South Loop, then back to North Loop.
+    await page.getByLabel(`Assign route for ${c.team_b_name}`).selectOption('');
+    await expect(page.getByText('Split buddy', { exact: true })).toHaveCount(0);
 
     await page.getByLabel(`Assign route for ${c.team_a_name}`).selectOption(String(c.route_b_id));
     await expect(page.getByTestId(`route-column-${c.route_b_id}`).getByText(c.team_a_name)).toBeVisible();
 
     await page.getByLabel(`Assign route for ${c.team_a_name}`).selectOption(String(c.route_a_id));
     await expect(page.getByTestId(`route-column-${c.route_a_id}`).getByText(c.team_a_name)).toBeVisible();
+
+    // Auto-assign pulls Beta onto Alpha's route and balances Gamma onto South Loop.
+    await page.getByRole('button', { name: 'Auto-assign unassigned' }).click();
+    await expect(page.getByText(/Placed \d+ team\(s\)/)).toBeVisible();
+    await expect(page.getByTestId(`route-column-${c.route_a_id}`).getByText(c.team_b_name, { exact: true })).toBeVisible();
 
     // Assign bib 42 to Alpha, then verify duplicate bib 42 rejected for Beta.
     await page.getByRole('button', { name: 'Assign bibs' }).click();
@@ -75,11 +97,39 @@ test.describe('SPA staff cartographer team assignments', () => {
 
     await expect(page.getByText('Bib 42')).toBeVisible();
 
+    // Toggle Distance & Path, edit route name & notes inline, quick-unassign, and test bib auto-fill preview.
+    await page.getByRole('button', { name: 'Distance' }).click();
+    await page.getByRole('button', { name: 'Path' }).click();
+    const routeCol = page.locator(`[data-testid^="route-column-"]`).first();
+    await expect(routeCol.getByText(/\bmi\b|\bkm\b/)).toBeVisible();
+    await routeCol.getByRole('button', { name: 'Add notes' }).click();
+    await routeCol.getByLabel('Add notes').fill('Board note check');
+    await routeCol.getByRole('button', { name: 'Save' }).click();
+    await expect(routeCol.getByRole('button', { name: 'Board note check' })).toBeVisible();
+
+    await page.getByRole('button', { name: `Unassign ${c.team_a_name}` }).click();
+    await expect(page.getByTestId('unassigned-tray').getByText(c.team_a_name)).toBeVisible();
+    await page.getByLabel(`Assign route for ${c.team_a_name}`).selectOption({ label: c.route_a_name });
+    await expect(routeCol.getByText(c.team_a_name)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Assign bibs' }).click();
+    await page.getByLabel('Starting bib #').fill('200');
+    const autoFillBtn = page.getByRole('button', { name: 'Auto-fill' });
+    await autoFillBtn.hover();
+    await expect(page.getByLabel(`Bib for ${c.team_a_name}`)).toHaveAttribute('data-preview', 'true');
+    await expect(page.getByLabel(`Bib for ${c.team_a_name}`)).toHaveValue(/^20\d$/);
+    await autoFillBtn.click();
+    await expect(page.getByText(/Auto-filled \d+ bib\(s\) starting at #200\./)).toBeVisible();
+    await page.getByLabel(`Bib for ${c.team_a_name}`).fill('42');
+    await page.getByLabel(`Bib for ${c.team_a_name}`).press('Enter');
+    await expect(page.getByText(`Saved bib for ${c.team_a_name}.`)).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+
     // Admin sees read-only bib number and assigned route on StaffTeamPanel.
     await login(page, c.admin_email, c.password);
     await page.goto(`/register/teams/${c.team_a_id}`);
     const staffPanel = page.getByRole('region', { name: 'Staff' });
-    await expect(staffPanel.getByText('42')).toBeVisible();
+    await expect(staffPanel.getByText('42', { exact: true })).toBeVisible();
     await expect(staffPanel.getByText(c.route_a_name)).toBeVisible();
   });
 
