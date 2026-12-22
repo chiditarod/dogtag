@@ -92,7 +92,16 @@ Rails.application.routes.draw do
           post :retry, on: :member, action: :retry_failed
         end
         namespace :cartographer do
-          resource :status, only: [:show], controller: "status"
+          resource :stats, only: [:show], controller: "stats"
+          get :geocode_search, to: "geocode_search#show"
+          resources :races, only: [:index]
+          resources :locations, only: [:index, :show, :create, :update, :destroy]
+          resources :legs, only: [:index, :destroy]
+          resources :jobs, only: [:index, :show]
+          namespace :operations do
+            post :geocode
+            post :generate_legs
+          end
         end
       end
       match "*path", to: "base#route_not_found", via: :all

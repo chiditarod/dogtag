@@ -57,11 +57,19 @@ describe Cartographer::GoogleApiClient do
     expect(scrubbed).to include("key=[FILTERED]")
   end
 
-  it "hard-disables MOCK_MAP in production" do
-    ENV["MOCK_MAP"] = "1"
+  it "hard-disables MOCK_MAP in production and respects falsy values outside production" do
     allow(Rails.env).to receive(:production?).and_return(false)
-    expect(described_class.mock_map_enabled?).to be(true)
+    %w[1 true yes on].each do |truthy|
+      ENV["MOCK_MAP"] = truthy
+      expect(described_class.mock_map_enabled?).to be(true)
+    end
 
+    %w[0 false no off FALSE].each do |falsy|
+      ENV["MOCK_MAP"] = falsy
+      expect(described_class.mock_map_enabled?).to be(false)
+    end
+
+    ENV["MOCK_MAP"] = "true"
     allow(Rails.env).to receive(:production?).and_return(true)
     expect(described_class.mock_map_enabled?).to be(false)
 

@@ -4,26 +4,19 @@ module Cartographer
   module GoogleApiClient
     HTTP_TIMEOUT_SECONDS = 5
     GOOGLE_RETRY_TIMEOUT_SECONDS = 10
+    WEB_RETRY_TIMEOUT_SECONDS = 4
     GOOGLE_QUERIES_PER_SECOND = 10
+    FALSE_VALUES = %w[0 false no off].freeze
 
     class MissingApiKeyError < StandardError; end
 
     class << self
       def client
-        key = ENV.fetch("GOOGLE_API_KEY", nil)
-        raise MissingApiKeyError, "GOOGLE_API_KEY env var is required to use Google API" if key.blank?
+        cached_client(:client, retry_timeout: GOOGLE_RETRY_TIMEOUT_SECONDS)
+      end
 
-        if @client.nil? || @client_key != key
-          require "google_maps_service"
-          @client = GoogleMapsService::Client.new(
-            key: key,
-            retry_timeout: GOOGLE_RETRY_TIMEOUT_SECONDS,
-            queries_per_second: GOOGLE_QUERIES_PER_SECOND
-          )
-          @client_key = key
-        end
-
-        @client
+      def web_client
+        cached_client(:web_client, retry_timeout: WEB_RETRY_TIMEOUT_SECONDS)
       end
 
       def http_client
@@ -35,8 +28,7 @@ module Cartographer
       end
 
       def reset!
-        @client = nil
-        @client_key = nil
+        @clients = nil
         @http_client = nil
       end
 
@@ -48,7 +40,33 @@ module Cartographer
       end
 
       def mock_map_enabled?
-        ENV["MOCK_MAP"].present? && !Rails.env.production?
+        return false if Rails.env.production?
+
+        raw = ENV.fetch("MOCK_MAP", nil)&.strip&.downcase
+        return false if raw.blank?
+
+        FALSE_VALUES.exclude?(raw)
+      end
+
+      private
+
+      def cached_client(slot, retry_timeout:)
+        require "google_maps_service"
+        key = ENV.fetch("GOOGLE_API_KEY", nil)
+        raise MissingApiKeyError, "GOOGLE_API_KEY env var is required to use Google API" if key.blank?
+
+        @clients ||= {}
+        entry = @clients[slot]
+        if entry.nil? || entry[:key] != key
+          instance = GoogleMapsService::Client.new(
+            key: key,
+            retry_timeout: retry_timeout,
+            queries_per_second: GOOGLE_QUERIES_PER_SECOND
+          )
+          @clients[slot] = { key: key, client: instance }
+        end
+
+        @clients[slot][:client]
       end
     end
   end

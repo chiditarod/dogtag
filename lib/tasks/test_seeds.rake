@@ -1719,6 +1719,62 @@ namespace :test_seeds do
     puts "✅ Seeded #{team.name} (ID: #{team.id}) for #{cartographer.email}"
   end
 
+  desc "Seed data for SPA staff cartographer locations E2E"
+  task staff_cartographer_locations: [:guard, :environment] do
+    unique_id = ENV.fetch("TEST_UNIQUE_ID", "test-#{Time.now.to_i}")
+    short = unique_id[-8..]
+    puts "🌱 Seeding staff_cartographer_locations (#{unique_id})..."
+
+    cartographer = FactoryBot.create(:cartographer_user,
+      email: "test+cartoloc-#{short}@example.com",
+      password: "password123", password_confirmation: "password123")
+    race = FactoryBot.create(:race,
+      name: "Race CartoLoc #{short}",
+      registration_open: 2.weeks.ago,
+      registration_close: 4.years.from_now,
+      final_edits_close: 4.years.from_now + 1.week,
+      race_datetime: 4.years.from_now + 2.weeks,
+      max_teams: 40, people_per_team: 2)
+
+    ungeocoded = Cartographer::Location.create!(
+      name: "Test Location Unmapped #{short}",
+      street_address: "100 W Randolph St", city: "Chicago", state: "IL", zip: "60601", country: "USA",
+      max_capacity: 150, ideal_capacity: 100
+    )
+    start_loc = Cartographer::Location.create!(
+      name: "Test Location Start #{short}",
+      street_address: "235 N Ashland Ave", city: "Chicago", state: "IL", zip: "60607", country: "USA",
+      lat: 41.8863, lng: -87.6668, max_capacity: 400, ideal_capacity: 250
+    )
+    finish_loc = Cartographer::Location.create!(
+      name: "Test Location Finish #{short}",
+      street_address: "1924 W Chicago Ave", city: "Chicago", state: "IL", zip: "60622", country: "USA",
+      lat: 41.8960, lng: -87.6775, max_capacity: 400, ideal_capacity: 250
+    )
+    leg = Cartographer::Leg.create!(start: start_loc, finish: finish_loc, distance: 1609.34)
+    plan = Cartographer::RoutePlan.create!(
+      race: race, name: "Plan #{short}", start: start_loc, finish: finish_loc,
+      num_stops: 0, min_total_distance: 0.5, max_total_distance: 3.0,
+      min_leg_distance: 0.5, max_leg_distance: 3.0, distance_unit: :mi
+    )
+    plan.locations << [start_loc, finish_loc]
+    route = Cartographer::Route.new(route_plan: plan, custom: true, name: "Direct #{short}")
+    route.legs_routes.build(leg: leg, position: 1)
+    route.save!
+
+    write_test_credentials(unique_id,
+      cartographer_email: cartographer.email,
+      password: "password123",
+      race_name: race.name,
+      ungeocoded_id: ungeocoded.id,
+      ungeocoded_name: ungeocoded.name,
+      locked_id: start_loc.id,
+      locked_name: start_loc.name,
+      short_id: short
+    )
+    puts "✅ Seeded cartographer locations for #{cartographer.email}"
+  end
+
   desc "Clean up all test data"
   task cleanup: [:guard, :environment] do
     puts "🧹 Cleaning up test data..."

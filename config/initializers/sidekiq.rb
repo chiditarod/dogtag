@@ -56,4 +56,6 @@ end
 if ENV["SIDEKIQ_INLINE"] == "true" && !Rails.env.production?
   require "sidekiq/testing"
   Sidekiq::Testing.inline!
+  # Inline mode runs client middleware but skips server middleware, so until_executed locks would never unlock.
+  SidekiqUniqueJobs.config.enabled = false
 end

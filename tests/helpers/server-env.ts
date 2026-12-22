@@ -11,6 +11,7 @@ export const APP_HOST = `localhost:${TEST_PORT}`;
 export const railsEnv: Record<string, string> = {
   APP_HOST,
   SIDEKIQ_INLINE: 'true',
+  MOCK_MAP: process.env.MOCK_MAP || '1',
   SMTP_HOST: process.env.SMTP_HOST || 'localhost',
   SMTP_PORT: process.env.SMTP_PORT || '1025',
 };

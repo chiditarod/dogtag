@@ -127,10 +127,13 @@ describe('staff routes', () => {
     expect(screen.queryByRole('heading', { name: t('staff.cartographer.heading') })).not.toBeInTheDocument();
   });
 
-  it('admin can open /staff/cartographer and nested placeholder paths', async () => {
+  it('admin can open /staff/cartographer and nested locations route', async () => {
+    server.use(
+      http.get('/api/v1/staff/cartographer/locations', () => HttpResponse.json({ locations: [] })),
+    );
     asUser(['admin']);
-    renderApp('/staff/cartographer/plans/1');
+    renderApp('/staff/cartographer/locations');
     expect(await screen.findByRole('heading', { name: t('staff.cartographer.heading') })).toBeInTheDocument();
-    expect(screen.getByText(t('staff.cartographer.placeholder'))).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: t('staff.cartographer.locations.heading') })).toBeInTheDocument();
   });
 });
