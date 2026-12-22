@@ -1,12 +1,19 @@
 import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch } from '@/lib/api-client';
+import { ApiError, apiFetch } from '@/lib/api-client';
+import { staffRaceKey } from '@/features/staff-races/api/use-staff-races';
 import type {
   CartographerJob,
   CartographerJobStatus,
+  CartographerLeg,
   CartographerLocation,
   CartographerLocationInput,
+  CartographerLogoResponse,
   CartographerRace,
+  CartographerRouteDetail,
+  CartographerRoutePlan,
+  CartographerRoutePlanInput,
+  CartographerRouteSummary,
   CartographerStats,
   GeocodeResult,
 } from '../types';
@@ -17,6 +24,18 @@ export const cartographerKeys = {
   races: () => [...cartographerKeys.all, 'races'] as const,
   locations: () => [...cartographerKeys.all, 'locations'] as const,
   location: (id: number) => [...cartographerKeys.locations(), id] as const,
+  routePlans: (raceId?: number) =>
+    raceId
+      ? ([...cartographerKeys.all, 'routePlans', { raceId }] as const)
+      : ([...cartographerKeys.all, 'routePlans'] as const),
+  routePlan: (id: number) => [...cartographerKeys.all, 'routePlan', id] as const,
+  routes: (planId: number) => [...cartographerKeys.routePlan(planId), 'routes'] as const,
+  route: (planId: number, routeId: number) =>
+    [...cartographerKeys.routes(planId), routeId] as const,
+  legs: (planId?: number) =>
+    planId
+      ? ([...cartographerKeys.all, 'legs', planId] as const)
+      : ([...cartographerKeys.all, 'legs'] as const),
   job: (id: number) => [...cartographerKeys.all, 'job', id] as const,
   jobs: (params?: { routePlanId?: number | null; activeOnly?: boolean }) =>
     [...cartographerKeys.all, 'jobs', params ?? {}] as const,
@@ -141,10 +160,382 @@ export function useCartographerJob(jobId: number | null) {
     const prev = lastStatusRef.current;
     lastStatusRef.current = status;
     if (status === 'completed' && prev !== 'completed') {
-      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
-      qc.invalidateQueries({ queryKey: cartographerKeys.locations() });
+      qc.invalidateQueries({ queryKey: cartographerKeys.all });
     }
   }, [qc, status]);
 
   return query;
+}
+
+export function useRoutePlans(raceId?: number) {
+  const qs = raceId ? `?race_id=${raceId}` : '';
+  return useQuery({
+    queryKey: cartographerKeys.routePlans(raceId),
+    queryFn: () =>
+      apiFetch<{ route_plans: CartographerRoutePlan[] }>(`/staff/cartographer/route_plans${qs}`),
+  });
+}
+
+export function useRoutePlan(id: number) {
+  return useQuery({
+    queryKey: cartographerKeys.routePlan(id),
+    queryFn: () => apiFetch<CartographerRoutePlan>(`/staff/cartographer/route_plans/${id}`),
+    enabled: Number.isFinite(id) && id > 0,
+  });
+}
+
+export function useCreateRoutePlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (routePlan: CartographerRoutePlanInput) =>
+      apiFetch<CartographerRoutePlan>('/staff/cartographer/route_plans', {
+        method: 'POST',
+        json: { route_plan: routePlan },
+      }),
+    onSuccess: (created) => {
+      qc.setQueryData(cartographerKeys.routePlan(created.id), created);
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
+      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      qc.invalidateQueries({ queryKey: cartographerKeys.races() });
+    },
+  });
+}
+
+export function useUpdateRoutePlan(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (routePlan: CartographerRoutePlanInput) =>
+      apiFetch<CartographerRoutePlan>(`/staff/cartographer/route_plans/${id}`, {
+        method: 'PATCH',
+        json: { route_plan: routePlan },
+      }),
+    onSuccess: (updated) => {
+      qc.setQueryData(cartographerKeys.routePlan(id), updated);
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routes(id) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.legs(id) });
+    },
+  });
+}
+
+export function useDeleteRoutePlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch<void>(`/staff/cartographer/route_plans/${id}`, { method: 'DELETE' }),
+    onSuccess: (_data, id) => {
+      qc.removeQueries({ queryKey: cartographerKeys.routePlan(id) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
+      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      qc.invalidateQueries({ queryKey: cartographerKeys.races() });
+    },
+  });
+}
+
+export function useDuplicateRoutePlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch<CartographerRoutePlan>(`/staff/cartographer/route_plans/${id}/duplicate`, {
+        method: 'POST',
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
+      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      qc.invalidateQueries({ queryKey: cartographerKeys.races() });
+    },
+  });
+}
+
+export function useActivateRoutePlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch<CartographerRoutePlan>(`/staff/cartographer/route_plans/${id}/activate`, {
+        method: 'POST',
+      }),
+    onSuccess: (updated) => {
+      qc.setQueryData(cartographerKeys.routePlan(updated.id), updated);
+      qc.invalidateQueries({ queryKey: cartographerKeys.all });
+    },
+  });
+}
+
+export function useDeactivateRoutePlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch<CartographerRoutePlan>(`/staff/cartographer/route_plans/${id}/deactivate`, {
+        method: 'POST',
+      }),
+    onSuccess: (updated) => {
+      qc.setQueryData(cartographerKeys.routePlan(updated.id), updated);
+      qc.invalidateQueries({ queryKey: cartographerKeys.all });
+    },
+  });
+}
+
+function uploadLogoFile(path: string, file: File) {
+  const formData = new FormData();
+  formData.append('logo', file);
+  return apiFetch<CartographerLogoResponse>(path, { method: 'PATCH', body: formData });
+}
+
+export function useUploadRoutePlanLogo(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => uploadLogoFile(`/staff/cartographer/route_plans/${planId}/logo`, file),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
+    },
+  });
+}
+
+export function useDeleteRoutePlanLogo(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<void>(`/staff/cartographer/route_plans/${planId}/logo`, { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
+    },
+  });
+}
+
+export function useUploadRaceLogo(raceId: number, _planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => uploadLogoFile(`/staff/cartographer/races/${raceId}/logo`, file),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: cartographerKeys.all }),
+        qc.invalidateQueries({ queryKey: staffRaceKey(raceId) }),
+      ]),
+  });
+}
+
+export function useDeleteRaceLogo(raceId: number, _planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<void>(`/staff/cartographer/races/${raceId}/logo`, { method: 'DELETE' }),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: cartographerKeys.all }),
+        qc.invalidateQueries({ queryKey: staffRaceKey(raceId) }),
+      ]),
+  });
+}
+
+export function usePlanLegs(planId: number, enabled = true) {
+  return useQuery({
+    queryKey: cartographerKeys.legs(planId),
+    queryFn: () =>
+      apiFetch<{ count: number; legs: CartographerLeg[] }>(
+        `/staff/cartographer/legs?route_plan_id=${planId}`,
+      ),
+    enabled: enabled && Number.isFinite(planId) && planId > 0,
+  });
+}
+
+export function useRoutes(planId: number) {
+  return useQuery({
+    queryKey: cartographerKeys.routes(planId),
+    queryFn: () =>
+      apiFetch<{ routes: CartographerRouteSummary[] }>(
+        `/staff/cartographer/route_plans/${planId}/routes`,
+      ),
+    enabled: Number.isFinite(planId) && planId > 0,
+  });
+}
+
+export function useRoute(planId: number, routeId: number) {
+  return useQuery({
+    queryKey: cartographerKeys.route(planId, routeId),
+    queryFn: () =>
+      apiFetch<CartographerRouteDetail>(
+        `/staff/cartographer/route_plans/${planId}/routes/${routeId}`,
+      ),
+    enabled:
+      Number.isFinite(planId) && planId > 0 && Number.isFinite(routeId) && routeId > 0,
+  });
+}
+
+export function useCreateRoute(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name?: string; location_ids: number[]; selected?: boolean }) =>
+      apiFetch<CartographerRouteDetail>(`/staff/cartographer/route_plans/${planId}/routes`, {
+        method: 'POST',
+        json: { route: input },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+    },
+  });
+}
+
+export function useUpdateRoute(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      routeId,
+      patch,
+    }: {
+      routeId: number;
+      patch: { name?: string | null; notes?: string | null; selected?: boolean };
+    }) =>
+      apiFetch<CartographerRouteSummary>(
+        `/staff/cartographer/route_plans/${planId}/routes/${routeId}`,
+        {
+          method: 'PATCH',
+          json: { route: patch },
+        },
+      ),
+    onMutate: async ({ routeId, patch }) => {
+      if (patch.selected === undefined) return { previous: undefined };
+      await qc.cancelQueries({ queryKey: cartographerKeys.routes(planId) });
+      const previous = qc.getQueryData<{ routes: CartographerRouteSummary[] }>(
+        cartographerKeys.routes(planId),
+      );
+      if (previous) {
+        qc.setQueryData(cartographerKeys.routes(planId), {
+          routes: previous.routes.map((route) =>
+            route.id === routeId ? { ...route, ...patch } : route,
+          ),
+        });
+      }
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        qc.setQueryData(cartographerKeys.routes(planId), context.previous);
+      }
+    },
+    onSuccess: (_data, { routeId }) => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.route(planId, routeId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
+    },
+  });
+}
+
+export function useDeleteRoute(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (routeId: number) =>
+      apiFetch<void>(`/staff/cartographer/route_plans/${planId}/routes/${routeId}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: (_data, routeId) => {
+      qc.removeQueries({ queryKey: cartographerKeys.route(planId, routeId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+    },
+  });
+}
+
+export function useBulkSelectRoutes(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) =>
+      apiFetch<{ selected_ids: number[] }>(
+        `/staff/cartographer/route_plans/${planId}/routes/bulk_select`,
+        {
+          method: 'POST',
+          json: { ids },
+        },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+    },
+  });
+}
+
+export function useBulkDestroyRoutes(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { all: true } | { ids: number[] }) =>
+      apiFetch<{ deleted_count: number }>(
+        `/staff/cartographer/route_plans/${planId}/routes/bulk_destroy`,
+        {
+          method: 'DELETE',
+          json: payload,
+        },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+    },
+  });
+}
+
+export async function exportRoutesCsv(planId: number, ids: number[]): Promise<Blob> {
+  const { token } = await apiFetch<{ token: string }>('/csrf', { skipUnauthorized: true });
+  const response = await fetch(
+    `/api/v1/staff/cartographer/route_plans/${planId}/routes/export_csv`,
+    {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': token,
+        Accept: 'text/csv, application/json',
+      },
+      body: JSON.stringify({ ids }),
+    },
+  );
+  if (!response.ok) {
+    const parsed = await response.json().catch(() => ({}));
+    const message =
+      parsed && typeof parsed === 'object' && 'error' in parsed && typeof parsed.error === 'string'
+        ? parsed.error
+        : `HTTP ${response.status}`;
+    throw new ApiError(response.status, message);
+  }
+  return response.blob();
+}
+
+export function useStartGenerateRoutes(planId: number) {
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<CartographerJob>(
+        `/staff/cartographer/route_plans/${planId}/operations/generate_routes`,
+        { method: 'POST', json: {} },
+      ),
+  });
+}
+
+export function useStartRankRoutes(planId: number) {
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<CartographerJob>(
+        `/staff/cartographer/route_plans/${planId}/operations/rank_routes`,
+        { method: 'POST', json: {} },
+      ),
+  });
+}
+
+export function useAutoSelectRoutes(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (count: number) =>
+      apiFetch<{ route_ids: number[] }>(
+        `/staff/cartographer/route_plans/${planId}/operations/auto_select`,
+        { method: 'POST', json: { count } },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+    },
+  });
 }

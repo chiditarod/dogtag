@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { User } from '@/features/auth/api/use-me';
-import { isStaff, isTeamStaff, STAFF_ROLES, TEAM_STAFF_ROLES } from '@/features/staff/utils';
+import {
+  CARTOGRAPHER_ROLES,
+  isCartographer,
+  isStaff,
+  isTeamStaff,
+  STAFF_ROLES,
+  TEAM_STAFF_ROLES,
+} from '@/features/staff/utils';
 import { user } from '@/test/fixtures';
 
 const withRoles = (roles: string[]): User => ({ ...user, roles });
@@ -39,5 +46,21 @@ describe('isTeamStaff', () => {
     expect(isTeamStaff(undefined)).toBe(false);
     const { roles: _roles, ...noRoles } = user;
     expect(isTeamStaff(noRoles as User)).toBe(false);
+  });
+});
+
+describe('isCartographer', () => {
+  it.each(CARTOGRAPHER_ROLES)('is true for %s', (role) => {
+    expect(isCartographer(withRoles([role]))).toBe(true);
+  });
+
+  it('is false for operator, refunder, empty, unknown roles, or missing user', () => {
+    expect(isCartographer(withRoles(['operator']))).toBe(false);
+    expect(isCartographer(withRoles(['refunder']))).toBe(false);
+    expect(isCartographer(withRoles([]))).toBe(false);
+    expect(isCartographer(withRoles(['volunteer']))).toBe(false);
+    expect(isCartographer(undefined)).toBe(false);
+    const { roles: _roles, ...noRoles } = user;
+    expect(isCartographer(noRoles as User)).toBe(false);
   });
 });

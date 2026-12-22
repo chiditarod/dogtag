@@ -19,6 +19,8 @@ export interface CartographerRace {
   finalized_team_count: number;
   route_plan_count: number;
   active_route_plan_id: number | null;
+  has_logo?: boolean;
+  logo_url?: string | null;
 }
 
 export interface CartographerLocation {
@@ -78,4 +80,125 @@ export interface CartographerJob {
   finished_at: string | null;
   created_at: string | null;
   updated_at: string | null;
+}
+
+export type DistanceUnit = 'mi' | 'km';
+
+export interface CartographerLocationRef {
+  id: number;
+  name: string;
+}
+
+export interface CartographerPlanLocation extends CartographerLocationRef {
+  street_address: string | null;
+  geocoded: boolean;
+}
+
+export interface CartographerRoutePlan {
+  id: number;
+  race_id: number;
+  race_name: string;
+  name: string;
+  active: boolean;
+  num_stops: number;
+  max_teams: number | null;
+  people_per_team: number | null;
+  min_total_distance: number;
+  max_total_distance: number;
+  min_leg_distance: number;
+  max_leg_distance: number;
+  start_id: number;
+  finish_id: number;
+  distance_unit: DistanceUnit;
+  extra_timecards: number;
+  checkin_card_content: string | null;
+  blank_checkin_cards: number;
+  location_ids: number[];
+  route_count: number;
+  complete_route_count: number;
+  selected_route_count: number;
+  has_logo: boolean;
+  logo_url: string | null;
+  has_plan_logo?: boolean;
+  has_race_logo?: boolean;
+  race_logo_url?: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  start?: CartographerLocationRef;
+  finish?: CartographerLocationRef;
+  locations?: CartographerPlanLocation[];
+  leg_count?: number;
+}
+
+export interface CartographerRoutePlanInput {
+  race_id?: number;
+  name: string;
+  num_stops: number;
+  min_total_distance: number;
+  max_total_distance: number;
+  min_leg_distance: number;
+  max_leg_distance: number;
+  start_id: number;
+  finish_id: number;
+  distance_unit: DistanceUnit;
+  extra_timecards: number;
+  blank_checkin_cards: number;
+  checkin_card_content: string | null;
+  location_ids: number[];
+}
+
+export interface CartographerLeg {
+  id: number;
+  start: CartographerLocationRef;
+  finish: CartographerLocationRef;
+  distance: number;
+  created_at: string | null;
+}
+
+export interface CartographerRouteLegDistance {
+  distance: number;
+  distance_display: string;
+}
+
+export interface CartographerRouteLegEndpoint extends CartographerLocationRef {
+  lat: number | null;
+  lng: number | null;
+}
+
+export interface CartographerRouteLeg {
+  id: number;
+  start: CartographerRouteLegEndpoint;
+  finish: CartographerRouteLegEndpoint;
+  distance: number;
+  distance_display: string;
+}
+
+export interface CartographerRouteSummary {
+  id: number;
+  route_plan_id: number;
+  name: string | null;
+  complete: boolean;
+  custom: boolean;
+  selected: boolean;
+  rarity_score: number | null;
+  notes: string | null;
+  distance: number;
+  distance_unit: DistanceUnit;
+  leg_count: number;
+  target_leg_count: number;
+  created_at: string | null;
+  location_sequence: CartographerLocationRef[];
+  leg_distances: CartographerRouteLegDistance[];
+}
+
+export interface CartographerRouteDetail extends CartographerRouteSummary {
+  legs: CartographerRouteLeg[];
+  map_image_url: string;
+}
+
+export interface CartographerLogoResponse {
+  has_logo: boolean;
+  filename: string;
+  content_type: string;
+  byte_size: number;
 }

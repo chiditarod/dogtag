@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { queryConfig } from '@/lib/react-query';
 import { server } from '@/test/server';
@@ -12,7 +13,9 @@ function renderDashboard() {
   const qc = new QueryClient({ defaultOptions: queryConfig });
   render(
     <QueryClientProvider client={qc}>
-      <CartographerDashboard />
+      <MemoryRouter>
+        <CartographerDashboard />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   return qc;

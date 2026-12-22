@@ -55,6 +55,8 @@ export function staffRace(overrides: Partial<StaffRace> = {}): StaffRace {
     ],
     can_destroy: false,
     has_teams: true,
+    has_print_logo: false,
+    print_logo_url: null,
     ...overrides,
   };
 }

@@ -7,10 +7,13 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { QueryError, QueryLoading } from '@/components/ui/query-state';
 import { formatDate, formatDeadline } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import { useMe } from '@/features/auth/api/use-me';
+import { isCartographer } from '@/features/staff/utils';
 import { t } from '@/locales/en';
 import type { StaffRace, StaffRacePaymentRequirement } from '../api/types';
 import { useStaffRace } from '../api/use-staff-races';
 import { DeleteRace } from './delete-race';
+import { RacePrintLogoCard } from './race-print-logo-card';
 import { RegistrationPace } from './registration-pace';
 import { StatusBadge } from './status-badge';
 
@@ -273,6 +276,7 @@ function EmailRacers({ emails }: { emails: string[] }) {
 }
 
 export function RaceOverview({ raceId }: { raceId: string | undefined }) {
+  const { data: me } = useMe();
   const { data, isPending, isError, refetch } = useStaffRace(raceId);
 
   if (isPending) return <QueryLoading />;
@@ -299,6 +303,11 @@ export function RaceOverview({ raceId }: { raceId: string | undefined }) {
           <ButtonLink to={`/races/${race.id}/teams/new`} variant="secondary">
             {t('staff.race.startTeam')}
           </ButtonLink>
+          {isCartographer(me) && (
+            <ButtonLink to={`/staff/cartographer/plans?race_id=${race.id}`} variant="secondary">
+              {t('staff.race.routePlanning')}
+            </ButtonLink>
+          )}
           <ButtonLink to={`/staff/races/${race.id}/edit`}>{t('staff.race.edit')}</ButtonLink>
         </div>
       </div>
@@ -314,6 +323,7 @@ export function RaceOverview({ raceId }: { raceId: string | undefined }) {
         <QuestionsCard race={race} />
         <ExperienceCard race={race} />
         <FundraisingCard race={race} />
+        <RacePrintLogoCard race={race} />
       </div>
 
       {race.racer_emails.length > 0 && <EmailRacers emails={race.racer_emails} />}
