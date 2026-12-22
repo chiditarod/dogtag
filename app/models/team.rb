@@ -355,6 +355,7 @@ class Team < ApplicationRecord
     def make_body(race, options, person_keys, user_keys)
       teams = options[:finalized] ? race.finalized_teams : race.teams
       teams = teams.preload(:buddy_teams, :captain)
+      route_names_by_team_id = active_route_names_by_team_id(race)
       teams.inject([]) do |memo, team|
         row = []
         row << team.finalized.to_s
@@ -398,9 +399,22 @@ class Team < ApplicationRecord
 
         row << { true => "Yes", false => "No" }.fetch(team.collaborating, "")
         row << racing_with_cell(team)
+        row << team.bib_number.to_s
+        row << spreadsheet_safe(route_names_by_team_id[team.id])
 
         memo << row
       end
+    end
+
+    def active_route_names_by_team_id(race)
+      active_plan = race.cartographer_route_plans.active.first
+      return {} unless active_plan
+
+      Cartographer::TeamAssignment
+        .where(route_plan_id: active_plan.id)
+        .joins(:route)
+        .pluck(:team_id, "cartographer_routes.name")
+        .to_h
     end
 
     def make_header(race, person_keys, user_keys)
@@ -431,6 +445,8 @@ class Team < ApplicationRecord
       header << 'new_team'
       header << 'collaborating'
       header << 'racing_with'
+      header << 'bib_number'
+      header << 'route_name'
     end
   end
 

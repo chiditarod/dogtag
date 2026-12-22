@@ -189,4 +189,26 @@ describe "API v1 index query counts", type: :request do
     expect(query_count { get "/api/v1/staff/teams/#{large.id}" }).to eq(one)
     expect(json["staff_team"]["payments"].size).to eq(3)
   end
+
+  it "GET /api/v1/staff/cartographer/route_plans/:id/team_assignments uses a constant number of queries" do
+    api_login(FactoryBot.create(:cartographer_user))
+    race = FactoryBot.create(:race)
+    plan = FactoryBot.create(:cartographer_route_plan, race: race)
+    route_a = FactoryBot.create(:cartographer_route, route_plan: plan, complete: true)
+    route_b = FactoryBot.create(:cartographer_route, route_plan: plan, complete: true)
+    2.times do
+      team = FactoryBot.create(:team, race: race, finalized: true)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, team: team, route: route_a)
+    end
+    get "/api/v1/staff/cartographer/route_plans/#{plan.id}/team_assignments" # warm up
+    small_count = query_count { get "/api/v1/staff/cartographer/route_plans/#{plan.id}/team_assignments" }
+
+    4.times do
+      team = FactoryBot.create(:team, race: race, finalized: true)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, team: team, route: route_b)
+    end
+
+    expect(query_count { get "/api/v1/staff/cartographer/route_plans/#{plan.id}/team_assignments" }).to eq(small_count)
+    expect(json["teams"].size).to eq(6)
+  end
 end

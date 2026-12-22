@@ -97,6 +97,8 @@ Rails.application.routes.draw do
           get :geocode_search, to: "geocode_search#show"
           resources :races, only: [:index] do
             resource :logo, only: %i[show update destroy], controller: "race_logos"
+            put "teams/:team_id/bib", to: "team_bibs#update", constraints: { team_id: /\d+/ }
+            delete "bibs", to: "team_bibs#destroy_all"
           end
           resources :locations, only: [:index, :show, :create, :update, :destroy]
           resources :legs, only: [:index, :destroy]
@@ -126,6 +128,15 @@ Rails.application.routes.draw do
             post "operations/generate_routes", to: "route_plan_operations#generate_routes"
             post "operations/rank_routes", to: "route_plan_operations#rank_routes"
             post "operations/auto_select", to: "route_plan_operations#auto_select"
+            resources :team_assignments, only: [:index], controller: "team_assignments" do
+              collection do
+                post :bulk
+                delete :clear
+                get :export_csv
+              end
+            end
+            put "team_assignments/:team_id", to: "team_assignments#upsert", constraints: { team_id: /\d+/ }
+            delete "team_assignments/:team_id", to: "team_assignments#destroy", constraints: { team_id: /\d+/ }
           end
         end
       end

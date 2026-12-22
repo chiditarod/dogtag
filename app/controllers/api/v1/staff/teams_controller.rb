@@ -11,6 +11,10 @@ class Api::V1::Staff::TeamsController < Api::V1::Staff::BaseController
     @sent_emails_count = SentEmail.where(team_id: @team.id).count
     # Passes the account holder can still use for this race: available plus reserved (not used or revoked).
     @bonus_passes = SuperBonusPass.live.where(user_id: @team.user_id, race_id: @team.race_id).count
+    @active_route_name = Cartographer::TeamAssignment
+      .joins(:route_plan, :route)
+      .where(team_id: @team.id, cartographer_route_plans: { race_id: @team.race_id, active: true })
+      .pick("cartographer_routes.name")
   end
 
   private

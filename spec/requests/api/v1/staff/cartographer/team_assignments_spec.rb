@@ -1,0 +1,228 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "csv"
+
+describe "API v1 staff cartographer team assignments", type: :request do
+  let(:cartographer) { FactoryBot.create(:cartographer_user) }
+  let(:admin) { FactoryBot.create(:admin_user) }
+  let(:race) { FactoryBot.create(:race) }
+  let(:plan) { FactoryBot.create(:cartographer_route_plan, race: race) }
+  let(:other_plan) { FactoryBot.create(:cartographer_route_plan, race: race) }
+  let(:other_race) { FactoryBot.create(:race) }
+  let!(:route_a) do
+    FactoryBot.create(:cartographer_route, route_plan: plan, name: "Alpha", complete: true, selected: true)
+  end
+  let!(:route_b) do
+    FactoryBot.create(:cartographer_route, route_plan: plan, name: "Beta", complete: true, selected: false)
+  end
+  let!(:incomplete_route) { FactoryBot.create(:cartographer_route, route_plan: plan, name: "Draft", complete: false) }
+  let!(:other_plan_route) do
+    FactoryBot.create(:cartographer_route, route_plan: other_plan, name: "Foreign", complete: true)
+  end
+
+  let!(:finalized_a) do
+    FactoryBot.create(:team, race: race, name: "The Alpha Dogs", finalized: true, assigned_team_number: 5,
+                             bib_number: nil)
+  end
+  let!(:finalized_b) do
+    FactoryBot.create(:team, race: race, name: "=SUM(A1:A2)", finalized: true, assigned_team_number: 2, bib_number: 1)
+  end
+  let!(:finalized_nil) do
+    FactoryBot.create(:team, race: race, name: "No Number", finalized: true, assigned_team_number: nil, bib_number: nil)
+  end
+  let!(:unfinalized_team) do
+    FactoryBot.create(:team, race: race, name: "Pending Crew", finalized: nil, assigned_team_number: nil,
+                             bib_number: nil)
+  end
+  let!(:other_race_team) do
+    FactoryBot.create(:team, race: other_race, name: "Other Race Team", finalized: true)
+  end
+
+  let(:base_path) { "/api/v1/staff/cartographer/route_plans/#{plan.id}/team_assignments" }
+
+  describe "authorization" do
+    it "returns 401 when logged out" do
+      get base_path
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    %i[user operator_user refunder_user].each do |factory|
+      it "returns 403 for #{factory}" do
+        api_login(FactoryBot.create(factory))
+        get base_path
+        expect(response).to have_http_status(:forbidden)
+      end
+    end
+
+    it "allows admin and cartographer" do
+      api_login(admin)
+      get base_path
+      expect(response).to have_http_status(:ok)
+
+      api_login(cartographer)
+      get base_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "GET index" do
+    before do
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, team: finalized_a, route: route_a)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, team: unfinalized_team, route: route_b)
+      api_login(cartographer)
+    end
+
+    it "returns finalized teams by default with nil-safe sorting, drift counts, and zero PII" do
+      get base_path
+      expect(response).to have_http_status(:ok)
+
+      expect(json["summary"]).to eq(
+        "total_teams" => 4,
+        "finalized_teams" => 3,
+        "unfinalized_teams" => 1,
+        "assigned_teams" => 2,
+        "unassigned_finalized_teams" => 2,
+        "assigned_unfinalized_teams" => 1
+      )
+
+      expect(json["teams"].pluck("id")).to eq([finalized_b.id, finalized_a.id, finalized_nil.id])
+      expect(json["teams"].first).to include("display_number" => 1, "bib_number" => 1, "assigned_team_number" => 2)
+      expect(json["teams"].second).to include(
+        "library_name" => "Alpha Dogs, The",
+        "route_id" => route_a.id,
+        "route_name" => "Alpha"
+      )
+
+      forbidden_keys = %w[people captain email phone user account_holder jsonform]
+      json["teams"].each do |team_payload|
+        expect(team_payload.keys & forbidden_keys).to eq([])
+      end
+
+      expect(json["routes"].pluck("id")).to eq([route_a.id, route_b.id])
+      expect(json["routes"].pluck("id")).not_to include(incomplete_route.id)
+    end
+
+    it "includes unfinalized teams when include_unfinalized=true" do
+      get base_path, params: { include_unfinalized: "true" }
+      expect(response).to have_http_status(:ok)
+      expect(json["teams"].pluck("id")).to include(unfinalized_team.id)
+    end
+  end
+
+  describe "PUT upsert and DELETE destroy" do
+    before { api_login(cartographer) }
+
+    it "assigns, reassigns, unassigns via blank route_id, and deletes" do
+      put "#{base_path}/#{finalized_a.id}", as: :json, params: { route_id: route_a.id }
+      expect(response).to have_http_status(:ok)
+      expect(json["team"]).to include("id" => finalized_a.id, "route_id" => route_a.id, "route_name" => "Alpha")
+
+      put "#{base_path}/#{finalized_a.id}", as: :json, params: { route_id: route_b.id }
+      expect(response).to have_http_status(:ok)
+      expect(json["team"]).to include("route_id" => route_b.id, "route_name" => "Beta")
+
+      put "#{base_path}/#{finalized_a.id}", as: :json, params: { route_id: nil }
+      expect(response).to have_http_status(:ok)
+      expect(json["team"]).to include("route_id" => nil, "route_name" => nil)
+
+      put "#{base_path}/#{finalized_a.id}", as: :json, params: { route_id: route_a.id }
+      delete "#{base_path}/#{finalized_a.id}"
+      expect(response).to have_http_status(:no_content)
+      expect(plan.team_assignments.exists?(team_id: finalized_a.id)).to be(false)
+    end
+
+    it "returns 404 for cross-race team and 422 for cross-plan route" do
+      put "#{base_path}/#{other_race_team.id}", as: :json, params: { route_id: route_a.id }
+      expect(response).to have_http_status(:not_found)
+
+      put "#{base_path}/#{finalized_a.id}", as: :json, params: { route_id: other_plan_route.id }
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json["code"]).to eq("invalid_route")
+
+      put "#{base_path}/#{finalized_a.id}", as: :json, params: { route_id: incomplete_route.id }
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json["code"]).to eq("invalid_route")
+    end
+  end
+
+  describe "POST bulk and DELETE clear" do
+    before do
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, team: finalized_a, route: route_a)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: other_plan, team: finalized_a,
+                                                       route: other_plan_route)
+      api_login(cartographer)
+    end
+
+    it "upserts additively by default and replaces when replace=true" do
+      post "#{base_path}/bulk", as: :json, params: {
+        assignments: [{ team_id: finalized_b.id, route_id: route_b.id }]
+      }
+      expect(response).to have_http_status(:ok)
+      expect(json).to eq("updated_count" => 1, "assigned_teams" => 2)
+      expect(plan.team_assignments.exists?(team_id: finalized_a.id)).to be(true)
+
+      post "#{base_path}/bulk", as: :json, params: {
+        replace: true,
+        assignments: [{ team_id: finalized_b.id, route_id: route_a.id }]
+      }
+      expect(response).to have_http_status(:ok)
+      expect(json).to eq("updated_count" => 1, "assigned_teams" => 1)
+      expect(plan.team_assignments.exists?(team_id: finalized_a.id)).to be(false)
+    end
+
+    it "rejects invalid payloads and invalid references without mutating existing rows" do
+      post "#{base_path}/bulk", as: :json, params: { assignments: "nope" }
+      expect(response).to have_http_status(:bad_request)
+
+      post "#{base_path}/bulk", as: :json, params: {
+        replace: true,
+        assignments: [{ team_id: other_race_team.id, route_id: route_a.id }]
+      }
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json["code"]).to eq("invalid_team")
+      expect(plan.team_assignments.count).to eq(1)
+
+      post "#{base_path}/bulk", as: :json, params: {
+        replace: true,
+        assignments: [{ team_id: finalized_b.id, route_id: other_plan_route.id }]
+      }
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json["code"]).to eq("invalid_route")
+      expect(plan.team_assignments.count).to eq(1)
+    end
+
+    it "clears assignments only for the target plan" do
+      delete "#{base_path}/clear"
+      expect(response).to have_http_status(:ok)
+      expect(json["deleted_count"]).to eq(1)
+      expect(plan.team_assignments.count).to eq(0)
+      expect(other_plan.team_assignments.count).to eq(1)
+    end
+  end
+
+  describe "GET export_csv" do
+    before do
+      formula_route = FactoryBot.create(:cartographer_route, route_plan: plan, name: "=HYPERLINK(1)", complete: true)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, team: finalized_b, route: formula_route)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, team: unfinalized_team, route: route_a)
+      api_login(cartographer)
+    end
+
+    it "exports formula-safe CSV without PII and respects include_unfinalized" do
+      get "#{base_path}/export_csv"
+      expect(response).to have_http_status(:ok)
+      rows = CSV.parse(response.body)
+      expect(rows.first).to eq(
+        %w[team_id assigned_team_number bib_number display_number name finalized route_id route_name]
+      )
+      expect(rows.size).to eq(4) # header + 3 finalized teams
+      first_data = rows[1]
+      expect(first_data[4]).to eq("'=SUM(A1:A2)")
+      expect(first_data[7]).to eq("'=HYPERLINK(1)")
+
+      get "#{base_path}/export_csv", params: { include_unfinalized: "true" }
+      expect(CSV.parse(response.body).size).to eq(5)
+    end
+  end
+end
