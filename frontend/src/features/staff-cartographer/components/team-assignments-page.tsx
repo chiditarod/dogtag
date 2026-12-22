@@ -21,6 +21,7 @@ import {
 import type { CartographerBoardRoute, CartographerBoardTeam } from '../types';
 import { abbreviateLocation, buildLocationColorMap } from '../utils/location-badges';
 import { BibAssignmentModal } from './bib-assignment-modal';
+import { ExportsCard } from './exports-card';
 import { InlineTextEditor } from './inline-text-editor';
 
 const selectClass =
@@ -766,6 +767,12 @@ export function TeamAssignmentsPage() {
           })}
         </div>
       </div>
+
+      <ExportsCard
+        planId={plan.id}
+        exportTypes={['timecard_pdf', 'checkin_card_pdf']}
+        includeUnfinalized={includeUnfinalized}
+      />
 
       {bibModalOpen && (
         <BibAssignmentModal

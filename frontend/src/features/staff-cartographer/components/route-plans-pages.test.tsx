@@ -89,6 +89,9 @@ describe('Cartographer RoutePlans pages', () => {
       http.get('/api/v1/staff/cartographer/route_plans/77/routes', () =>
         HttpResponse.json({ routes: [] }),
       ),
+      http.get('/api/v1/staff/cartographer/route_plans/77/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
     );
 
     renderShell('/staff/cartographer/plans/new?race_id=1');
@@ -158,6 +161,9 @@ describe('Cartographer RoutePlans pages', () => {
       http.get('/api/v1/staff/cartographer/route_plans/10/routes', () =>
         HttpResponse.json({ routes: [] }),
       ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
     );
 
     renderShell('/staff/cartographer/plans/10/edit');
@@ -189,6 +195,9 @@ describe('Cartographer RoutePlans pages', () => {
       http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
       http.get('/api/v1/staff/cartographer/route_plans/10/routes', () =>
         HttpResponse.json({ routes: [route1, route2] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/:planId/exports', () =>
+        HttpResponse.json({ exports: [] }),
       ),
       http.get('/api/v1/staff/cartographer/route_plans/11', () => HttpResponse.json(copy)),
       http.get('/api/v1/staff/cartographer/route_plans/11/routes', () =>

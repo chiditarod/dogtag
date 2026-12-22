@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { staffRaceKey } from '@/features/staff-races/api/use-staff-races';
 import type {
+  CartographerExport,
+  CartographerExportType,
   CartographerJob,
   CartographerJobStatus,
   CartographerLeg,
@@ -41,6 +43,7 @@ export const cartographerKeys = {
     planId
       ? ([...cartographerKeys.all, 'legs', planId] as const)
       : ([...cartographerKeys.all, 'legs'] as const),
+  exports: (planId: number) => [...cartographerKeys.routePlan(planId), 'exports'] as const,
   job: (id: number) => [...cartographerKeys.all, 'job', id] as const,
   jobs: (params?: { routePlanId?: number | null; activeOnly?: boolean }) =>
     [...cartographerKeys.all, 'jobs', params ?? {}] as const,
@@ -683,5 +686,31 @@ export function useAutoAssignTeams(planId: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
     },
+  });
+}
+
+export function usePlanExports(planId: number) {
+  return useQuery({
+    queryKey: cartographerKeys.exports(planId),
+    queryFn: () =>
+      apiFetch<{ exports: CartographerExport[] }>(
+        `/staff/cartographer/route_plans/${planId}/exports`,
+      ),
+    enabled: Number.isFinite(planId) && planId > 0,
+  });
+}
+
+export function useCreateExport(planId: number) {
+  return useMutation({
+    mutationFn: (input: {
+      export_type: CartographerExportType;
+      route_ids?: number[];
+      include_unfinalized?: boolean;
+      name_mode?: 'natural' | 'library';
+    }) =>
+      apiFetch<CartographerJob>(`/staff/cartographer/route_plans/${planId}/exports`, {
+        method: 'POST',
+        json: input,
+      }),
   });
 }

@@ -125,6 +125,17 @@ test.describe('SPA staff cartographer team assignments', () => {
     await expect(page.getByText(`Saved bib for ${c.team_a_name}.`)).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).click();
 
+    // Generate Timecards PDF inline and verify the download link serves a real %PDF file.
+    await page.getByLabel('Team name format').selectOption('library');
+    await page.getByRole('button', { name: 'Timecards PDF' }).click();
+    const downloadLink = page.getByRole('link', { name: /Download route-plan-\d+-timecards\.pdf/ });
+    await expect(downloadLink).toBeVisible();
+    const href = await downloadLink.getAttribute('href');
+    const pdfResponse = await page.request.get(href!);
+    expect(pdfResponse.status()).toBe(200);
+    expect(pdfResponse.headers()['content-type']).toContain('application/pdf');
+    expect((await pdfResponse.body()).subarray(0, 4).toString()).toBe('%PDF');
+
     // Admin sees read-only bib number and assigned route on StaffTeamPanel.
     await login(page, c.admin_email, c.password);
     await page.goto(`/register/teams/${c.team_a_id}`);
