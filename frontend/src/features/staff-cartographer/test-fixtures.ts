@@ -1,4 +1,6 @@
 import type {
+  CartographerBoardRoute,
+  CartographerBoardTeam,
   CartographerJob,
   CartographerLeg,
   CartographerLocation,
@@ -7,6 +9,7 @@ import type {
   CartographerRoutePlan,
   CartographerRouteSummary,
   CartographerStats,
+  CartographerTeamAssignmentsResponse,
 } from './types';
 
 export function makeStats(overrides: Partial<CartographerStats> = {}): CartographerStats {
@@ -196,6 +199,54 @@ export function makeRouteDetail(
       },
     ],
     map_image_url: '/api/v1/staff/cartographer/route_plans/10/routes/50/map_image',
+    ...overrides,
+  };
+}
+
+export function makeBoardTeam(
+  overrides: Partial<CartographerBoardTeam> = {},
+): CartographerBoardTeam {
+  return {
+    id: 1,
+    name: 'Alpha Dogs',
+    library_name: 'Alpha Dogs',
+    assigned_team_number: 10,
+    bib_number: null,
+    display_number: 10,
+    finalized: true,
+    route_id: null,
+    route_name: null,
+    ...overrides,
+  };
+}
+
+export function makeBoardRoute(
+  overrides: Partial<CartographerBoardRoute> = {},
+): CartographerBoardRoute {
+  return {
+    id: 50,
+    name: 'North Loop',
+    selected: true,
+    complete: true,
+    assigned_count: 0,
+    ...overrides,
+  };
+}
+
+export function makeTeamAssignmentsResponse(
+  overrides: Partial<CartographerTeamAssignmentsResponse> = {},
+): CartographerTeamAssignmentsResponse {
+  return {
+    summary: {
+      total_teams: 2,
+      finalized_teams: 2,
+      unfinalized_teams: 0,
+      assigned_teams: 0,
+      unassigned_finalized_teams: 2,
+      assigned_unfinalized_teams: 0,
+    },
+    teams: [makeBoardTeam({ id: 1, name: 'Alpha Dogs' }), makeBoardTeam({ id: 2, name: 'Beta Pack', assigned_team_number: 11, display_number: 11 })],
+    routes: [makeBoardRoute({ id: 50, name: 'North Loop' }), makeBoardRoute({ id: 51, name: 'South Loop' })],
     ...overrides,
   };
 }

@@ -202,3 +202,38 @@ export interface CartographerLogoResponse {
   content_type: string;
   byte_size: number;
 }
+
+export interface CartographerBoardTeam {
+  id: number;
+  name: string;
+  library_name: string;
+  assigned_team_number: number | null;
+  bib_number: number | null;
+  display_number: number | null;
+  finalized: boolean;
+  route_id: number | null;
+  route_name: string | null;
+}
+
+export interface CartographerBoardRoute {
+  id: number;
+  name: string | null;
+  selected: boolean;
+  complete: boolean;
+  assigned_count: number;
+}
+
+export interface CartographerTeamAssignmentsSummary {
+  total_teams: number;
+  finalized_teams: number;
+  unfinalized_teams: number;
+  assigned_teams: number;
+  unassigned_finalized_teams: number;
+  assigned_unfinalized_teams: number;
+}
+
+export interface CartographerTeamAssignmentsResponse {
+  summary: CartographerTeamAssignmentsSummary;
+  teams: CartographerBoardTeam[];
+  routes: CartographerBoardRoute[];
+}

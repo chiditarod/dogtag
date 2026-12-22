@@ -12,6 +12,7 @@ import { RoutePlanDetailPage } from '../components/route-plan-detail-page';
 import { RoutePlanEditPage } from '../components/route-plan-edit-page';
 import { RoutePlanNewPage } from '../components/route-plan-new-page';
 import { RoutePlansPage } from '../components/route-plans-page';
+import { TeamAssignmentsPage } from '../components/team-assignments-page';
 
 const subNavLink =
   'rounded px-2.5 py-1.5 text-sm font-semibold text-link hover:underline aria-[current=page]:bg-flag/40 aria-[current=page]:text-navy';
@@ -43,6 +44,7 @@ export function CartographerShellRoute() {
         <Route path="plans/new" element={<RoutePlanNewPage />} />
         <Route path="plans/:planId" element={<RoutePlanDetailPage />} />
         <Route path="plans/:planId/edit" element={<RoutePlanEditPage />} />
+        <Route path="plans/:planId/teams" element={<TeamAssignmentsPage />} />
         <Route path="plans/:planId/routes/:routeId" element={<RouteDetailPage />} />
         <Route path="locations" element={<LocationsPage />} />
         <Route path="locations/new" element={<LocationNewPage />} />
