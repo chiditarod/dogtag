@@ -10,4 +10,8 @@ json.races @races do |race|
   json.finalized_team_count @finalized_counts.fetch(race.id, 0)
   json.route_plan_count @plan_counts.fetch(race.id, 0)
   json.active_route_plan_id @active_plan_ids[race.id]
+  logo_updated_at = @race_logo_versions[race.id]
+  json.has_logo !logo_updated_at.nil?
+  logo_path = "/api/v1/staff/cartographer/races/#{race.id}/logo"
+  json.logo_url Cartographer::LogoActions.versioned_url(logo_path, logo_updated_at)
 end

@@ -80,6 +80,7 @@ Rails.application.routes.draw do
         resources :races, only: [:index, :new, :show, :create, :update, :destroy] do
           get :export, on: :member, defaults: { format: :csv }
           get :progress, on: :member
+          resource :logo, only: %i[show update destroy], controller: "race_logos"
           resources :requirements, only: [:index, :create]
         end
         resources :requirements, only: [:show, :update, :destroy] do
@@ -94,13 +95,37 @@ Rails.application.routes.draw do
         namespace :cartographer do
           resource :stats, only: [:show], controller: "stats"
           get :geocode_search, to: "geocode_search#show"
-          resources :races, only: [:index]
+          resources :races, only: [:index] do
+            resource :logo, only: %i[show update destroy], controller: "race_logos"
+          end
           resources :locations, only: [:index, :show, :create, :update, :destroy]
           resources :legs, only: [:index, :destroy]
           resources :jobs, only: [:index, :show]
           namespace :operations do
             post :geocode
             post :generate_legs
+          end
+          resources :route_plans, only: [:index, :show, :create, :update, :destroy] do
+            member do
+              post :duplicate
+              post :activate
+              post :deactivate
+            end
+            resource :logo, only: [:show, :update, :destroy], controller: "route_plan_logos"
+            resources :routes, only: [:index, :show, :create, :update, :destroy] do
+              collection do
+                post :bulk_select
+                delete :bulk_destroy
+                get :export_csv
+                post :export_csv
+              end
+              member do
+                get :map_image
+              end
+            end
+            post "operations/generate_routes", to: "route_plan_operations#generate_routes"
+            post "operations/rank_routes", to: "route_plan_operations#rank_routes"
+            post "operations/auto_select", to: "route_plan_operations#auto_select"
           end
         end
       end

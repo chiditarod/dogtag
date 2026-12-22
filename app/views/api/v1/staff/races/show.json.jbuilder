@@ -22,5 +22,7 @@ json.race do
   end
   json.can_destroy can?(:destroy, @race)
   json.has_teams counts[:total].positive?
+  json.has_print_logo @has_print_logo
+  json.print_logo_url Cartographer::LogoActions.versioned_url("/api/v1/staff/races/#{@race.id}/logo", @print_logo_updated_at)
 end
 json.time_zones Race.selectable_time_zones.sort
