@@ -1752,6 +1752,25 @@ namespace :test_seeds do
     test_users.where.not(owns_team).destroy_all
     Race.where("name LIKE ?", "Race %").destroy_all
 
+    # Cartographer locations/legs use ON DELETE RESTRICT, so sweep test fixtures only after test races
+    # (and their cascaded route plans) are gone, skipping rows still referenced by non-test plans or routes.
+    test_location_ids = Cartographer::Location.where("name LIKE ?", "Test Location%").select(:id)
+    referenced_leg_ids = Cartographer::LegsRoute.select(:leg_id)
+    Cartographer::Leg.where(start_id: test_location_ids)
+                     .or(Cartographer::Leg.where(finish_id: test_location_ids))
+                     .where.not(id: referenced_leg_ids)
+                     .delete_all
+
+    Cartographer::Location.where("name LIKE ?", "Test Location%")
+                          .where.not(id: Cartographer::LocationsRoutePlan.select(:location_id))
+                          .where.not(id: Cartographer::RoutePlan.select(:start_id))
+                          .where.not(id: Cartographer::RoutePlan.select(:finish_id))
+                          .where.not(id: Cartographer::Leg.select(:start_id))
+                          .where.not(id: Cartographer::Leg.select(:finish_id))
+                          .delete_all
+
+    Cartographer::Job.where(route_plan_id: nil).where("message LIKE ?", "Test %").delete_all
+
     puts "  ✓ Deleted #{count[:users] - kept_users} test users"
     puts "  ✓ Kept #{kept_users} @example.com users who still own other teams" if kept_users.positive?
     puts "  ✓ Deleted #{count[:teams]} test teams"

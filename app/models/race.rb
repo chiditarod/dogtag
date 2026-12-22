@@ -61,6 +61,9 @@ class Race < ApplicationRecord
 
   has_many :teams
   has_many :super_bonus_passes, dependent: nil
+  has_many :cartographer_route_plans, class_name: "Cartographer::RoutePlan", dependent: :delete_all
+  # DB FK ON DELETE CASCADE avoids loading bytea before deletion.
+  has_one :cartographer_logo, class_name: "Cartographer::RaceLogo", inverse_of: :race, dependent: nil
   MAX_TEAMS_PER_RACE = 4096 # arbitrary number of maximum teams per race.
 
   # Each race has different registration requirements that needs

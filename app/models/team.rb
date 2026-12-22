@@ -23,6 +23,7 @@ class Team < ApplicationRecord
   validates :experience, presence: true
   validates :experience, :numericality => { :only_integer => true, :greater_than_or_equal_to => 0 }
   validates :other_buddies, length: { maximum: OTHER_BUDDIES_MAX_LENGTH }
+  validates :bib_number, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates_with TeamValidator
 
   include Wisper.model
@@ -53,6 +54,7 @@ class Team < ApplicationRecord
   # The Super Bonus Pass held for this team, if any. The foreign key nulls team_id when the team is
   # deleted; the hooks below also clear reserved_at on exactly the passes that were reserved for it.
   has_one :reserved_bonus_pass, -> { live }, class_name: "SuperBonusPass", dependent: nil
+  has_many :cartographer_team_assignments, class_name: "Cartographer::TeamAssignment", dependent: :delete_all
 
   before_validation :normalize_other_buddies
   before_destroy :remember_reserved_bonus_pass_ids, prepend: true
@@ -65,6 +67,11 @@ class Team < ApplicationRecord
   # Library filing order, so "The Secret Gentlemen" sorts under S: "Secret Gentlemen, The".
   def library_name
     name.to_s.sub(/\A[[:space:]]*(?<the>the)[[:space:]]+(?<rest>[^[:space:]].*?)[[:space:]]*\z/i) { "#{$~[:rest]}, #{$~[:the]}" }
+  end
+
+  # Preferred display number for race-day boards and cards: explicit bib override, else assigned team number.
+  def display_number
+    bib_number || assigned_team_number
   end
 
   # A team that never finished registering: nothing paid (not even a refunded or reopened payment, which
@@ -312,11 +319,13 @@ class Team < ApplicationRecord
   end
 
   def next_available_team_num
-    teams = Team.where(race_id: race.id).where('teams.assigned_team_number IS NOT NULL')
-    used_numbers = teams.map(&:assigned_team_number).compact
+    columns = has_attribute?(:bib_number) ? %i[assigned_team_number bib_number] : %i[assigned_team_number]
+    used_numbers = Team.where(race_id: race.id)
+                       .pluck(*columns)
+                       .flatten.compact.to_set
 
     (1..Race::MAX_TEAMS_PER_RACE).detect do |n|
-      ! used_numbers.include?(n)
+      !used_numbers.include?(n)
     end
   end
 
@@ -332,12 +341,12 @@ class Team < ApplicationRecord
       table.concat(make_body(race, options, person_keys, user_keys))
     end
 
-    private
-
-    # Spreadsheet apps evaluate cells that start with these characters as formulas.
+    # Spreadsheet apps evaluate cells that start with formula characters as formulas.
     def spreadsheet_safe(value)
-      value.start_with?("=", "+", "-", "@") ? "'#{value}" : value
+      SpreadsheetSafe.call(value)
     end
+
+    private
 
     def racing_with_cell(team)
       team.racing_with_names.map { |name| spreadsheet_safe(name) }.join("; ")

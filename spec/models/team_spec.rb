@@ -978,4 +978,23 @@ describe Team do
       expect(team).not_to be_deletable
     end
   end
+
+  describe "#display_number and .spreadsheet_safe" do
+    it "prefers bib_number over assigned_team_number" do
+      team = FactoryBot.build(:team, assigned_team_number: 12, bib_number: nil)
+      expect(team.display_number).to eq(12)
+
+      team.bib_number = 99
+      expect(team.display_number).to eq(99)
+    end
+
+    it "handles nil and neutralizes formula prefixes in Team.spreadsheet_safe" do
+      expect(described_class.spreadsheet_safe(nil)).to eq("")
+      expect(described_class.spreadsheet_safe("Plain")).to eq("Plain")
+      expect(described_class.spreadsheet_safe("=SUM(A1)")).to eq("'=SUM(A1)")
+      expect(described_class.spreadsheet_safe("+1")).to eq("'+1")
+      expect(described_class.spreadsheet_safe("-1")).to eq("'-1")
+      expect(described_class.spreadsheet_safe("@cmd")).to eq("'@cmd")
+    end
+  end
 end

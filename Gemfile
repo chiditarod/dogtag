@@ -92,3 +92,7 @@ end
 gem 'tzinfo-data'
 
 gem "commonmarker", "~> 2.0"
+
+# cartographer (route planning & printable PDFs; prawn loaded lazily inside PDF services)
+gem "google_maps_service_ruby", require: false
+gem "prawn", "~> 2.5", require: false
