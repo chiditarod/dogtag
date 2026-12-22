@@ -216,6 +216,13 @@ export function makeBoardTeam(
     finalized: true,
     route_id: null,
     route_name: null,
+    collaborating: null,
+    new_team: null,
+    other_buddies: null,
+    buddies: [],
+    named_by: [],
+    split_buddy_ids: [],
+    filter_values: {},
     ...overrides,
   };
 }
@@ -226,9 +233,19 @@ export function makeBoardRoute(
   return {
     id: 50,
     name: 'North Loop',
+    notes: null,
     selected: true,
     complete: true,
+    custom: false,
     assigned_count: 0,
+    rookie_count: 0,
+    distance: 3.1,
+    distance_unit: 'mi',
+    location_sequence: [
+      { id: 1, name: 'Cobra Lounge' },
+      { id: 2, name: 'Five Star Bar' },
+      { id: 4, name: 'Empty Bottle' },
+    ],
     ...overrides,
   };
 }
@@ -244,7 +261,10 @@ export function makeTeamAssignmentsResponse(
       assigned_teams: 0,
       unassigned_finalized_teams: 2,
       assigned_unfinalized_teams: 0,
+      rookie_teams: 0,
+      split_buddy_teams: 0,
     },
+    filter_fields: [],
     teams: [makeBoardTeam({ id: 1, name: 'Alpha Dogs' }), makeBoardTeam({ id: 2, name: 'Beta Pack', assigned_team_number: 11, display_number: 11 })],
     routes: [makeBoardRoute({ id: 50, name: 'North Loop' }), makeBoardRoute({ id: 51, name: 'South Loop' })],
     ...overrides,

@@ -83,7 +83,9 @@ describe "API v1 staff cartographer team assignments", type: :request do
         "unfinalized_teams" => 1,
         "assigned_teams" => 2,
         "unassigned_finalized_teams" => 2,
-        "assigned_unfinalized_teams" => 1
+        "assigned_unfinalized_teams" => 1,
+        "rookie_teams" => 0,
+        "split_buddy_teams" => 0
       )
 
       expect(json["teams"].pluck("id")).to eq([finalized_b.id, finalized_a.id, finalized_nil.id])
@@ -223,6 +225,141 @@ describe "API v1 staff cartographer team assignments", type: :request do
 
       get "#{base_path}/export_csv", params: { include_unfinalized: "true" }
       expect(CSV.parse(response.body).size).to eq(5)
+    end
+  end
+
+  describe "Tier 2 board intelligence and auto_assign" do
+    let(:filtered_race) do
+      FactoryBot.create(:race, filter_field: "cart_theme, extra_tag", jsonform: {
+        schema: {
+          type: "object",
+          properties: {
+            cart_theme: { type: "string" },
+            extra_tag: { type: "string" },
+            secret_note: { type: "string" }
+          }
+        }
+      }.to_json)
+    end
+    let(:filtered_plan) { FactoryBot.create(:cartographer_route_plan, race: filtered_race) }
+    let!(:sel_a) do
+      FactoryBot.create(:cartographer_route, route_plan: filtered_plan, name: "Loop A", complete: true, selected: true)
+    end
+    let!(:sel_b) do
+      FactoryBot.create(:cartographer_route, route_plan: filtered_plan, name: "Loop B",
+                                             complete: true, selected: true, custom: true)
+    end
+    let!(:t1) do
+      FactoryBot.create(:team, race: filtered_race, name: "One", finalized: true, new_team: true,
+                               other_buddies: "The Unlisted",
+                               jsonform: { cart_theme: "Space", extra_tag: "Art", secret_note: "PRIVATE" }.to_json)
+    end
+    let!(:t2) { FactoryBot.create(:team, race: filtered_race, name: "Two", finalized: true, new_team: false) }
+    let!(:t3) { FactoryBot.create(:team, race: filtered_race, name: "Three", finalized: true, new_team: false) }
+
+    before do
+      FactoryBot.create(:team_buddy, team: t1, buddy_team: t2)
+      FactoryBot.create(:team_buddy, team: t2, buddy_team: t1)
+      FactoryBot.create(:team_buddy, team: t1, buddy_team: t3)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: filtered_plan, team: t1, route: sel_a)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: filtered_plan, team: t2, route: sel_b)
+      api_login(cartographer)
+    end
+
+    it "exposes mutual/one-way buddies, other_buddies, split flags, rookies, and whitelisted filter_values only" do
+      get "/api/v1/staff/cartographer/route_plans/#{filtered_plan.id}/team_assignments"
+      expect(response).to have_http_status(:ok)
+      expect(json["filter_fields"]).to eq(%w[cart_theme extra_tag])
+      expect(json["summary"]).to include("rookie_teams" => 1, "split_buddy_teams" => 2)
+
+      by_id = json["teams"].index_by { |row| row["id"] }
+      expect(by_id[t1.id]["buddies"]).to eq([
+        { "team_id" => t3.id, "name" => "Three", "mutual" => false },
+        { "team_id" => t2.id, "name" => "Two", "mutual" => true }
+      ])
+      expect(by_id[t1.id]["other_buddies"]).to eq("The Unlisted")
+      expect(by_id[t1.id]["split_buddy_ids"]).to eq([t2.id])
+      expect(by_id[t3.id]["split_buddy_ids"]).to eq([])
+      expect(by_id[t1.id]["filter_values"]).to eq("cart_theme" => "Space", "extra_tag" => "Art")
+      expect(by_id[t1.id]).not_to have_key("jsonform")
+      expect(response.body).not_to include("PRIVATE")
+      expect(by_id[t3.id]["named_by"]).to eq([{ "team_id" => t1.id, "name" => "One" }])
+
+      routes_by_id = json["routes"].index_by { |row| row["id"] }
+      expect(routes_by_id[sel_a.id]["rookie_count"]).to eq(1)
+      expect(routes_by_id[sel_a.id]["custom"]).to be(false)
+      expect(routes_by_id[sel_b.id]["rookie_count"]).to eq(0)
+      expect(routes_by_id[sel_b.id]["custom"]).to be(true)
+    end
+
+    it "runs auto_assign and returns 422 when no routes are selected" do
+      post "/api/v1/staff/cartographer/route_plans/#{filtered_plan.id}/team_assignments/auto_assign", as: :json
+      expect(response).to have_http_status(:ok)
+      expect(json["assigned_count"]).to eq(1)
+      expect(json["warnings"]).to eq([])
+
+      empty_plan = FactoryBot.create(:cartographer_route_plan, race: race)
+      post "/api/v1/staff/cartographer/route_plans/#{empty_plan.id}/team_assignments/auto_assign", as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json["code"]).to eq("no_selected_routes")
+    end
+
+    it "exposes route notes, distance, and location_sequence in constant SQL query count" do
+      count_sql = lambda do |&block|
+        count = 0
+        callback = lambda do |_name, _start, _finish, _id, payload|
+          next if payload[:name] == "SCHEMA" || payload[:sql].match?(/\A\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i)
+
+          count += 1
+        end
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &block)
+        count
+      end
+
+      loc_a = FactoryBot.create(:cartographer_location, name: "Start Spot")
+      loc_b = FactoryBot.create(:cartographer_location, name: "Mid 1")
+      loc_c = FactoryBot.create(:cartographer_location, name: "Mid 2")
+      loc_d = FactoryBot.create(:cartographer_location, name: "Mid 3")
+      loc_e = FactoryBot.create(:cartographer_location, name: "Mid 4")
+      q_plan = FactoryBot.create(:cartographer_route_plan, race: filtered_race, start: loc_a, finish: loc_a)
+      q_plan.locations << [loc_a, loc_b, loc_c, loc_d, loc_e]
+
+      make_route = lambda do |name, mid, notes: nil|
+        l1 = Cartographer::Leg.find_or_create_by!(start: loc_a, finish: mid) { |l| l.distance = 804.67 }
+        l2 = Cartographer::Leg.find_or_create_by!(start: mid, finish: loc_a) { |l| l.distance = 804.67 }
+        route = q_plan.routes.build(custom: true, name: name, notes: notes, complete: true, selected: true)
+        route.legs_routes.build(leg: l1, position: 1)
+        route.legs_routes.build(leg: l2, position: 2)
+        route.save!
+        route
+      end
+
+      first_route = make_route.call("R1", loc_b, notes: "Watch curbs")
+      one_route_queries = count_sql.call do
+        get "/api/v1/staff/cartographer/route_plans/#{q_plan.id}/team_assignments"
+      end
+      expect(response).to have_http_status(:ok)
+      r_json = json["routes"].find { |r| r["id"] == first_route.id }
+      expect(r_json).to include(
+        "notes" => "Watch curbs",
+        "distance" => 1.0,
+        "distance_unit" => "mi",
+        "location_sequence" => [
+          { "id" => loc_a.id, "name" => "Start Spot" },
+          { "id" => loc_b.id, "name" => "Mid 1" },
+          { "id" => loc_a.id, "name" => "Start Spot" }
+        ]
+      )
+
+      make_route.call("R2", loc_c)
+      make_route.call("R3", loc_d)
+      make_route.call("R4", loc_e)
+      four_route_queries = count_sql.call do
+        get "/api/v1/staff/cartographer/route_plans/#{q_plan.id}/team_assignments"
+      end
+      expect(response).to have_http_status(:ok)
+      expect(json["routes"].size).to eq(4)
+      expect(four_route_queries).to eq(one_route_queries)
     end
   end
 end

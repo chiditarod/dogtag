@@ -646,3 +646,42 @@ export function useClearRaceBibs(raceId: number, _planId: number) {
     },
   });
 }
+
+export function useAutoFillRaceBibs(raceId: number, _planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ startNumber, teamIds }: { startNumber: number; teamIds: number[] }) =>
+      apiFetch<{ assigned_count: number; assignments: Record<string, number> }>(
+        `/staff/cartographer/races/${raceId}/bibs/auto_fill`,
+        {
+          method: 'POST',
+          json: { start_number: startNumber, team_ids: teamIds },
+        },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.all });
+    },
+  });
+}
+
+export function useAutoAssignTeams(planId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (includeUnfinalized: boolean) =>
+      apiFetch<{
+        assigned_count: number;
+        clusters_placed: number;
+        route_counts: Record<string, number>;
+        warnings?: string[];
+      }>(
+        `/staff/cartographer/route_plans/${planId}/team_assignments/auto_assign`,
+        {
+          method: 'POST',
+          json: { include_unfinalized: includeUnfinalized },
+        },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+    },
+  });
+}

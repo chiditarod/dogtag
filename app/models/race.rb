@@ -127,7 +127,8 @@ class Race < ApplicationRecord
 
   def filter_field_array
     return [] if filter_field.nil?
-    filter_field.split(',')
+
+    filter_field.split(',').map(&:strip).reject(&:empty?)
   end
 
   def enabled_requirements

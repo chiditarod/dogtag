@@ -23,6 +23,14 @@ describe Race do
     describe 'current'
   end
 
+  describe '#filter_field_array' do
+    it 'trims whitespace and drops empty segments' do
+      race = FactoryBot.build(:race, filter_field: ' division , , theme ,  ')
+      expect(race.filter_field_array).to eq(%w[division theme])
+      expect(FactoryBot.build(:race, filter_field: nil).filter_field_array).to eq([])
+    end
+  end
+
   describe 'validation' do
     it 'succeeds when all required parameters are present' do
       expect(FactoryBot.build(:race)).to be_valid

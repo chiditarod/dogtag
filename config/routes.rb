@@ -98,6 +98,7 @@ Rails.application.routes.draw do
           resources :races, only: [:index] do
             resource :logo, only: %i[show update destroy], controller: "race_logos"
             put "teams/:team_id/bib", to: "team_bibs#update", constraints: { team_id: /\d+/ }
+            post "bibs/auto_fill", to: "team_bibs#auto_fill"
             delete "bibs", to: "team_bibs#destroy_all"
           end
           resources :locations, only: [:index, :show, :create, :update, :destroy]
@@ -131,6 +132,7 @@ Rails.application.routes.draw do
             resources :team_assignments, only: [:index], controller: "team_assignments" do
               collection do
                 post :bulk
+                post :auto_assign
                 delete :clear
                 get :export_csv
               end

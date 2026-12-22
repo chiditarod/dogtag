@@ -7,22 +7,31 @@ module Api
     module Staff
       module Cartographer
         class TeamAssignmentsController < BaseController
-          TEAM_COLUMNS = %i[id race_id name assigned_team_number bib_number finalized].freeze
+          TEAM_COLUMNS = %i[
+            id race_id name assigned_team_number bib_number finalized
+            collaborating other_buddies new_team jsonform
+          ].freeze
 
           before_action :load_route_plan
 
           def index
             include_unfinalized = cast_bool?(params[:include_unfinalized])
             all_teams = load_race_teams
+            teams_by_id = all_teams.index_by(&:id)
             route_id_by_team_id, all_routes_by_id = load_assignment_lookup
+            @filter_fields = @route_plan.race.filter_field_array
 
-            @summary = build_summary(all_teams, route_id_by_team_id)
+            @buddy_info = build_buddy_info(all_teams, teams_by_id, route_id_by_team_id)
+            @filter_values_by_team_id = build_filter_values(all_teams, @filter_fields)
             filtered = include_unfinalized ? all_teams : all_teams.select(&:finalized)
+            @summary = build_summary(all_teams, filtered, route_id_by_team_id, @buddy_info)
             @teams = sort_teams(filtered)
             @route_id_by_team_id = route_id_by_team_id
             @routes_by_id = all_routes_by_id
             @routes = all_routes_by_id.values.select(&:complete).sort_by { |r| [r.selected ? 0 : 1, r.id] }
             @assigned_counts = route_id_by_team_id.values.tally
+            @rookie_counts = build_rookie_counts(teams_by_id, route_id_by_team_id)
+            @legs_by_route_id, @locations_by_id = load_route_legs(@routes)
           end
 
           def upsert
@@ -95,6 +104,23 @@ module Api
             }
           end
 
+          def auto_assign
+            result = ::Cartographer::TeamAutoAssigner.call(
+              route_plan: @route_plan,
+              include_unfinalized: cast_bool?(params[:include_unfinalized])
+            )
+            if result.ok
+              render json: {
+                assigned_count: result.assigned_count,
+                clusters_placed: result.clusters_placed,
+                route_counts: result.route_counts,
+                warnings: result.warnings
+              }
+            else
+              render_errors(result.error, status: :unprocessable_entity, code: result.code.to_s)
+            end
+          end
+
           def clear
             deleted = @route_plan.team_assignments.delete_all
             render json: { deleted_count: deleted }
@@ -120,11 +146,84 @@ module Api
 
           def load_assignment_lookup
             route_id_by_team_id = @route_plan.team_assignments.pluck(:team_id, :route_id).to_h
-            routes_by_id = @route_plan.routes.select(:id, :name, :complete, :selected).index_by(&:id)
+            routes_by_id = @route_plan.routes.select(:id, :name, :notes, :complete, :selected, :custom).index_by(&:id)
             [route_id_by_team_id, routes_by_id]
           end
 
-          def build_summary(all_teams, route_id_by_team_id)
+          def load_route_legs(routes)
+            ::Cartographer::RouteLegsPreloader.call(routes.map(&:id))
+          end
+
+          def build_buddy_info(all_teams, teams_by_id, route_id_by_team_id)
+            team_ids = all_teams.map(&:id)
+            outbound = Hash.new { |h, k| h[k] = [] }
+            inbound = Hash.new { |h, k| h[k] = [] }
+
+            TeamBuddy.where(team_id: team_ids).pluck(:team_id, :buddy_team_id).each do |from_id, to_id|
+              next unless teams_by_id.key?(to_id)
+
+              outbound[from_id] << to_id
+              inbound[to_id] << from_id
+            end
+
+            all_teams.to_h do |team|
+              out_ids = outbound[team.id].uniq
+              in_ids = inbound[team.id].uniq
+              in_set = in_ids.to_set
+              out_set = out_ids.to_set
+
+              buddies = out_ids.map do |bid|
+                { team_id: bid, name: teams_by_id[bid].name, mutual: in_set.include?(bid) }
+              end
+              buddies.sort_by! { |entry| [entry[:name].to_s.downcase, entry[:team_id]] }
+
+              named_by = in_ids.reject { |bid| out_set.include?(bid) }.map do |bid|
+                { team_id: bid, name: teams_by_id[bid].name }
+              end
+              named_by.sort_by! { |entry| [entry[:name].to_s.downcase, entry[:team_id]] }
+
+              connected = (out_ids + in_ids).uniq
+              my_route = route_id_by_team_id[team.id]
+              split_ids = connected.select do |bid|
+                other_route = route_id_by_team_id[bid]
+                my_route.present? && other_route.present? && my_route != other_route
+              end.sort
+
+              [team.id, { buddies: buddies, named_by: named_by, split_buddy_ids: split_ids }]
+            end
+          end
+
+          def build_filter_values(all_teams, filter_fields)
+            return {} if filter_fields.empty?
+
+            all_teams.to_h do |team|
+              parsed = parse_jsonform(team.jsonform)
+              values = filter_fields.each_with_object({}) do |key, acc|
+                raw = parsed[key]
+                acc[key] = raw.is_a?(Array) ? raw.map(&:to_s).compact_blank.join(", ") : raw.to_s if raw.present?
+              end
+              [team.id, values]
+            end
+          end
+
+          def parse_jsonform(raw)
+            return {} if raw.blank?
+
+            parsed = JSON.parse(raw)
+            parsed.is_a?(Hash) ? parsed : {}
+          rescue JSON::ParserError
+            {}
+          end
+
+          def build_rookie_counts(teams_by_id, route_id_by_team_id)
+            counts = Hash.new(0)
+            route_id_by_team_id.each do |team_id, route_id|
+              counts[route_id] += 1 if teams_by_id[team_id]&.new_team == true
+            end
+            counts
+          end
+
+          def build_summary(all_teams, visible_teams, route_id_by_team_id, buddy_info)
             finalized = all_teams.select(&:finalized)
             unfinalized = all_teams.reject(&:finalized)
             {
@@ -133,7 +232,9 @@ module Api
               unfinalized_teams: unfinalized.size,
               assigned_teams: route_id_by_team_id.size,
               unassigned_finalized_teams: finalized.count { |t| !route_id_by_team_id.key?(t.id) },
-              assigned_unfinalized_teams: unfinalized.count { |t| route_id_by_team_id.key?(t.id) }
+              assigned_unfinalized_teams: unfinalized.count { |t| route_id_by_team_id.key?(t.id) },
+              rookie_teams: finalized.count { |t| t.new_team == true },
+              split_buddy_teams: visible_teams.count { |t| buddy_info.fetch(t.id)[:split_buddy_ids].any? }
             }
           end
 
