@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { User } from '@/features/auth/api/use-me';
-import { isStaff, STAFF_ROLES } from '@/features/staff/utils';
+import { isStaff, isTeamStaff, STAFF_ROLES, TEAM_STAFF_ROLES } from '@/features/staff/utils';
 import { user } from '@/test/fixtures';
 
 const withRoles = (roles: string[]): User => ({ ...user, roles });
@@ -24,5 +24,20 @@ describe('isStaff', () => {
     expect(isStaff(undefined)).toBe(false);
     const { roles: _roles, ...noRoles } = user;
     expect(isStaff(noRoles as User)).toBe(false);
+  });
+});
+
+describe('isTeamStaff', () => {
+  it.each(TEAM_STAFF_ROLES)('is true for %s', (role) => {
+    expect(isTeamStaff(withRoles([role]))).toBe(true);
+  });
+
+  it('is false for cartographer alone, empty, unknown roles, or missing user', () => {
+    expect(isTeamStaff(withRoles(['cartographer']))).toBe(false);
+    expect(isTeamStaff(withRoles([]))).toBe(false);
+    expect(isTeamStaff(withRoles(['volunteer']))).toBe(false);
+    expect(isTeamStaff(undefined)).toBe(false);
+    const { roles: _roles, ...noRoles } = user;
+    expect(isTeamStaff(noRoles as User)).toBe(false);
   });
 });

@@ -6,14 +6,18 @@ describe('staffNavItems', () => {
     expect(staffNavItems(['refunder']).map((item) => item.to)).toEqual(['/staff/users', '/staff/payments']);
   });
 
-  it('gives operators and admins Races, Users, Emails then Payments', () => {
-    const expected = ['/staff/races', '/staff/users', '/staff/emails', '/staff/payments'];
-    expect(staffNavItems(['operator']).map((item) => item.to)).toEqual(expected);
-    expect(staffNavItems(['admin']).map((item) => item.to)).toEqual(expected);
+  it('gives operators Races, Users, Emails then Payments, and admins also get Cartographer', () => {
+    const operatorNav = ['/staff/races', '/staff/users', '/staff/emails', '/staff/payments'];
+    expect(staffNavItems(['operator']).map((item) => item.to)).toEqual(operatorNav);
+    expect(staffNavItems(['admin']).map((item) => item.to)).toEqual([...operatorNav, '/staff/cartographer']);
+  });
+
+  it('gives cartographers only Cartographer', () => {
+    expect(staffNavItems(['cartographer']).map((item) => item.to)).toEqual(['/staff/cartographer']);
   });
 
   it('gives a user with several roles each item once, in display order', () => {
-    expect(staffNavItems(['refunder', 'operator']).map((item) => item.to)).toEqual(
+    expect(staffNavItems(['refunder', 'operator', 'cartographer']).map((item) => item.to)).toEqual(
       STAFF_NAV.map((item) => item.to),
     );
   });
@@ -28,15 +32,20 @@ describe('staffNavItems', () => {
     expect(rolesFor('/staff/payments')).toContain('refunder');
     expect(rolesFor('/staff/emails')).toEqual(['admin', 'operator']);
     expect(rolesFor('/staff/users')).toEqual(['admin', 'operator', 'refunder']);
+    expect(rolesFor('/staff/cartographer')).toEqual(['admin', 'cartographer']);
     expect(rolesFor('/staff/nope')).toEqual([]);
   });
 });
 
 describe('staffLandingPath', () => {
-  it('lands refunders on Payments and operators and admins on Races', () => {
+  it('lands refunders on Payments, cartographers on Cartographer, and operators/admins on Races', () => {
     expect(staffLandingPath(['refunder'])).toBe('/staff/payments');
+    expect(staffLandingPath(['cartographer'])).toBe('/staff/cartographer');
+    expect(staffLandingPath(['refunder', 'cartographer'])).toBe('/staff/payments');
+    expect(staffLandingPath(['operator', 'cartographer'])).toBe('/staff/races');
     expect(staffLandingPath(['operator'])).toBe('/staff/races');
     expect(staffLandingPath(['admin'])).toBe('/staff/races');
     expect(staffLandingPath(['refunder', 'operator'])).toBe('/staff/races');
+    expect(staffLandingPath([])).toBe('/staff/payments');
   });
 });

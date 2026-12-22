@@ -96,4 +96,41 @@ describe('staff routes', () => {
     expect(await screen.findByRole('heading', { name: t('staff.races.heading') })).toBeInTheDocument();
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/register/staff/races'));
   });
+
+  it('/staff redirects a cartographer to /staff/cartographer and shows only Cartographer in nav', async () => {
+    asUser(['cartographer']);
+    const { router } = renderApp('/staff');
+    expect(await screen.findByRole('heading', { name: t('staff.cartographer.heading') })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/register/staff/cartographer');
+    const nav = screen.getByRole('navigation', { name: t('staff.nav') });
+    expect(within(nav).getByRole('link', { name: t('staff.nav.cartographer') })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: t('staff.nav.races') })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: t('staff.nav.users') })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: t('staff.nav.emails') })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: t('staff.nav.payments') })).not.toBeInTheDocument();
+  });
+
+  it.each(['/staff/races', '/staff/users', '/staff/users/1', '/staff/emails', '/staff/payments'])(
+    'cartographer typing %s sees Not allowed with staff nav intact',
+    async (path) => {
+      asUser(['cartographer']);
+      renderApp(path);
+      expect(await screen.findByRole('heading', { name: t('staff.notAllowed.heading') })).toBeInTheDocument();
+      expect(screen.getByRole('navigation', { name: t('staff.nav') })).toBeInTheDocument();
+    },
+  );
+
+  it.each(['operator', 'refunder'])('%s typing /staff/cartographer sees Not allowed', async (role) => {
+    asUser([role]);
+    renderApp('/staff/cartographer');
+    expect(await screen.findByRole('heading', { name: t('staff.notAllowed.heading') })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: t('staff.cartographer.heading') })).not.toBeInTheDocument();
+  });
+
+  it('admin can open /staff/cartographer and nested placeholder paths', async () => {
+    asUser(['admin']);
+    renderApp('/staff/cartographer/plans/1');
+    expect(await screen.findByRole('heading', { name: t('staff.cartographer.heading') })).toBeInTheDocument();
+    expect(screen.getByText(t('staff.cartographer.placeholder'))).toBeInTheDocument();
+  });
 });

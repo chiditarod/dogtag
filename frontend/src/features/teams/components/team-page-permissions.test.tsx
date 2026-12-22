@@ -57,6 +57,7 @@ interface Setup {
 }
 
 let pastRacerRequests: number;
+let staffTeamRequests: number;
 let questionPuts: unknown[];
 
 function serve({ roles = [], meId = 1, can = {}, closed = false, ownerId = 7 }: Setup = {}) {
@@ -105,6 +106,7 @@ function serve({ roles = [], meId = 1, can = {}, closed = false, ownerId = 7 }: 
       });
     }),
     http.get('/api/v1/staff/teams/9', async () => {
+      staffTeamRequests += 1;
       if (can === 'pending') await delay('infinite');
       if (can === 'error') {
         return HttpResponse.json({ error: 'boom', errors: {} }, { status: 500 });
@@ -127,6 +129,7 @@ function serve({ roles = [], meId = 1, can = {}, closed = false, ownerId = 7 }: 
 
 beforeEach(() => {
   pastRacerRequests = 0;
+  staffTeamRequests = 0;
   questionPuts = [];
   server.use(http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })));
 });
@@ -255,6 +258,16 @@ describe('team page controls follow the permissions', () => {
     serve({ roles: [] });
     await settled();
     expect(screen.queryByRole('region', { name: t('staff.team.heading') })).toBeNull();
+  });
+
+  it('gives a :cartographer-only owner full racer controls without calling /staff/teams/:id', async () => {
+    serve({ roles: ['cartographer'], meId: 7 });
+    await screen.findByRole('button', { name: t('team.edit') });
+    expect(screen.getByRole('button', { name: t('roster.add') })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t('roster.addYourself') })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: t('staff.team.heading') })).toBeNull();
+    expect(screen.queryByText(t('staff.team.readOnlyNote'))).toBeNull();
+    expect(staffTeamRequests).toBe(0);
   });
 
   it('shows the Staff card to an operator', async () => {

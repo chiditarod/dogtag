@@ -5,6 +5,7 @@ const LABELS: Record<string, Parameters<typeof t>[0]> = {
   admin: 'staff.users.role.admin',
   operator: 'staff.users.role.operator',
   refunder: 'staff.users.role.refunder',
+  cartographer: 'staff.users.role.cartographer',
 };
 
 /** One badge per role; a role this page does not know is shown as its raw name. */

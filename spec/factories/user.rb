@@ -44,6 +44,10 @@ FactoryBot.define do
       roles { [:refunder] }
     end
 
+    factory :cartographer_user do
+      roles { [:cartographer] }
+    end
+
     factory :user2 do
       first_name { 'Mr' }
       last_name { 'Anderson' }

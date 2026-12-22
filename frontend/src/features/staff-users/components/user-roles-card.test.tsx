@@ -50,6 +50,24 @@ describe('UserRolesCard', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
+  it('lets an admin tick and save the Cartographer role', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.patch('/api/v1/staff/users/1', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ user: staffUser({ roles: ['cartographer'] }) });
+      }),
+    );
+    renderCard({ roles: [] });
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Cartographer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save roles' }));
+
+    await waitFor(() => expect(bodies).toEqual([{ user: { roles: ['cartographer'] } }]));
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+  });
+
   it('does not offer Save roles until something is ticked, and un-ticking back is clean', async () => {
     const onDirtyChange = renderCard({ roles: ['operator'] });
     expect(screen.getByRole('button', { name: 'Save roles' })).toBeDisabled();

@@ -1,7 +1,7 @@
 import { useMe } from '@/features/auth/api/use-me';
 import { useStaffTeam } from '@/features/staff-teams/api/use-staff-team';
 import type { StaffTeam } from '@/features/staff-teams/types';
-import { isStaff } from '@/features/staff/utils';
+import { isTeamStaff } from '@/features/staff/utils';
 import type { Team } from '@/types/api';
 import {
   READ_ONLY_PERMISSIONS,
@@ -30,7 +30,7 @@ export function useTeamPermissions(team: Team): {
   staffState: StaffState;
 } {
   const me = useMe().data;
-  const staff = isStaff(me);
+  const staff = isTeamStaff(me);
   const staffQuery = useStaffTeam(team.id, { enabled: staff, team });
 
   if (!staff || !me) {

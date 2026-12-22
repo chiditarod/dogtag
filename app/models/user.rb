@@ -59,7 +59,7 @@ class User < ApplicationRecord
 
   # declare the valid roles -- do not change the order if you
   # add more roles later, always append them at the end.
-  roles :admin, :refunder, :operator
+  roles :admin, :refunder, :operator, :cartographer
 
   # ---------------------------------------------------------------
 
