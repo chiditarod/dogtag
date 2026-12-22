@@ -96,17 +96,20 @@ module Cartographer
       pdf.stroke_color "000000"
       pdf.line_width = 1.5
       pdf.stroke_horizontal_line 0, CARD_WIDTH, at: pdf.cursor
-      pdf.move_down dense ? 4 : 8
+      pdf.move_down dense ? 2 : 3
       draw_checkpoints(pdf, stops, num_rows)
     end
 
     def draw_team_header(pdf, team, dense:)
       if team
         display = PdfFont.sanitize(pdf, @name_mode == :library ? team.library_name : team.name)
-        name_h = dense ? 26 : 46
+        name_font = dense ? 14 : 18
+        max_name_h = dense ? 26 : 42
+        measured_h = pdf.height_of(display, width: CARD_WIDTH, size: name_font, style: :bold)
+        name_h = [measured_h + 2, max_name_h].min
         pdf.text_box display, at: [0, pdf.cursor], width: CARD_WIDTH, height: name_h,
-                              size: dense ? 14 : 18, style: :bold, overflow: :shrink_to_fit, min_font_size: 8
-        pdf.move_down name_h + 2
+                              size: name_font, style: :bold, overflow: :shrink_to_fit, min_font_size: 8
+        pdf.move_down name_h + (dense ? 1 : 2)
         pdf.text "Team ##{team.display_number || "-"}", size: dense ? 11 : 14, style: :bold
       else
         y_pos = pdf.cursor
@@ -116,7 +119,7 @@ module Cartographer
         pdf.draw_text label, at: [0, y_pos - font_sz], size: font_sz, style: :bold
         pdf.line_width = 0.75
         pdf.stroke { pdf.line [label_w, y_pos - font_sz - 2], [CARD_WIDTH - 10, y_pos - font_sz - 2] }
-        pdf.move_down font_sz + 6
+        pdf.move_down font_sz + 4
         pdf.text "Team #", size: dense ? 11 : 14, style: :bold
       end
     end
@@ -152,40 +155,44 @@ module Cartographer
 
     def checkpoint_style(row_height)
       if row_height >= 46.0
-        stop_band = 20.0
-        { num_font: 24, stop_font: 14, label_font: 11, stop_band: stop_band, num_col: 48,
-          time_label_w: 65, box_h: (row_height - stop_band - 6.0).clamp(24.0, 36.0) }
-      elsif row_height >= 28.0
+        top_pad = 6.0
+        stop_band = 19.0
+        { num_font: 24, stop_font: 14, label_font: 11, top_pad: top_pad, stop_band: stop_band, num_col: 48,
+          time_label_w: 65, box_h: (row_height - top_pad - stop_band - 5.0).clamp(16.0, 34.0) }
+      elsif row_height >= 34.0
+        top_pad = 4.0
         stop_band = 13.0
-        { num_font: 16, stop_font: 10.5, label_font: 9, stop_band: stop_band, num_col: 36,
-          time_label_w: 50, box_h: (row_height - stop_band - 4.0).clamp(11.0, 26.0) }
+        { num_font: 16, stop_font: 10.5, label_font: 9, top_pad: top_pad, stop_band: stop_band, num_col: 36,
+          time_label_w: 50, box_h: (row_height - top_pad - stop_band - 3.5).clamp(13.5, 24.0) }
       else
+        top_pad = 2.0
         stop_band = 9.0
-        { num_font: 10.5, stop_font: 7.5, label_font: 6.5, stop_band: stop_band, num_col: 26,
-          time_label_w: 36, box_h: (row_height - stop_band - 2.5).clamp(8.5, 16.0) }
+        { num_font: 10.5, stop_font: 7.5, label_font: 6.5, top_pad: top_pad, stop_band: stop_band, num_col: 26,
+          time_label_w: 36, box_h: (row_height - top_pad - stop_band - 2.0).clamp(9.5, 16.0) }
       end
     end
 
     def draw_checkpoint_row(pdf, index, num_rows, stop, row_height, style)
       is_finish = index == num_rows - 1
       y_pos = pdf.cursor
+      content_y = y_pos - style[:top_pad]
       right_x = style[:num_col] + 2
       right_width = CARD_WIDTH - right_x
 
       pdf.fill_color "000000"
       pdf.text_box(is_finish ? "FIN" : (index + 1).to_s,
-                   at: [0, y_pos], width: style[:num_col], height: row_height,
+                   at: [0, content_y], width: style[:num_col], height: row_height - style[:top_pad],
                    size: style[:num_font], style: :bold, valign: :center,
                    overflow: :shrink_to_fit, min_font_size: 6)
 
       if stop
         pdf.text_box PdfFont.sanitize(pdf, stop.name),
-                     at: [right_x, y_pos - 1], width: right_width, height: style[:stop_band],
+                     at: [right_x, content_y], width: right_width, height: style[:stop_band],
                      size: style[:stop_font], style: :bold, color: "000000",
                      overflow: :shrink_to_fit, min_font_size: 6
       end
 
-      draw_time_boxes(pdf, right_x, y_pos - style[:stop_band], right_width, style, is_finish)
+      draw_time_boxes(pdf, right_x, content_y - style[:stop_band], right_width, style, is_finish)
 
       next_y = y_pos - row_height
       if index < num_rows - 1
@@ -203,14 +210,16 @@ module Cartographer
       pdf.stroke_color "000000"
       pdf.line_width = 1.2
       pdf.text_box "TiME iN:", at: [right_x, box_y], width: style[:time_label_w], height: style[:box_h],
-                               size: style[:label_font], style: :bold, valign: :center
+                               size: style[:label_font], style: :bold, valign: :center,
+                               overflow: :shrink_to_fit, min_font_size: 5
       pdf.stroke_rectangle [right_x + style[:time_label_w], box_y], in_box_width, style[:box_h]
 
       return if is_finish
 
       out_x = right_x + half + 8
       pdf.text_box "TiME OUT:", at: [out_x, box_y], width: style[:time_label_w], height: style[:box_h],
-                                size: style[:label_font], style: :bold, valign: :center
+                                size: style[:label_font], style: :bold, valign: :center,
+                                overflow: :shrink_to_fit, min_font_size: 5
       pdf.stroke_rectangle [out_x + style[:time_label_w], box_y], in_box_width, style[:box_h]
     end
   end

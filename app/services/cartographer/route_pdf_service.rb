@@ -4,25 +4,23 @@ module Cartographer
   class RoutePdfService
     PAGE_WIDTH = 612.0
     PAGE_HEIGHT = 792.0
-    MARGIN = 32.0
+    MARGIN = 28.0
+    BOTTOM_MARGIN = 24.0
     CONTENT_WIDTH = PAGE_WIDTH - (MARGIN * 2)
-    HDR_TOP = PAGE_HEIGHT - 26.0
-    HDR_HEIGHT = 64.0
-    FOOTER_RULE_Y = 26.0
-    FOOTER_RESERVE = 36.0
-    LEGEND_HEIGHT = 22.0
-    SECTION_GAP = 14.0
-    TABLE_HDR_HEIGHT = 20.0
-    TABLE_TITLE_HEIGHT = 14.0
-    TOTAL_ROW_HEIGHT = 28.0
-    MILEAGE_BOX_WIDTH = 132.0
-    MIN_ROW_HEIGHT = 12.0
+    HDR_TOP = PAGE_HEIGHT - 22.0
+    HDR_HEIGHT = 48.0
+    LEGEND_HEIGHT = 18.0
+    SECTION_GAP = 8.0
+    TABLE_HDR_HEIGHT = 16.0
+    TABLE_TITLE_HEIGHT = 11.0
+    TOTAL_ROW_HEIGHT = 20.0
+    MIN_ROW_HEIGHT = 11.5
     COLUMNS = [
-      { label: "STOP",           w: 44.0,  align: :center },
-      { label: "VENUE",          w: 170.0, align: :left },
-      { label: "STREET ADDRESS", w: 194.0, align: :left },
-      { label: "LEG",            w: 70.0,  align: :right },
-      { label: "TOTAL",          w: 70.0,  align: :right }
+      { label: "STOP",           w: 38.0,  align: :center },
+      { label: "VENUE",          w: 178.0, align: :left },
+      { label: "STREET ADDRESS", w: 212.0, align: :left },
+      { label: "LEG",            w: 64.0,  align: :right },
+      { label: "TOTAL",          w: 64.0,  align: :right }
     ].freeze
 
     def self.call(route, logo_data: nil)
@@ -43,7 +41,7 @@ module Cartographer
       total_pages = routes.size
       routes.each_with_index do |route, index|
         pdf.start_new_page if index.positive?
-        new(route, logo_data: logo_data).render_page(pdf, page_num: index + 1, total_pages: total_pages)
+        new(route, logo_data: logo_data).render_page(pdf)
         on_route&.call(index + 1, total_pages)
       end
       pdf.render
@@ -63,24 +61,23 @@ module Cartographer
 
       pdf = Prawn::Document.new(page_size: "LETTER", margin: 0)
       PdfFont.apply!(pdf)
-      render_page(pdf, page_num: 1, total_pages: 1)
+      render_page(pdf)
       pdf.render
     end
 
-    def render_page(pdf, page_num: 1, total_pages: 1)
+    def render_page(pdf)
       legs = @route.ordered_legs
       stop_count = legs.empty? ? 0 : legs.size + 1
       notes_text = sanitize_notes(pdf)
       metrics = compute_layout_metrics(pdf, legs, stop_count, notes_text)
 
-      rule_y = draw_header(pdf, legs.size, stop_count)
-      cursor_y = rule_y - SECTION_GAP
+      header_bottom = draw_header(pdf)
+      cursor_y = header_bottom - SECTION_GAP
       cursor_y = draw_map_section(pdf, cursor_y, metrics[:max_map_h], stop_count)
       if legs.empty?
-        draw_notes_box(pdf, cursor_y - 12.0, notes_text, metrics[:notes_h]) if notes_text.present?
-        draw_footer(pdf, page_num, total_pages)
+        draw_notes_box(pdf, cursor_y - 8.0, notes_text, metrics[:notes_h]) if notes_text.present?
       else
-        draw_itinerary_pages(pdf, cursor_y, legs, metrics, notes_text, page_num, total_pages)
+        draw_itinerary_pages(pdf, cursor_y, legs, metrics, notes_text)
       end
     end
 
@@ -95,78 +92,57 @@ module Cartographer
 
     def compute_layout_metrics(pdf, legs, stop_count, notes_text)
       row_h = if stop_count <= 7
-                25.0
+                18.0
               elsif stop_count <= 10
-                20.0
+                15.5
               else
-                16.5
+                13.5
               end
       notes_h = notes_text.present? ? measure_notes_height(pdf, notes_text) : 0.0
-      notes_block_h = notes_h.positive? ? notes_h + 12.0 : 0.0
-      rule_y = HDR_TOP - HDR_HEIGHT
+      notes_block_h = notes_h.positive? ? notes_h + 8.0 : 0.0
+      header_bottom = HDR_TOP - HDR_HEIGHT
 
       if legs.any? && stop_count > 10
-        chrome_h = TABLE_TITLE_HEIGHT + TABLE_HDR_HEIGHT + TOTAL_ROW_HEIGHT + notes_block_h + FOOTER_RESERVE
-        room = (rule_y - SECTION_GAP) - chrome_h
+        chrome_h = TABLE_TITLE_HEIGHT + TABLE_HDR_HEIGHT + TOTAL_ROW_HEIGHT + notes_block_h + BOTTOM_MARGIN
+        room = (header_bottom - SECTION_GAP) - chrome_h
         max_row_h = (room / stop_count.to_f)
         row_h = max_row_h.clamp(MIN_ROW_HEIGHT, row_h) if max_row_h < row_h
       end
 
       table_h = legs.empty? ? 0.0 : TABLE_TITLE_HEIGHT + TABLE_HDR_HEIGHT + (stop_count * row_h) + TOTAL_ROW_HEIGHT
-      max_map_h = (rule_y - SECTION_GAP) - LEGEND_HEIGHT - table_h - notes_block_h - FOOTER_RESERVE - SECTION_GAP
+      max_map_h = (header_bottom - SECTION_GAP) - LEGEND_HEIGHT - 6.0 - table_h - notes_block_h - BOTTOM_MARGIN
       { row_h: row_h, notes_h: notes_h, max_map_h: max_map_h }
     end
 
     def measure_notes_height(pdf, notes_text)
-      needed = pdf.height_of(notes_text, width: CONTENT_WIDTH - 26.0, size: 8.4, leading: 2) + 24.0
-      needed.clamp(44.0, 84.0)
+      needed = pdf.height_of(notes_text, width: CONTENT_WIDTH - 26.0, size: 7.5, leading: 1.5) + 20.0
+      needed.clamp(32.0, 62.0)
     end
 
-    def draw_header(pdf, leg_count, stop_count)
+    def draw_header(pdf)
       logo_w = draw_logo(pdf)
       text_x = logo_w.positive? ? MARGIN + logo_w + 12.0 : MARGIN
-      text_w = (PAGE_WIDTH - MARGIN - MILEAGE_BOX_WIDTH - 12.0) - text_x
+      text_w = (PAGE_WIDTH - MARGIN) - text_x
 
       pdf.fill_color "000000"
       title = PdfFont.sanitize(pdf, @route.name.presence || "Route ##{@route.id}")
       subtitle = PdfFont.sanitize(pdf, "#{@race_name}  |  #{@plan_name}")
-      pdf.text_box title, at: [text_x, HDR_TOP - 10.0], width: text_w, height: 26.0,
-                          size: 19, style: :bold, overflow: :shrink_to_fit, min_font_size: 10
+      pdf.text_box title, at: [text_x, HDR_TOP - 6.0], width: text_w, height: 22.0,
+                          size: 18, style: :bold, overflow: :shrink_to_fit, min_font_size: 10
       pdf.fill_color "111111"
-      pdf.text_box subtitle, at: [text_x, HDR_TOP - 37.0], width: text_w, height: 16.0,
-                             size: 10, overflow: :shrink_to_fit, min_font_size: 8
+      pdf.text_box subtitle, at: [text_x, HDR_TOP - 30.0], width: text_w, height: 14.0,
+                             size: 9.5, overflow: :shrink_to_fit, min_font_size: 8
 
-      draw_mileage_box(pdf, leg_count, stop_count)
-
-      rule_y = HDR_TOP - HDR_HEIGHT
-      pdf.stroke_color "000000"
-      pdf.line_width = 2.5
-      pdf.stroke_line [MARGIN, rule_y], [PAGE_WIDTH - MARGIN, rule_y]
-      rule_y
+      HDR_TOP - HDR_HEIGHT
     end
 
     def draw_logo(pdf)
       return 0 if @logo_data.blank?
 
-      info = pdf.image StringIO.new(@logo_data), at: [MARGIN, HDR_TOP - 4.0], fit: [54, 54]
+      info = pdf.image StringIO.new(@logo_data), at: [MARGIN, HDR_TOP - 2.0], fit: [44, 44]
       info.scaled_width
     rescue StandardError
       0
-    end
-
-    def draw_mileage_box(pdf, leg_count, stop_count)
-      box_x = PAGE_WIDTH - MARGIN - MILEAGE_BOX_WIDTH
-      pdf.stroke_color "000000"
-      pdf.line_width = 2.0
-      pdf.stroke_rectangle [box_x, HDR_TOP - 4.0], MILEAGE_BOX_WIDTH, 52.0
-
-      pdf.fill_color "000000"
-      total_label = format("%.2f %s", @route.distance, @unit)
-      pdf.text_box total_label, at: [box_x + 4.0, HDR_TOP - 10.0], width: MILEAGE_BOX_WIDTH - 8.0, height: 24.0,
-                                align: :center, size: 17, style: :bold, overflow: :shrink_to_fit, min_font_size: 10
-      meta = "#{leg_count} #{leg_count == 1 ? "LEG" : "LEGS"}  |  #{stop_count} #{stop_count == 1 ? "STOP" : "STOPS"}"
-      pdf.text_box meta, at: [box_x + 2.0, HDR_TOP - 36.0], width: MILEAGE_BOX_WIDTH - 4.0, height: 12.0,
-                         align: :center, size: 7.5, style: :bold
     end
 
     def draw_map_section(pdf, top_y, max_map_h, stop_count)
@@ -175,7 +151,7 @@ module Cartographer
       result = fetch_map_data
       return top_y if result.blank?
 
-      map_h = max_map_h.clamp(60.0, 342.0)
+      map_h = max_map_h.clamp(60.0, CONTENT_WIDTH * 0.75)
       map_w = map_h * (4.0 / 3.0)
       if map_w > CONTENT_WIDTH
         map_w = CONTENT_WIDTH
@@ -188,8 +164,8 @@ module Cartographer
       pdf.stroke_color "000000"
       pdf.line_width = 1.5
       pdf.stroke_rectangle [map_x, top_y], map_w, map_h
-      draw_map_legend(pdf, map_x, top_y - map_h - 12.0, map_w, stop_count)
-      top_y - map_h - LEGEND_HEIGHT - 8.0
+      draw_map_legend(pdf, map_x, top_y - map_h - 10.0, map_w, stop_count)
+      top_y - map_h - LEGEND_HEIGHT - 6.0
     end
 
     def fetch_map_data
@@ -225,11 +201,11 @@ module Cartographer
                                            size: 7.5, align: :right
     end
 
-    def draw_itinerary_pages(pdf, top_y, legs, metrics, notes_text, page_num, total_pages)
+    def draw_itinerary_pages(pdf, top_y, legs, metrics, notes_text)
       rows = build_itinerary_rows(legs)
       row_h = metrics[:row_h]
-      notes_block_h = metrics[:notes_h].positive? ? metrics[:notes_h] + 12.0 : 0.0
-      bottom_limit = FOOTER_RULE_Y + 10.0
+      notes_block_h = metrics[:notes_h].positive? ? metrics[:notes_h] + 8.0 : 0.0
+      bottom_limit = BOTTOM_MARGIN
       remaining = rows
       first_page = true
       cur_top = top_y
@@ -238,7 +214,7 @@ module Cartographer
         pdf.fill_color "000000"
         heading = first_page ? "ROUTE ITINERARY" : "ROUTE ITINERARY (CONTINUED)"
         pdf.text_box heading, at: [MARGIN, cur_top], width: CONTENT_WIDTH, height: TABLE_TITLE_HEIGHT,
-                              size: 9, style: :bold
+                              size: 8, style: :bold
         hdr_y = cur_top - TABLE_TITLE_HEIGHT
         draw_table_header(pdf, hdr_y)
         row_y = hdr_y - TABLE_HDR_HEIGHT
@@ -251,8 +227,7 @@ module Cartographer
           end
           draw_total_row(pdf, row_y, legs.size, rows.last[:cum_meters])
           end_y = row_y - TOTAL_ROW_HEIGHT
-          draw_notes_box(pdf, end_y - 12.0, notes_text, metrics[:notes_h]) if notes_text.present?
-          draw_footer(pdf, page_num, total_pages)
+          draw_notes_box(pdf, end_y - 8.0, notes_text, metrics[:notes_h]) if notes_text.present?
           break
         end
 
@@ -262,7 +237,6 @@ module Cartographer
           draw_itinerary_row(pdf, row_y, row_h, row, idx.odd?)
           row_y -= row_h
         end
-        draw_footer(pdf, page_num, total_pages)
         pdf.start_new_page
         first_page = false
         cur_top = HDR_TOP - 8.0
@@ -275,8 +249,8 @@ module Cartographer
       cx = MARGIN
       pdf.fill_color "FFFFFF"
       COLUMNS.each do |col|
-        pdf.text_box col[:label], at: [cx + 6.0, hdr_y - 5.5], width: col[:w] - 12.0, height: 11.0,
-                                  align: col[:align], size: 7.5, style: :bold
+        pdf.text_box col[:label], at: [cx + 5.0, hdr_y - 4.5], width: col[:w] - 10.0, height: 9.0,
+                                  align: col[:align], size: 7, style: :bold
         cx += col[:w]
       end
     end
@@ -314,53 +288,52 @@ module Cartographer
       pdf.stroke_line [MARGIN, row_y - row_h], [MARGIN + CONTENT_WIDTH, row_y - row_h]
 
       badge_r, font_sz, text_sz = row_sizing(row_h)
-      draw_bw_badge(pdf, MARGIN + 22.0, row_y - (row_h / 2.0), badge_r, row[:kind], row[:code], font_size: font_sz)
+      draw_bw_badge(pdf, MARGIN + 19.0, row_y - (row_h / 2.0), badge_r, row[:kind], row[:code], font_size: font_sz)
 
-      text_y = row_y - ((row_h - 11.0) / 2.0)
+      text_y = row_y - ((row_h - 9.5) / 2.0)
       pdf.fill_color "000000"
       name = PdfFont.sanitize(pdf, row[:loc]&.name)
       address = PdfFont.sanitize(pdf, row[:loc]&.street_address)
       leg_text = row[:leg_meters].nil? ? "Start" : format_distance(row[:leg_meters])
 
-      pdf.text_box name, at: [MARGIN + 50.0, text_y], width: 162.0, height: 13.0,
-                         size: text_sz + 0.5, style: :bold, overflow: :shrink_to_fit, min_font_size: 7
+      pdf.text_box name, at: [MARGIN + 43.0, text_y], width: 170.0, height: 11.0,
+                         size: text_sz + 0.5, style: :bold, overflow: :shrink_to_fit, min_font_size: 6.0
       pdf.fill_color "111111"
-      pdf.text_box address, at: [MARGIN + 220.0, text_y], width: 186.0, height: 13.0,
-                            size: text_sz, overflow: :shrink_to_fit, min_font_size: 6.5
+      pdf.text_box address, at: [MARGIN + 221.0, text_y], width: 204.0, height: 11.0,
+                            size: text_sz, overflow: :shrink_to_fit, min_font_size: 6.0
       pdf.fill_color "000000"
-      pdf.text_box leg_text, at: [MARGIN + 414.0, text_y], width: 58.0, height: 13.0,
+      pdf.text_box leg_text, at: [MARGIN + 433.0, text_y], width: 54.0, height: 11.0,
                              size: text_sz, style: row[:leg_meters].nil? ? :normal : :bold, align: :right
-      pdf.text_box format_distance(row[:cum_meters]), at: [MARGIN + 484.0, text_y], width: 58.0, height: 13.0,
+      pdf.text_box format_distance(row[:cum_meters]), at: [MARGIN + 497.0, text_y], width: 54.0, height: 11.0,
                                                       size: text_sz, align: :right
     end
 
     def row_sizing(row_h)
-      return [9.0, 8.5, 9.0] if row_h >= 24.0
-      return [7.5, 7.5, 8.2] if row_h >= 19.0
-      return [6.5, 6.5, 7.5] if row_h >= 15.0
+      return [6.5, 6.8, 7.8] if row_h >= 17.5
+      return [5.5, 6.0, 7.2] if row_h >= 14.5
 
-      [5.0, 5.5, 6.8]
+      [4.8, 5.2, 6.5]
     end
 
     def draw_total_row(pdf, row_y, leg_count, total_meters)
       pdf.stroke_color "000000"
-      pdf.line_width = 2.0
+      pdf.line_width = 1.5
       pdf.stroke_line [MARGIN, row_y], [MARGIN + CONTENT_WIDTH, row_y]
       pdf.fill_color "FFFFFF"
-      pdf.fill_rectangle [MARGIN, row_y - 1.0], CONTENT_WIDTH, 22.0
+      pdf.fill_rectangle [MARGIN, row_y - 1.0], CONTENT_WIDTH, 16.0
       pdf.fill_color "000000"
       label = "TOTAL ROUTE DISTANCE (#{leg_count} #{leg_count == 1 ? "LEG" : "LEGS"})"
-      pdf.text_box label, at: [MARGIN + 50.0, row_y - 6.5], width: 350.0, height: 12.0, size: 8.5, style: :bold
-      pdf.text_box format_distance(total_meters), at: [MARGIN + 464.0, row_y - 6.0], width: 78.0, height: 14.0,
-                                                  size: 10.5, style: :bold, align: :right
-      pdf.line_width = 2.0
-      pdf.stroke_line [MARGIN, row_y - 23.0], [MARGIN + CONTENT_WIDTH, row_y - 23.0]
+      pdf.text_box label, at: [MARGIN + 43.0, row_y - 4.5], width: 350.0, height: 10.0, size: 8.0, style: :bold
+      pdf.text_box format_distance(total_meters), at: [MARGIN + 468.0, row_y - 4.0], width: 83.0, height: 11.0,
+                                                  size: 9.0, style: :bold, align: :right
+      pdf.line_width = 1.5
+      pdf.stroke_line [MARGIN, row_y - 17.0], [MARGIN + CONTENT_WIDTH, row_y - 17.0]
       pdf.line_width = 0.75
-      pdf.stroke_line [MARGIN, row_y - 26.0], [MARGIN + CONTENT_WIDTH, row_y - 26.0]
+      pdf.stroke_line [MARGIN, row_y - 19.5], [MARGIN + CONTENT_WIDTH, row_y - 19.5]
     end
 
     def draw_notes_box(pdf, notes_top, notes_text, notes_h)
-      bottom_limit = FOOTER_RULE_Y + 10.0
+      bottom_limit = BOTTOM_MARGIN
       box_h = [notes_h, notes_top - bottom_limit].min
       return if box_h < 28.0
 
@@ -369,23 +342,11 @@ module Cartographer
       pdf.stroke_rectangle [MARGIN, notes_top], CONTENT_WIDTH, box_h
       pdf.fill_color "000000"
       pdf.fill_rectangle [MARGIN, notes_top], 5.5, box_h
-      pdf.text_box "ROUTE NOTES", at: [MARGIN + 14.0, notes_top - 7.0], width: CONTENT_WIDTH - 24.0, height: 11.0,
-                                  size: 7.8, style: :bold
-      pdf.text_box notes_text, at: [MARGIN + 14.0, notes_top - 20.0], width: CONTENT_WIDTH - 26.0,
-                               height: box_h - 24.0, size: 8.4, leading: 2,
-                               overflow: :shrink_to_fit, min_font_size: 6.5
-    end
-
-    def draw_footer(pdf, page_num, total_pages)
-      pdf.stroke_color "000000"
-      pdf.line_width = 0.8
-      pdf.stroke_line [MARGIN, FOOTER_RULE_Y], [PAGE_WIDTH - MARGIN, FOOTER_RULE_Y]
-      pdf.fill_color "000000"
-      left = PdfFont.sanitize(pdf, "#{@race_name}  |  #{@plan_name}")
-      pdf.text_box left, at: [MARGIN, 20.0], width: 390.0, height: 12.0,
-                         size: 7.5, overflow: :shrink_to_fit, min_font_size: 6.5
-      pdf.text_box "Page #{page_num} of #{total_pages}", at: [PAGE_WIDTH - MARGIN - 150.0, 20.0],
-                                                         width: 150.0, height: 12.0, size: 7.5, align: :right
+      pdf.text_box "ROUTE NOTES", at: [MARGIN + 14.0, notes_top - 5.5], width: CONTENT_WIDTH - 24.0, height: 10.0,
+                                  size: 7.2, style: :bold
+      pdf.text_box notes_text, at: [MARGIN + 14.0, notes_top - 17.0], width: CONTENT_WIDTH - 26.0,
+                               height: box_h - 20.0, size: 7.5, leading: 1.5,
+                               overflow: :shrink_to_fit, min_font_size: 6.0
     end
 
     def draw_bw_badge(pdf, x_pos, y_pos, radius, kind, label, font_size: 8.5)
