@@ -18,9 +18,11 @@ export interface Target {
   payments: PaymentMode;
   requirementType: 'MockPaymentRequirement' | 'PaymentRequirement';
   staff: { email: string; password: string };
+  cartographer: { email: string; password: string } | null;
   racerEmail(runId: string): string;
   inbox: 'mailpit' | 'imap';
   checkEmail: boolean;
+  checkGoogleMaps: boolean;
   imap: { host: string; port: number; user: string; password: string } | null;
   classy: { clientId: string; clientSecret: string; campaignId: number } | null;
 }
@@ -103,6 +105,7 @@ export function resolveTarget(env: Env): Target {
 
   const payments = resolvePayments(env, name);
   const checkEmail = env.E2E_CHECK_EMAIL === '1';
+  const checkGoogleMaps = env.E2E_CHECK_GOOGLE_MAPS === '1';
   const classy = resolveClassy(env);
   const requirementType = payments === 'stripe' ? 'PaymentRequirement' : 'MockPaymentRequirement';
 
@@ -115,18 +118,23 @@ export function resolveTarget(env: Env): Target {
       payments,
       requirementType,
       staff: { email: 'test+operator@example.com', password: 'password123' },
+      cartographer: { email: 'test+cartographer@example.com', password: 'password123' },
       racerEmail: (runId) => `e2e+${runId}@example.com`,
       inbox: 'mailpit',
       checkEmail,
+      checkGoogleMaps,
       imap: null,
       classy,
     };
   } else {
     const required = ['E2E_EMAIL_BASE', 'E2E_OPERATOR_EMAIL', 'E2E_OPERATOR_PASSWORD'];
     if (checkEmail) required.push('E2E_IMAP_PASSWORD');
+    if (checkGoogleMaps) required.push('E2E_CARTOGRAPHER_EMAIL', 'E2E_CARTOGRAPHER_PASSWORD');
     const vars = requireVars(env, required);
     const [user, domain, ...rest] = vars.E2E_EMAIL_BASE.split('@');
     if (!user || !domain || rest.length > 0) throw new Error('E2E_EMAIL_BASE must look like user@domain');
+    const cartographerEmail = read(env, 'E2E_CARTOGRAPHER_EMAIL');
+    const cartographerPassword = read(env, 'E2E_CARTOGRAPHER_PASSWORD');
     target = {
       name,
       baseURL: `https://${STAGING_HOST}`,
@@ -134,9 +142,14 @@ export function resolveTarget(env: Env): Target {
       payments,
       requirementType,
       staff: { email: vars.E2E_OPERATOR_EMAIL, password: vars.E2E_OPERATOR_PASSWORD },
+      cartographer:
+        cartographerEmail && cartographerPassword
+          ? { email: cartographerEmail, password: cartographerPassword }
+          : null,
       racerEmail: (runId) => `${user}+${runId}@${domain}`,
       inbox: 'imap',
       checkEmail,
+      checkGoogleMaps,
       imap: null,
       classy,
     };

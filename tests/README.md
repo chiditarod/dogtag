@@ -85,6 +85,7 @@ The registration flow (`tests/e2e/`) can run against `https://dogtag-staging.her
 | `E2E_IMAP_PASSWORD` | Mailbox password; needed only with `E2E_CHECK_EMAIL=1` |
 | `E2E_OPERATOR_EMAIL`, `E2E_OPERATOR_PASSWORD` | Staging **operator** login used to create the race. Never an admin |
 | `CLASSY_CLIENT_ID`, `CLASSY_CLIENT_SECRET`, `E2E_CLASSY_CAMPAIGN_ID` | Classy check; used only with `E2E_CHECK_CLASSY=1`, which then requires all three. The campaign must be on the allowlist in `target.ts` (867400) |
+| `E2E_CARTOGRAPHER_EMAIL`, `E2E_CARTOGRAPHER_PASSWORD` | Staging **cartographer** login (`roles_mask = 8`, never an admin); required only with `E2E_CHECK_GOOGLE_MAPS=1` |
 
 The suite never logs in as an admin, so admin credentials do not belong in `.env.e2e`. `bin/rails staging:seed` (run on the staging dyno, not by the suite) reads its own `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` and `SEED_PASSWORD` (optional `SEED_EMAIL_BASE`, `SEED_CLASSY_CAMPAIGN_ID`); pass those to that command, not to Playwright.
 
@@ -94,7 +95,8 @@ npm run e2e:stripe           # local: real Stripe test-card payment
 E2E_CHECK_EMAIL=1 npm run e2e:staging   # staging: Stripe test card, IMAP email check when E2E_CHECK_EMAIL=1 (unit + registration + refunds)
 npx playwright test --project=refunds   # local: just the staff refund spec, with mock payments (stop other test servers first)
 E2E_CHECK_CLASSY=1 npm run e2e          # any target: also check (then delete) the Classy fundraising team
-E2E_TARGET=staging npx playwright test --project=live   # live IMAP and Classy specs
+npm run e2e:staging:maps                # staging: live Google Geocoding, Distance Matrix, Static Maps, and Route PDF check
+E2E_TARGET=staging npx playwright test --project=live   # live IMAP, Classy, and (with E2E_CHECK_GOOGLE_MAPS=1) Google Maps specs
 ```
 
 The Classy check runs only with `E2E_CHECK_CLASSY=1`, on either target; having the credentials is not enough. It gives the race the Classy campaign, so the server under test creates a real Classy member for the racer and a real fundraising team (the suite deletes the team; the member stays). Locally, the Rails server then gets the Classy credentials from `.env.e2e`; without the flag the local race has no campaign, so the Classy keys in `.env` do nothing. A Rails server already running on the test port is reused as is, so stop it first.

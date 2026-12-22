@@ -89,6 +89,27 @@ namespace :test_seeds do
     end
   end
 
+  desc "Create cartographer user only (static email; the staff login for Cartographer live e2e specs)"
+  task cartographer: [:guard, :environment] do
+    puts "🌱 Creating cartographer user..."
+
+    cartographer = User.find_by(email: "test+cartographer@example.com")
+    if cartographer
+      puts "  Cartographer user already exists: #{cartographer.email}"
+    else
+      cartographer = User.create!(
+        first_name: "Cartographer",
+        last_name: "User",
+        email: "test+cartographer@example.com",
+        phone: "555-111-4444",
+        password: "password123",
+        password_confirmation: "password123",
+        roles_mask: User.mask_for(:cartographer)
+      )
+      puts "  ✓ Cartographer user created: #{cartographer.email}"
+    end
+  end
+
   desc "Create user for password reset test"
   task password_reset: [:guard, :environment] do
     require 'factory_bot_rails'
@@ -1996,7 +2017,7 @@ namespace :test_seeds do
   task cleanup: [:guard, :environment] do
     puts "🧹 Cleaning up test data..."
 
-    keep = ["test+admin@example.com", "test+operator@example.com"]
+    keep = ["test+admin@example.com", "test+operator@example.com", "test+cartographer@example.com"]
 
     # Count before deletion (exclude the static admin and operator users)
     count = {

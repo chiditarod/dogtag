@@ -60,6 +60,7 @@ Estimates for production (`WEB_CONCURRENCY` 3, Sidekiq 5; not measured under loa
 - If preboot is on, a restart or deploy doubles the web term for 4–6 minutes, so 2 web dynos briefly look like 4.
 - The `Procfile` release phase (`db:migrate`) takes a connection during every deploy. Don't deploy during an opening.
 - More than 3 web dynos needs a data plan upgrade **days before** (owner decision; see the research doc, sections 2.10 and 7.7). When Postgres runs out, requests return 500. When Redis runs out, enqueues fail, which breaks sign-up emails and finalization jobs.
+- **Cartographer queue & optional worker:** Cartographer background jobs (geocoding, leg/route generation, ranking, PDF exports) share the `worker` dyno on queue `cartographer` (`[important, 4], [default, 2], [cartographer, 1]` in `config/sidekiq.yml`), with hourly `cartographer_prune_exports` cron keeping combined binary storage under 100 MB. Sidekiq queue weights are **weighted random, not strict priority**, so avoid running heavy Cartographer jobs (leg/route generation, ranking, batch PDFs) during active registration openings. If a dedicated `cartographer_worker` dyno (`-c 1`) is ever added later, budget an extra **+1 Postgres connection** and **+~4 Redis connections** (1 thread plus ~3 internal Sidekiq connections).
 
 ## 3. Before each opening: add web dynos
 

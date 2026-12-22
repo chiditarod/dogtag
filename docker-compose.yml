@@ -1,39 +1,4 @@
-version: "3.4"
-
-x-default: &default
-  build: .
-  depends_on:
-    - redis
-    - db
-  networks:
-    - web
-  volumes:
-    - bundle_cache:/bundle_cache
-    - .:/app
-
 services:
-  web:
-    <<: *default
-    environment:
-      - DATABASE_URL=postgres://postgres@db:5432
-      - REDIS_URL=redis://redis:6379/0
-        # read stripe secrets from local env (or .env file)
-      - STRIPE_PUBLISHABLE_KEY="${STRIPE_PUBLISHABLE_KEY}"
-      - STRIPE_SECRET_KEY="${STRIPE_SECRET_KEY}"
-        # TODO: SMTP_HOST might not be needed here
-      - SMTP_HOST=mailpit
-    ports:
-      - "3000:3000"
-
-  worker:
-    <<: *default
-    environment:
-      - DATABASE_URL=postgres://postgres@db:5432
-      - REDIS_URL=redis://redis:6379/0
-      - SMTP_HOST=mailpit
-      - SMTP_PORT=1025
-    command: bundle exec sidekiq -t 10 -C ./config/sidekiq.yml
-
   db:
     image: postgres:17-alpine
     environment:
@@ -69,6 +34,5 @@ networks:
   web:
 
 volumes:
-  bundle_cache:
   redis_cache:
   pgdata:

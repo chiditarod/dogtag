@@ -34,8 +34,11 @@ const registrationRecording = staging ? { trace: 'off' as const, video: 'off' as
  * no fundraising team is created.
  */
 if (!staging) {
-  const keep = target.classy ? ['CLASSY_CLIENT_ID', 'CLASSY_CLIENT_SECRET'] : [];
-  for (const key of new Set([...e2eFileKeys, 'CLASSY_CLIENT_ID', 'CLASSY_CLIENT_SECRET'])) {
+  const keep = [
+    ...(target.classy ? ['CLASSY_CLIENT_ID', 'CLASSY_CLIENT_SECRET'] : []),
+    ...(target.checkGoogleMaps ? ['GOOGLE_API_KEY'] : []),
+  ];
+  for (const key of new Set([...e2eFileKeys, 'CLASSY_CLIENT_ID', 'CLASSY_CLIENT_SECRET', 'GOOGLE_API_KEY'])) {
     if (!keep.includes(key)) delete process.env[key];
   }
 }
@@ -147,7 +150,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], ...registrationRecording },
     },
     // Each live spec skips itself when its env vars are not set.
-    { name: 'live', testMatch: /\.live\.spec\.ts$/, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'live',
+      testMatch: /\.live\.spec\.ts$/,
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(staging ? { trace: 'off' as const, video: 'off' as const, screenshot: 'off' as const } : {}),
+      },
+    },
     ...(staging
       ? []
       : [
@@ -164,7 +174,7 @@ export default defineConfig({
     ? {
         command: `bundle exec rails server -u webrick -p ${TEST_PORT}`,
         url: `http://localhost:${TEST_PORT}`,
-        env: serverEnv(),
+        env: { ...serverEnv(), ...(target.checkGoogleMaps ? { MOCK_MAP: '0' } : {}) },
         reuseExistingServer: true, // Always reuse if server already running (it must have the env above)
         timeout: 120 * 1000, // 2 minutes for server startup
         stdout: 'pipe',

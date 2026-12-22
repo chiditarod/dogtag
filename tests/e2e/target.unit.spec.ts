@@ -92,6 +92,26 @@ test.describe('resolveTarget', () => {
     expect(() => resolveTarget({ E2E_CHECK_CLASSY: '1', CLASSY_CLIENT_ID: 'x' })).toThrow(/CLASSY_CLIENT_SECRET, E2E_CLASSY_CAMPAIGN_ID/));
   test('classy campaign must be on the allowlist', () =>
     expect(() => resolveTarget({ ...classyEnv, E2E_CHECK_CLASSY: '1', E2E_CLASSY_CAMPAIGN_ID: '999' })).toThrow(/campaign/));
+  test('cartographer defaults on local, is optional on staging, and required with E2E_CHECK_GOOGLE_MAPS=1', () => {
+    expect(resolveTarget({}).cartographer).toEqual({ email: 'test+cartographer@example.com', password: 'password123' });
+    expect(resolveTarget({}).checkGoogleMaps).toBe(false);
+    expect(resolveTarget(staging).cartographer).toBeNull();
+    expect(resolveTarget(staging).checkGoogleMaps).toBe(false);
+    expect(
+      resolveTarget({ ...staging, E2E_CARTOGRAPHER_EMAIL: 'c@x.test', E2E_CARTOGRAPHER_PASSWORD: 'cpw' }).cartographer,
+    ).toEqual({ email: 'c@x.test', password: 'cpw' });
+    expect(() => resolveTarget({ ...staging, E2E_CHECK_GOOGLE_MAPS: '1' })).toThrow(
+      /E2E_CARTOGRAPHER_EMAIL, E2E_CARTOGRAPHER_PASSWORD/,
+    );
+    const live = resolveTarget({
+      ...staging,
+      E2E_CHECK_GOOGLE_MAPS: '1',
+      E2E_CARTOGRAPHER_EMAIL: 'c@x.test',
+      E2E_CARTOGRAPHER_PASSWORD: 'cpw',
+    });
+    expect(live.checkGoogleMaps).toBe(true);
+    expect(live.cartographer).toEqual({ email: 'c@x.test', password: 'cpw' });
+  });
   test('error messages never contain secret values', () => {
     let message = '';
     try { resolveTarget({ ...staging, E2E_CHECK_EMAIL: '1', E2E_OPERATOR_PASSWORD: 'hunter2-secret' }); } catch (e) {
@@ -99,6 +119,13 @@ test.describe('resolveTarget', () => {
     }
     expect(message).toContain('E2E_IMAP_PASSWORD');
     expect(message).not.toContain('hunter2-secret');
+
+    let gmapMessage = '';
+    try { resolveTarget({ ...staging, E2E_CHECK_GOOGLE_MAPS: '1', E2E_CARTOGRAPHER_PASSWORD: 'maps-secret-value' }); } catch (e) {
+      gmapMessage = String(e);
+    }
+    expect(gmapMessage).toContain('E2E_CARTOGRAPHER_EMAIL');
+    expect(gmapMessage).not.toContain('maps-secret-value');
   });
 });
 

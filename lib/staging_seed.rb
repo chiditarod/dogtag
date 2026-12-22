@@ -97,6 +97,7 @@ class StagingSeed
       email: env["SEED_ADMIN_EMAIL"].downcase, password: env["SEED_ADMIN_PASSWORD"])
     create_user("Olive", "Operator", "operator", roles: [:operator])
     create_user("Rene", "Refunder", "refunder", roles: [:refunder])
+    create_user("Carla", "Cartographer", "cartographer", roles: [:cartographer])
   end
 
   def create_captains
