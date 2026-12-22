@@ -109,7 +109,30 @@ describe Cartographer::RoutePdfService do
     expect(pdf.scan(%r{/Type\s*/Page(?!s)\b}).size).to eq(1)
   end
 
-  it "paginates a 35-stop route cleanly without overflowing into the footer" do
+  it "keeps a 7-stop route with notes, logo, and full-width map on a single page without a footer" do
+    tiny_png = Base64.decode64(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    )
+    stops = Array.new(7) do |idx|
+      FactoryBot.create(:cartographer_location, name: "Checkpoint ##{idx}", street_address: "#{100 + idx} W Main St")
+    end
+    seven_stop = FactoryBot.create(
+      :cartographer_route, route_plan: plan, name: "Route A", notes: "Longest route.", complete: true
+    )
+    stops.each_cons(2).with_index do |(a, b), idx|
+      leg = FactoryBot.create(:cartographer_leg, start: a, finish: b, distance: 1200)
+      seven_stop.legs_routes.create!(leg: leg, position: idx + 1)
+    end
+    allow(Cartographer::RouteMapFetcher).to receive(:call).and_return(
+      Cartographer::RouteMapFetcher::Result.new(data: tiny_png, content_type: "image/png", cached: false)
+    )
+
+    pdf = described_class.call(seven_stop.reload, logo_data: tiny_png)
+    expect(pdf).to start_with("%PDF")
+    expect(pdf.scan(%r{/Type\s*/Page(?!s)\b}).size).to eq(1)
+  end
+
+  it "paginates a 35-stop route cleanly across pages" do
     stops = Array.new(36) { |idx| FactoryBot.create(:cartographer_location, name: "Stop #{idx}") }
     huge_route = FactoryBot.create(:cartographer_route, route_plan: plan, name: "Ultra Loop",
                                                         notes: "Final page note.", complete: true)
