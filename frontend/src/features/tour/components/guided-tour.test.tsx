@@ -344,4 +344,28 @@ describe('GuidedTour', () => {
     );
     expect(screen.getByRole('button', { name: 'Opener' })).toHaveFocus();
   });
+
+  it('tours custom, non-team stop ids', async () => {
+    const onEnd = vi.fn();
+    const user = userEvent.setup();
+    const custom: TourStop<'cartographer-workflow' | 'cartographer-next-step'>[] = [
+      { id: 'cartographer-workflow', title: 'Plan the route', body: 'Work top to bottom.' },
+      { id: 'cartographer-next-step', title: 'Your next step', body: 'Do this next.' },
+    ];
+    rects['cartographer-workflow'] = new DOMRect(100, 50, 200, 40);
+    rects['cartographer-next-step'] = new DOMRect(100, 300, 200, 40);
+    render(
+      <>
+        <div data-tour="cartographer-workflow">a</div>
+        <div data-tour="cartographer-next-step">b</div>
+        <GuidedTour stops={custom} onEnd={onEnd} />
+      </>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Plan the route' })).toHaveTextContent('1 of 2');
+    expect(ring()).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('dialog', { name: 'Your next step' })).toHaveTextContent('2 of 2');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
 });
