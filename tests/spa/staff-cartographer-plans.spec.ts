@@ -95,18 +95,19 @@ test.describe('SPA staff cartographer route plans', () => {
     await page.getByRole('button', { name: 'Remove race default' }).click();
     await expect(logoImg).toBeHidden();
 
+    // One Generate routes job geocodes, measures legs, generates and ranks; there is no separate Rank step.
+    await page.getByRole('tab', { name: 'Routes & Balance' }).click();
+    await expect(page).toHaveURL(/tab=routes/);
+    await expect(page.getByRole('button', { name: 'Rank routes' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Generate routes' }).click();
     await expect(page.getByText('Completed')).toBeVisible();
     await expect(page.getByText(/Routes \(2\)/)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Rank routes' }).click();
-    await expect(page.getByText(/Ranked/)).toBeVisible();
-
-    await page.getByLabel('Auto-select count').fill('1');
-    await page.getByRole('button', { name: 'Auto-select balanced' }).click();
+    await page.getByLabel('Routes to pick').fill('1');
+    await page.getByRole('button', { name: 'Pick 1 balanced routes' }).click();
     await expect(page.getByText('Selected 1 balanced routes.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Proportional legs' }).click();
+    await page.getByLabel('Proportional legs').check();
     await expect(page.getByText(/1\.0+ mi/).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Create custom route' }).click();
@@ -123,6 +124,12 @@ test.describe('SPA staff cartographer route plans', () => {
     await expect
       .poll(() => mapImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
+
+    // Each leg's venues link to their location pages.
+    await expect(page.getByRole('table').getByRole('link').first()).toHaveAttribute(
+      'href',
+      /\/register\/staff\/cartographer\/locations\/\d+$/,
+    );
 
     // Stop visuals start collapsed: no stop image is requested until a stop is picked.
     await expect(page.getByRole('heading', { name: 'Stop visuals' })).toBeVisible();

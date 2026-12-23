@@ -5,9 +5,11 @@ import { DialogSheet } from '@/components/ui/dialog-sheet';
 import { Input } from '@/components/ui/field';
 import { ApiError } from '@/lib/api-client';
 import { t } from '@/locales/en';
-import { useCreateRoute, usePlanLegs } from '../api/cartographer-api';
+import { useCreateRoute, usePlanLegs, useStartGenerateLegs } from '../api/cartographer-api';
+import { useJobRunner } from '../hooks/use-job-runner';
 import type { CartographerLeg, CartographerRoutePlan } from '../types';
 import { abbreviateLocation, formatMeters } from '../utils/location-badges';
+import { JobProgress } from './job-progress';
 
 interface CreateRouteModalProps {
   plan: CartographerRoutePlan;
@@ -29,6 +31,18 @@ export function CreateRouteModal({
   const legsQuery = usePlanLegs(plan.id, true);
   const createRoute = useCreateRoute(plan.id);
   const legs = useMemo(() => legsQuery.data?.legs ?? [], [legsQuery.data]);
+  const startLegs = useStartGenerateLegs();
+  const prepare = useJobRunner({ routePlanId: plan.id, jobTypes: ['generate_legs'] });
+  const prepareDone = prepare.job?.status === 'completed';
+
+  // Every ordered pair of pool locations is a walking leg. Fewer valid legs than that can mean some
+  // were never measured; one click measures the rest (cached pairs cost nothing).
+  const poolCount = plan.location_ids.length;
+  const expectedLegs = poolCount > 1 ? poolCount * (poolCount - 1) : 0;
+  const missingLegs =
+    legsQuery.isSuccess &&
+    ((expectedLegs > 0 && legs.length < expectedLegs) || (legs.length === 0 && poolCount >= 2));
+  const showPrepare = missingLegs && (!prepareDone || legs.length === 0);
 
   const adjacency = useMemo(() => {
     const map = new Map<number, CartographerLeg[]>();
@@ -98,6 +112,42 @@ export function CreateRouteModal({
         <h3 id={titleId} className="font-display text-lg font-semibold text-navy">
           {t('staff.cartographer.routes.modal.title')}
         </h3>
+
+        {(showPrepare || prepare.job) && (
+          <div
+            role="region"
+            aria-label={t('staff.cartographer.routes.modal.prepareRegion')}
+            className="space-y-2 rounded-md border border-amber-400/70 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-600/70 dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            {showPrepare && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 flex-1">
+                  {legs.length === 0
+                    ? t('staff.cartographer.routes.modal.noLegs')
+                    : t('staff.cartographer.routes.modal.missingLegs', {
+                        count: legs.length,
+                        expected: expectedLegs,
+                      })}
+                </p>
+                <Button
+                  variant="secondary"
+                  loading={startLegs.isPending}
+                  disabled={prepare.jobRunning}
+                  onClick={() => void prepare.runJob(() => startLegs.mutateAsync(plan.id))}
+                >
+                  {t('staff.cartographer.routes.modal.prepare')}
+                </Button>
+              </div>
+            )}
+            {prepare.notice && <p role="status">{prepare.notice}</p>}
+            {prepare.error && (
+              <p role="alert" className="text-starText">
+                {prepare.error}
+              </p>
+            )}
+            <JobProgress job={prepare.job} isStarting={startLegs.isPending} />
+          </div>
+        )}
 
         <div className="space-y-1">
           <label htmlFor="custom-route-name" className="text-sm font-semibold text-navy">

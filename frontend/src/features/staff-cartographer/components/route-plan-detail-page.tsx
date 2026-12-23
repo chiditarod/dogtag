@@ -1,5 +1,5 @@
-import { useId, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
@@ -23,11 +23,36 @@ import { RoutePlanLogoCard } from './route-plan-logo-card';
 import { RoutesList } from './routes-list';
 import { SelectionFrequencyMatrix } from './selection-frequency-matrix';
 
+type PlanTab = 'routes' | 'setup' | 'exports';
+
+const TABS: PlanTab[] = ['routes', 'setup', 'exports'];
+
+const TAB_LABELS: Record<PlanTab, Parameters<typeof t>[0]> = {
+  routes: 'staff.cartographer.plans.tabs.routes',
+  setup: 'staff.cartographer.plans.tabs.setup',
+  exports: 'staff.cartographer.plans.tabs.exports',
+};
+
+function isPlanTab(value: string | null): value is PlanTab {
+  return value !== null && (TABS as string[]).includes(value);
+}
+
+function locationLink(loc: { id: number; name: string } | undefined): ReactNode {
+  if (!loc) return '—';
+  return (
+    <Link to={`/staff/cartographer/locations/${loc.id}`} className="text-link hover:underline">
+      {loc.name}
+    </Link>
+  );
+}
+
 export function RoutePlanDetailPage() {
   const { planId } = useParams();
   const id = Number(planId);
   const navigate = useNavigate();
   const dialogTitleId = useId();
+  const tabsId = useId();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const planQuery = useRoutePlan(id);
   const routesQuery = useRoutes(id);
@@ -53,6 +78,41 @@ export function RoutePlanDetailPage() {
     () => buildLocationColorMap(plan?.location_ids ?? []),
     [plan?.location_ids],
   );
+
+  // Without ?tab, a plan opens on Setup & Pool when it has no routes and on Routes & Balance
+  // otherwise. That choice is made once per plan, so generating or deleting every route does not
+  // move the page to another tab under the user.
+  const [defaultTab, setDefaultTab] = useState<{ planId: number; tab: PlanTab } | null>(null);
+  const loadedDefault: PlanTab = routes.length === 0 ? 'setup' : 'routes';
+  if (planQuery.isSuccess && routesQuery.isSuccess && defaultTab?.planId !== id) {
+    setDefaultTab({ planId: id, tab: loadedDefault });
+  }
+  const requestedTab = searchParams.get('tab');
+  const tab: PlanTab = isPlanTab(requestedTab)
+    ? requestedTab
+    : defaultTab?.planId === id
+      ? defaultTab.tab
+      : loadedDefault;
+
+  const selectTab = (next: PlanTab) => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.set('tab', next);
+        return params;
+      },
+      { replace: true },
+    );
+  };
+
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length];
+    selectTab(next);
+    document.getElementById(`${tabsId}-${next}`)?.focus();
+  };
 
   if (planQuery.isLoading || routesQuery.isLoading) return <QueryLoading />;
   if (planQuery.isError || !plan || routesQuery.isError) {
@@ -103,7 +163,7 @@ export function RoutePlanDetailPage() {
     }
   };
 
-  const summaryItems: { label: string; value: string | number }[] = [
+  const summaryItems: { label: string; value: ReactNode }[] = [
     { label: t('staff.cartographer.plans.summary.stops'), value: plan.num_stops },
     { label: t('staff.cartographer.plans.summary.maxTeams'), value: plan.max_teams ?? '—' },
     { label: t('staff.cartographer.plans.summary.perTeam'), value: plan.people_per_team ?? '—' },
@@ -115,11 +175,14 @@ export function RoutePlanDetailPage() {
       label: t('staff.cartographer.plans.summary.legDist'),
       value: `${plan.min_leg_distance}–${plan.max_leg_distance} ${plan.distance_unit}`,
     },
-    { label: t('staff.cartographer.plans.summary.start'), value: plan.start?.name ?? '—' },
-    { label: t('staff.cartographer.plans.summary.finish'), value: plan.finish?.name ?? '—' },
+    { label: t('staff.cartographer.plans.summary.start'), value: locationLink(plan.start) },
+    { label: t('staff.cartographer.plans.summary.finish'), value: locationLink(plan.finish) },
     { label: t('staff.cartographer.plans.summary.legs'), value: plan.leg_count ?? 0 },
     { label: t('staff.cartographer.plans.summary.routes'), value: plan.complete_route_count },
   ];
+
+  const assignedTeams = plan.assigned_team_count ?? 0;
+  const ungeocodedCount = (plan.locations ?? []).filter((loc) => !loc.geocoded).length;
 
   return (
     <div className="space-y-4">
@@ -146,31 +209,21 @@ export function RoutePlanDetailPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <ButtonLink to={`/staff/cartographer/plans/${plan.id}/teams`} variant="primary">
+            {t('staff.cartographer.plans.teamAssignmentsLink')}
+          </ButtonLink>
           {!plan.active && (
             <Button
-              variant="primary"
+              variant="secondary"
               loading={activatePlan.isPending}
               onClick={() => void handleActivate()}
             >
               {t('staff.cartographer.plans.activate')}
             </Button>
           )}
-          <ButtonLink to={`/staff/cartographer/plans/${plan.id}/teams`} variant="secondary">
-            {t('staff.cartographer.teams.openBoard')}
-          </ButtonLink>
           <ButtonLink to={`/staff/cartographer/plans/${plan.id}/edit`} variant="secondary">
             {t('staff.cartographer.plans.edit')}
           </ButtonLink>
-          <Button
-            variant="secondary"
-            loading={duplicatePlan.isPending}
-            onClick={() => void handleDuplicate()}
-          >
-            {t('staff.cartographer.plans.duplicate')}
-          </Button>
-          <Button variant="secondary" onClick={() => setConfirmDelete(true)}>
-            {t('staff.cartographer.plans.delete')}
-          </Button>
         </div>
       </div>
 
@@ -180,62 +233,217 @@ export function RoutePlanDetailPage() {
         </p>
       )}
 
-      <Card className="space-y-4">
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
-          {summaryItems.map((item) => (
-            <div key={item.label} className="min-w-0">
-              <dt className="text-xs font-semibold uppercase tracking-wide text-navy/60">
-                {item.label}
-              </dt>
-              <dd className="break-words font-semibold text-navy">{item.value}</dd>
-            </div>
-          ))}
-        </dl>
+      <div>
+        <div
+          role="tablist"
+          aria-label={t('staff.cartographer.plans.tabs.label')}
+          className="flex overflow-x-auto border-b-2 border-flag"
+        >
+          {TABS.map((key) => {
+            const selected = key === tab;
+            return (
+              <button
+                key={key}
+                id={`${tabsId}-${key}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`${tabsId}-panel`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => selectTab(key)}
+                onKeyDown={onTabKeyDown}
+                className={`-mb-0.5 min-h-11 shrink-0 whitespace-nowrap px-3 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-link sm:px-4 ${
+                  selected
+                    ? 'border-b-4 border-star text-navy'
+                    : 'border-b-4 border-transparent text-navy/70 hover:text-navy'
+                }`}
+              >
+                {t(TAB_LABELS[key])}
+              </button>
+            );
+          })}
+        </div>
 
-        <div className="space-y-1.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-navy/60">
-            {t('staff.cartographer.plans.locationPool')}
-          </h3>
-          {plan.locations && plan.locations.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {plan.locations.map((loc) => (
-                <Badge key={loc.id} className={locationColorMap.get(loc.id) ?? ''}>
-                  {loc.name}
-                </Badge>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-navy/70">
-              {t('staff.cartographer.plans.noLocationsSelected')}
-            </p>
+        <div
+          role="tabpanel"
+          id={`${tabsId}-panel`}
+          aria-labelledby={`${tabsId}-${tab}`}
+          className="space-y-4 pt-4"
+        >
+          {tab === 'routes' && (
+            <>
+              <OperationPanel plan={plan} generatedRouteCount={generatedRouteCount} />
+              <div className="bg-page/95 py-1 backdrop-blur-sm lg:sticky lg:top-0 lg:z-20">
+                <SelectionFrequencyMatrix
+                  plan={plan}
+                  routes={routes}
+                  selectedRouteIds={selectedIds}
+                  locationColorMap={locationColorMap}
+                />
+              </div>
+              <RoutesList
+                planId={plan.id}
+                routes={routes}
+                locationColorMap={locationColorMap}
+                selectedIds={selectedIds}
+                onCreateCustom={() => setCreateModalOpen(true)}
+              />
+            </>
+          )}
+
+          {tab === 'setup' && (
+            <>
+              <Card className="space-y-4">
+                <h3 className="font-display text-base font-semibold text-navy">
+                  {t('staff.cartographer.plans.rulesHeading')}
+                </h3>
+                <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
+                  {summaryItems.map((item) => (
+                    <div key={item.label} className="min-w-0">
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-navy/60">
+                        {item.label}
+                      </dt>
+                      <dd className="break-words font-semibold text-navy">{item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-navy/60">
+                    {t('staff.cartographer.plans.locationPool')}
+                  </h3>
+                  {plan.locations && plan.locations.length > 0 ? (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {plan.locations.map((loc) => (
+                        <li key={loc.id}>
+                          <Link
+                            to={`/staff/cartographer/locations/${loc.id}`}
+                            aria-label={
+                              loc.geocoded
+                                ? loc.name
+                                : t('staff.cartographer.plans.poolNotGeocodedLabel', {
+                                    name: loc.name,
+                                  })
+                            }
+                            className="inline-flex rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-link hover:opacity-80"
+                          >
+                            <Badge className={locationColorMap.get(loc.id) ?? ''}>
+                              {loc.name}
+                              {!loc.geocoded && (
+                                <span
+                                  aria-hidden="true"
+                                  title={t('staff.cartographer.plans.poolNotGeocoded')}
+                                  className="ml-1 font-bold text-starText"
+                                >
+                                  ⚠
+                                </span>
+                              )}
+                            </Badge>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-navy/70">
+                      {t('staff.cartographer.plans.noLocationsSelected')}
+                    </p>
+                  )}
+                  {ungeocodedCount > 0 && (
+                    <p className="text-xs text-navy/70">
+                      {t('staff.cartographer.plans.poolUngeocodedNote', {
+                        count: ungeocodedCount,
+                      })}
+                    </p>
+                  )}
+                </div>
+              </Card>
+
+              <RoutePlanLogoCard plan={plan} />
+
+              <Card className="space-y-3">
+                <h3 className="font-display text-base font-semibold text-navy">
+                  {t('staff.cartographer.plans.actionsHeading')}
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    loading={duplicatePlan.isPending}
+                    onClick={() => void handleDuplicate()}
+                  >
+                    {t('staff.cartographer.plans.duplicate')}
+                  </Button>
+                  <Button variant="secondary" onClick={() => setConfirmDelete(true)}>
+                    {t('staff.cartographer.plans.delete')}
+                  </Button>
+                </div>
+              </Card>
+            </>
+          )}
+
+          {tab === 'exports' && (
+            <>
+              <Card className="space-y-3">
+                <h3 className="font-display text-base font-semibold text-navy">
+                  {t('staff.cartographer.plans.readiness.heading')}
+                </h3>
+                <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+                  <div className="min-w-0">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-navy/60">
+                      {t('staff.cartographer.plans.readiness.selectedRoutes')}
+                    </dt>
+                    <dd className="font-semibold text-navy">
+                      {selectedIds.size > 0 ? (
+                        selectedIds.size
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => selectTab('routes')}
+                          className="text-link hover:underline"
+                        >
+                          {t('staff.cartographer.plans.readiness.noneSelected')}
+                        </button>
+                      )}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-navy/60">
+                      {t('staff.cartographer.plans.readiness.assignedTeams')}
+                    </dt>
+                    <dd className="font-semibold text-navy">
+                      {assignedTeams}{' '}
+                      <Link
+                        to={`/staff/cartographer/plans/${plan.id}/teams`}
+                        className="text-sm font-semibold text-link hover:underline"
+                      >
+                        {t('staff.cartographer.plans.readiness.assignLink')}
+                      </Link>
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-navy/60">
+                      {t('staff.cartographer.plans.readiness.printImage')}
+                    </dt>
+                    <dd className="font-semibold text-navy">
+                      {plan.has_logo ? (
+                        t('staff.cartographer.plans.readiness.imageReady')
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => selectTab('setup')}
+                          className="text-link hover:underline"
+                        >
+                          {t('staff.cartographer.plans.readiness.imageMissing')}
+                        </button>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </Card>
+              <ExportsCard planId={plan.id} />
+            </>
           )}
         </div>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <OperationPanel plan={plan} generatedRouteCount={generatedRouteCount} />
-        <RoutePlanLogoCard plan={plan} />
       </div>
-
-      <ExportsCard planId={plan.id} />
-
-      <div className="lg:sticky lg:top-0 lg:z-20 bg-page/95 py-1 backdrop-blur-sm">
-        <SelectionFrequencyMatrix
-          plan={plan}
-          routes={routes}
-          selectedRouteIds={selectedIds}
-          locationColorMap={locationColorMap}
-        />
-      </div>
-
-      <RoutesList
-        planId={plan.id}
-        routes={routes}
-        locationColorMap={locationColorMap}
-        selectedIds={selectedIds}
-        canCreateCustom={(plan.leg_count ?? 1) > 0}
-        onCreateCustom={() => setCreateModalOpen(true)}
-      />
 
       {createModalOpen && (
         <CreateRouteModal

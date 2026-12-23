@@ -242,8 +242,22 @@ export function RouteDetailPage() {
                   {route.legs.map((leg, index) => (
                     <tr key={leg.id}>
                       <td className="py-2 pr-4 text-navy/70">{index + 1}</td>
-                      <td className="py-2 pr-4 font-medium text-navy">{leg.start.name}</td>
-                      <td className="py-2 pr-4 font-medium text-navy">{leg.finish.name}</td>
+                      <td className="py-2 pr-4 font-medium">
+                        <Link
+                          to={`/staff/cartographer/locations/${leg.start.id}`}
+                          className="text-link hover:underline"
+                        >
+                          {leg.start.name}
+                        </Link>
+                      </td>
+                      <td className="py-2 pr-4 font-medium">
+                        <Link
+                          to={`/staff/cartographer/locations/${leg.finish.id}`}
+                          className="text-link hover:underline"
+                        >
+                          {leg.finish.name}
+                        </Link>
+                      </td>
                       <td className="py-2 text-navy/80">{leg.distance_display}</td>
                     </tr>
                   ))}

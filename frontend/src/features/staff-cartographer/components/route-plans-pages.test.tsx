@@ -311,14 +311,90 @@ describe('Cartographer RoutePlans pages', () => {
     renderShell('/staff/cartographer/plans/10');
     expect(await screen.findByRole('heading', { name: 'Ops Plan' })).toBeInTheDocument();
 
-    // Frequency matrix renders and switches between All complete and Selected.
+    // Header: Team assignments, Activate and Edit; Duplicate and Delete live in Setup & Pool.
+    expect(screen.getByRole('link', { name: 'Team assignments →' })).toHaveAttribute(
+      'href',
+      '/staff/cartographer/plans/10/teams',
+    );
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+      'href',
+      '/staff/cartographer/plans/10/edit',
+    );
+    expect(screen.queryByRole('button', { name: 'Duplicate' })).not.toBeInTheDocument();
+
+    // With routes, the Routes & Balance tab opens by default.
+    expect(screen.getByRole('tab', { name: 'Routes & Balance' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Generate routes' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rank routes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Generate plan legs' })).not.toBeInTheDocument();
+
+    // Frequency matrix: one select for the scope, plus a Hide/Show toggle.
     expect(screen.getByText('Checkpoint frequency')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'All complete (2)' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Selected (1)' }));
+    const scope = screen.getByLabelText('Routes counted');
+    expect(scope).toHaveValue('selected');
+    await userEvent.selectOptions(scope, 'all');
+    expect(scope).toHaveValue('all');
+    expect(screen.getByRole('option', { name: 'All routes (2)' })).toBeInTheDocument();
+    await userEvent.selectOptions(scope, 'selected');
+    expect(screen.getByRole('option', { name: 'Selected (1)' })).toBeInTheDocument();
+    const hide = screen.getByRole('button', { name: 'Hide' });
+    expect(hide).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(hide);
+    expect(screen.getByRole('button', { name: 'Show' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Routes counted')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByRole('button', { name: 'About checkpoint frequency' })).toBeInTheDocument();
 
     // Activate plan.
     await userEvent.click(screen.getByRole('button', { name: 'Activate' }));
     await waitFor(() => expect(screen.getByText('Active')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument();
+
+    // Operations: first generate returns 409 conflict, second completes truncated.
+    await userEvent.click(screen.getByRole('button', { name: 'Generate routes' }));
+    expect(await screen.findByText(/already running/i)).toBeInTheDocument();
+    expect(await screen.findByText('Finished prior job')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Generate routes' }));
+    expect(await screen.findByText(/safety cap/i)).toBeInTheDocument();
+
+    // Pick N balanced routes: 150 teams over a 250-person checkpoint (50 teams) suggests 3,
+    // clamped to the 2 generated routes. Out-of-range input is refused, then 1 runs.
+    const countInput = screen.getByLabelText('Routes to pick');
+    expect(countInput).toHaveValue(2);
+    expect(screen.getByRole('button', { name: 'Pick 2 balanced routes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'About balanced picks' })).toBeInTheDocument();
+    await userEvent.clear(countInput);
+    await userEvent.type(countInput, '99');
+    await userEvent.click(screen.getByRole('button', { name: 'Pick 99 balanced routes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a whole number between 1 and 2.');
+
+    await userEvent.clear(countInput);
+    await userEvent.type(countInput, '1');
+    await userEvent.click(screen.getByRole('button', { name: 'Pick 1 balanced routes' }));
+    expect(await screen.findByText('Selected 1 balanced routes.')).toBeInTheDocument();
+
+    // Setup & Pool: rules with linked Start/Finish, linked pool badges, print image, plan actions.
+    await userEvent.click(screen.getByRole('tab', { name: 'Setup & Pool' }));
+    expect(screen.getByRole('tab', { name: 'Setup & Pool' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('button', { name: 'Generate routes' })).not.toBeInTheDocument();
+    expect(screen.getByText('Plan rules')).toBeInTheDocument();
+    for (const link of screen.getAllByRole('link', { name: 'Cobra Lounge' })) {
+      expect(link).toHaveAttribute('href', '/staff/cartographer/locations/1');
+    }
+    // Start in the rules plus its pool badge.
+    expect(screen.getAllByRole('link', { name: 'Cobra Lounge' })).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: 'Empty Bottle' })[0]).toHaveAttribute(
+      'href',
+      '/staff/cartographer/locations/4',
+    );
+    expect(screen.getByRole('link', { name: 'Five Star Bar' })).toHaveAttribute(
+      'href',
+      '/staff/cartographer/locations/2',
+    );
 
     // Race default image uploads, shows badge, plan override supersedes it, and both remove cleanly.
     const raceInput = screen.getByLabelText('Race default image');
@@ -336,43 +412,90 @@ describe('Cartographer RoutePlans pages', () => {
     fireEvent.change(fileInput, { target: { files: [pngFile] } });
     expect(await screen.findByText('Using plan override')).toBeInTheDocument();
 
+    // Print & Exports (via ArrowRight): readiness summary and the PDF exports card.
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Setup & Pool' }), { key: 'ArrowRight' });
+    const exportsTab = screen.getByRole('tab', { name: 'Print & Exports' });
+    expect(exportsTab).toHaveAttribute('aria-selected', 'true');
+    expect(exportsTab).toHaveFocus();
+    expect(screen.getByText('Print readiness')).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Assign teams' })).toHaveAttribute(
+      'href',
+      '/staff/cartographer/plans/10/teams',
+    );
+    expect(screen.getByRole('heading', { name: 'PDF exports' })).toBeInTheDocument();
+
+    // ArrowLeft goes back to Setup & Pool, where the images are removed.
+    fireEvent.keyDown(exportsTab, { key: 'ArrowLeft' });
+    expect(screen.getByRole('tab', { name: 'Setup & Pool' })).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Remove override' }));
     await waitFor(() => expect(screen.getByText('Using race default')).toBeInTheDocument());
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove race default' }));
     await waitFor(() => expect(screen.queryByAltText('Ops Plan logo')).not.toBeInTheDocument());
 
-    // Operations: first generate returns 409 conflict, second completes truncated.
-    await userEvent.click(screen.getByRole('button', { name: 'Generate routes' }));
-    expect(await screen.findByText(/already running/i)).toBeInTheDocument();
-    expect(await screen.findByText('Finished prior job')).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Generate routes' }));
-    expect(await screen.findByText(/safety cap/i)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Rank routes' }));
-    expect(await screen.findByText('Ranked routes')).toBeInTheDocument();
-
-    // Auto-select validates bounds then runs.
-    const countInput = screen.getByLabelText('Auto-select count');
-    await userEvent.clear(countInput);
-    await userEvent.type(countInput, '99');
-    await userEvent.click(screen.getByRole('button', { name: 'Auto-select balanced' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a whole number between 1 and 2.');
-
-    await userEvent.clear(countInput);
-    await userEvent.type(countInput, '1');
-    await userEvent.click(screen.getByRole('button', { name: 'Auto-select balanced' }));
-    expect(await screen.findByText('Selected 1 balanced routes.')).toBeInTheDocument();
-
-    // Duplicate -> delete copy (Cancel first, then confirm).
+    // Duplicate -> the copy (no routes) opens on Setup & Pool -> delete it (Cancel first, then confirm).
     await userEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
     expect(await screen.findByRole('heading', { name: 'Copy of Ops Plan' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Setup & Pool' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Delete plan' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete plan' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(await screen.findByRole('heading', { name: 'Route plans' })).toBeInTheDocument();
+  });
+
+  it('defaults to Setup & Pool without routes, honors ?tab=, flags ungeocoded pool locations, and summarizes print readiness', async () => {
+    const plan = makeRoutePlan({
+      id: 30,
+      name: 'Empty Plan',
+      active: true,
+      has_logo: false,
+      assigned_team_count: 7,
+      locations: [
+        { id: 1, name: 'Cobra Lounge', street_address: '235 N Ashland', geocoded: true },
+        { id: 5, name: 'Mystery Bar', street_address: null, geocoded: false },
+        { id: 4, name: 'Empty Bottle', street_address: '1035 N Western', geocoded: true },
+      ],
+    });
+    server.use(
+      http.get('/api/v1/staff/cartographer/route_plans/30', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/30/routes', () =>
+        HttpResponse.json({ routes: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/30/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+    );
+
+    const first = renderShell('/staff/cartographer/plans/30');
+    expect(await screen.findByRole('heading', { name: 'Empty Plan' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Setup & Pool' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument();
+    const mystery = screen.getByRole('link', { name: 'Mystery Bar (not geocoded yet)' });
+    expect(mystery).toHaveAttribute('href', '/staff/cartographer/locations/5');
+    expect(screen.getByText(/1 pool locations have no coordinates yet/)).toBeInTheDocument();
+    first.unmount();
+
+    // An unknown tab falls back to the default; ?tab=exports opens Print & Exports.
+    const junk = renderShell('/staff/cartographer/plans/30?tab=bogus');
+    expect(await screen.findByRole('tab', { name: 'Setup & Pool' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    junk.unmount();
+
+    renderShell('/staff/cartographer/plans/30?tab=exports');
+    expect(await screen.findByText('Print readiness')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'None: add one in Setup' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'None yet: pick routes' }));
+    expect(screen.getByRole('tab', { name: 'Routes & Balance' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    // With no routes, custom route creation is still offered (it prepares distances itself).
+    expect(screen.getByRole('button', { name: 'Create custom route' })).toBeEnabled();
   });
 
   it('shows query error retry on route plans, new, edit, and detail pages', async () => {

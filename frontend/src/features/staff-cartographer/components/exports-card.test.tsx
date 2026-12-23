@@ -115,6 +115,12 @@ describe('ExportsCard', () => {
     const select = await screen.findByLabelText('Team name format');
     expect(select).toHaveValue('natural');
 
+    // The InfoTip explains Natural vs Library.
+    await userEvent.click(screen.getByRole('button', { name: 'About team name format' }));
+    expect(await screen.findByText(/Library moves a leading "The" to the end/)).toBeInTheDocument();
+    expect(screen.getByText(/"Flying Carts, The"\) so a stack of cards sorts/)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
     await userEvent.click(screen.getByRole('button', { name: 'Timecards PDF' }));
     await waitFor(() => expect(payloads[0]).toMatchObject({ export_type: 'timecard_pdf', name_mode: 'natural' }));
 
@@ -132,6 +138,7 @@ describe('ExportsCard', () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByLabelText('Team name format')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'About team name format' })).not.toBeInTheDocument();
     routeOnly.unmount();
 
     server.use(

@@ -4,6 +4,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DialogSheet } from '@/components/ui/dialog-sheet';
+import { InfoTip } from '@/components/ui/info-tip';
+import { ResultCount } from '@/components/list/result-count';
+import { SearchBox } from '@/components/list/search-box';
 import { ApiError } from '@/lib/api-client';
 import { t } from '@/locales/en';
 import {
@@ -19,14 +22,35 @@ import { LegDistanceStrip } from './leg-distance-strip';
 
 type SortKey = 'selected' | 'name' | 'distance' | 'rarity_score';
 type SortDir = 'asc' | 'desc';
+type ShowFilter = 'all' | 'selected' | 'custom';
 
 interface RoutesListProps {
   planId: number;
   routes: CartographerRouteSummary[];
   locationColorMap: Map<number, string>;
   selectedIds: Set<number>;
-  canCreateCustom?: boolean;
   onCreateCustom: () => void;
+}
+
+/** Routes whose name, notes or any stop name contains the search text (case ignored), narrowed by Show. */
+export function filterRoutes(
+  routes: CartographerRouteSummary[],
+  query: string,
+  show: ShowFilter,
+  selectedIds: Set<number>,
+): CartographerRouteSummary[] {
+  const needle = query.trim().toLowerCase();
+  return routes.filter((route) => {
+    if (show === 'selected' && !selectedIds.has(route.id)) return false;
+    if (show === 'custom' && !route.custom) return false;
+    if (!needle) return true;
+    const haystack = [
+      route.name ?? '',
+      route.notes ?? '',
+      ...route.location_sequence.map((loc) => loc.name),
+    ];
+    return haystack.some((text) => text.toLowerCase().includes(needle));
+  });
 }
 
 function sortRoutes(
@@ -58,9 +82,12 @@ export function RoutesList({
   routes,
   locationColorMap,
   selectedIds,
-  canCreateCustom = true,
   onCreateCustom,
 }: RoutesListProps) {
+  const [query, setQuery] = useState('');
+  const [show, setShow] = useState<ShowFilter>('all');
+  const showId = useId();
+  const proportionalId = useId();
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>('asc');
   const [proportional, setProportional] = useState(false);
@@ -73,10 +100,19 @@ export function RoutesList({
   const bulkSelect = useBulkSelectRoutes(planId);
   const bulkDestroy = useBulkDestroyRoutes(planId);
 
-  const sortedRoutes = useMemo(
-    () => sortRoutes(routes, sortKey, sortDir, selectedIds),
-    [routes, sortKey, sortDir, selectedIds],
+  const visibleRoutes = useMemo(
+    () => filterRoutes(routes, query, show, selectedIds),
+    [routes, query, show, selectedIds],
   );
+  const sortedRoutes = useMemo(
+    () => sortRoutes(visibleRoutes, sortKey, sortDir, selectedIds),
+    [visibleRoutes, sortKey, sortDir, selectedIds],
+  );
+  const filtering = query.trim() !== '' || show !== 'all';
+  const countMessage = t('staff.cartographer.routes.resultCount', {
+    shown: visibleRoutes.length,
+    total: routes.length,
+  });
 
   const allSelected = routes.length > 0 && routes.every((route) => selectedIds.has(route.id));
   const exportPartial = selectedIds.size > 0 && !allSelected;
@@ -177,29 +213,11 @@ export function RoutesList({
           {t('staff.cartographer.routes.heading')} ({routes.length})
         </h3>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-col gap-1">
-            <Button
-              variant="primary"
-              disabled={!canCreateCustom}
-              aria-describedby={!canCreateCustom ? `create-custom-hint-${planId}` : undefined}
-              onClick={onCreateCustom}
-            >
-              {t('staff.cartographer.routes.createCustom')}
-            </Button>
-            {!canCreateCustom && (
-              <p id={`create-custom-hint-${planId}`} className="text-xs text-navy/70">
-                {t('staff.cartographer.routes.createCustomDisabledHint')}
-              </p>
-            )}
-          </div>
+          <Button variant="primary" onClick={onCreateCustom}>
+            {t('staff.cartographer.routes.createCustom')}
+          </Button>
           {routes.length > 0 && (
             <>
-              <Button
-                variant={proportional ? 'primary' : 'secondary'}
-                onClick={() => setProportional((prev) => !prev)}
-              >
-                {t('staff.cartographer.routes.proportional')}
-              </Button>
               {exportPartial ? (
                 <Button
                   variant="secondary"
@@ -229,6 +247,52 @@ export function RoutesList({
         </div>
       </div>
 
+      {routes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <SearchBox
+            value={query}
+            onSearch={setQuery}
+            label={t('staff.cartographer.routes.searchLabel')}
+            placeholder={t('staff.cartographer.routes.searchPlaceholder')}
+            className="min-w-0 flex-1 basis-48"
+          />
+          <div className="flex items-center gap-2">
+            <label htmlFor={showId} className="text-xs font-semibold text-navy/80">
+              {t('staff.cartographer.routes.showLabel')}
+            </label>
+            <select
+              id={showId}
+              value={show}
+              onChange={(event) => setShow(event.target.value as ShowFilter)}
+              className="min-h-11 rounded-md border border-flag bg-card px-2 py-1 text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
+            >
+              <option value="all">{t('staff.cartographer.routes.show.all')}</option>
+              <option value="selected">{t('staff.cartographer.routes.show.selected')}</option>
+              <option value="custom">{t('staff.cartographer.routes.show.custom')}</option>
+            </select>
+          </div>
+          <label
+            htmlFor={proportionalId}
+            className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-navy"
+          >
+            <input
+              id={proportionalId}
+              type="checkbox"
+              checked={proportional}
+              onChange={(event) => setProportional(event.target.checked)}
+              className="h-4 w-4 rounded border-flag"
+            />
+            {t('staff.cartographer.routes.proportional')}
+          </label>
+          {filtering && (
+            <p aria-hidden="true" className="text-xs text-navy/70">
+              {countMessage}
+            </p>
+          )}
+          <ResultCount message={filtering ? countMessage : undefined} />
+        </div>
+      )}
+
       {actionError && (
         <p role="alert" className="text-sm text-starText">
           {actionError}
@@ -237,6 +301,8 @@ export function RoutesList({
 
       {routes.length === 0 ? (
         <p className="text-sm text-navy/70">{t('staff.cartographer.routes.empty')}</p>
+      ) : sortedRoutes.length === 0 ? (
+        <p className="text-sm text-navy/70">{t('staff.cartographer.routes.noMatches')}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-flag/40 text-sm">
@@ -283,6 +349,11 @@ export function RoutesList({
                   >
                     {t('staff.cartographer.routes.col.rarity')}
                   </button>
+                  <span className="ml-1 align-middle normal-case tracking-normal">
+                    <InfoTip label={t('staff.cartographer.routes.rarityInfoLabel')}>
+                      {t('staff.cartographer.routes.rarityInfo')}
+                    </InfoTip>
+                  </span>
                 </th>
                 <th className="py-2">{t('staff.cartographer.routes.col.notes')}</th>
               </tr>
