@@ -1,5 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button-link';
 import { Card } from '@/components/ui/card';
 import { DiscardDialog } from '@/components/ui/discard-dialog';
 import { Field, Input } from '@/components/ui/field';
@@ -19,10 +20,16 @@ interface RoutePlanFormProps {
   locations: CartographerLocation[];
   initialPlan?: CartographerRoutePlan;
   defaultRaceId?: number;
+  /** Earlier plans offered by "Start faster from a previous plan" (new plans only). */
+  existingPlans?: CartographerRoutePlan[];
   isSubmitting: boolean;
   serverError?: string | null;
   fieldErrors?: FieldErrors;
   onSubmit: (input: CartographerRoutePlanInput, allowLeave: () => void) => void;
+  /** Where Cancel goes. Defaults to the plans list (new) or the plan (edit). */
+  cancelTo?: string;
+  /** For tests. */
+  now?: Date;
 }
 
 interface FormState {
@@ -45,15 +52,64 @@ interface FormState {
 const selectClass =
   'block min-h-11 w-full rounded-md border border-flag bg-card px-3 py-2 font-sans text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link aria-[invalid=true]:border-star disabled:opacity-60';
 
+type FormKey = keyof FormState;
+
+const NO_ERRORS: FieldErrors = {};
+const NO_PLANS: CartographerRoutePlan[] = [];
+
+/** Server errors that have a field on this form; anything else is listed in the Save bar. */
+const FORM_KEYS: FormKey[] = [
+  'race_id',
+  'name',
+  'num_stops',
+  'distance_unit',
+  'extra_timecards',
+  'blank_checkin_cards',
+  'min_total_distance',
+  'max_total_distance',
+  'min_leg_distance',
+  'max_leg_distance',
+  'start_id',
+  'finish_id',
+  'checkin_card_content',
+  'location_ids',
+];
+
+/** Fields "Start faster from a previous plan" copies. */
+const COPIED_KEYS: FormKey[] = [
+  'num_stops',
+  'min_total_distance',
+  'max_total_distance',
+  'min_leg_distance',
+  'max_leg_distance',
+  'distance_unit',
+  'start_id',
+  'finish_id',
+  'location_ids',
+];
+
+/** The earliest race still to run, else the first race; undefined with no races. */
+export function pickDefaultRace(races: CartographerRace[], now: Date = new Date()): CartographerRace | undefined {
+  let best: { race: CartographerRace; at: number } | undefined;
+  for (const race of races) {
+    const at = race.race_datetime ? Date.parse(race.race_datetime) : Number.NaN;
+    if (!Number.isFinite(at) || at < now.getTime()) continue;
+    if (!best || at < best.at) best = { race, at };
+  }
+  return best?.race ?? races[0];
+}
+
 function initialState(
   initialPlan?: CartographerRoutePlan,
   defaultRaceId?: number,
+  fallbackRaceId?: number,
 ): FormState {
+  const newRaceId = defaultRaceId ?? fallbackRaceId;
   return {
     race_id: initialPlan
       ? String(initialPlan.race_id)
-      : defaultRaceId
-        ? String(defaultRaceId)
+      : newRaceId
+        ? String(newRaceId)
         : '',
     name: initialPlan?.name ?? '',
     num_stops: initialPlan ? String(initialPlan.num_stops) : '4',
@@ -71,22 +127,39 @@ function initialState(
   };
 }
 
-function validate(form: FormState, isEdit: boolean): string[] {
-  const errors: string[] = [];
-  if (!isEdit && !form.race_id) errors.push(t('staff.cartographer.plans.form.errRace'));
-  if (!form.start_id || !form.finish_id) {
-    errors.push(t('staff.cartographer.plans.form.errStartFinish'));
+const NUMBER_KEYS = [
+  'num_stops',
+  'extra_timecards',
+  'blank_checkin_cards',
+  'min_total_distance',
+  'max_total_distance',
+  'min_leg_distance',
+  'max_leg_distance',
+] as const;
+
+function notANumber(value: string) {
+  const n = Number(value);
+  return !value.trim() || !Number.isFinite(n) || n < 0;
+}
+
+/** Client checks, keyed by field, in page order. */
+export function checkRoutePlanForm(form: FormState, isEdit: boolean): Partial<Record<FormKey, string>> {
+  const problems: Partial<Record<FormKey, string>> = {};
+  if (!isEdit && !form.race_id) problems.race_id = t('staff.cartographer.plans.form.errRace');
+  if (!form.name.trim()) problems.name = t('staff.cartographer.plans.form.errName');
+  for (const key of NUMBER_KEYS) {
+    if (notANumber(form[key])) problems[key] = t('staff.cartographer.plans.form.errNumber');
   }
-  if (Number(form.max_total_distance) < Number(form.min_total_distance)) {
-    errors.push(t('staff.cartographer.plans.form.errTotalRange'));
+  if (!problems.max_total_distance && Number(form.max_total_distance) < Number(form.min_total_distance)) {
+    problems.max_total_distance = t('staff.cartographer.plans.form.errTotalRange');
   }
-  if (Number(form.max_leg_distance) < Number(form.min_leg_distance)) {
-    errors.push(t('staff.cartographer.plans.form.errLegRange'));
+  if (!problems.max_leg_distance && Number(form.max_leg_distance) < Number(form.min_leg_distance)) {
+    problems.max_leg_distance = t('staff.cartographer.plans.form.errLegRange');
   }
-  if (form.location_ids.length === 0) {
-    errors.push(t('staff.cartographer.plans.form.errPool'));
-  }
-  return errors;
+  if (!form.start_id) problems.start_id = t('staff.cartographer.plans.form.errStart');
+  if (!form.finish_id) problems.finish_id = t('staff.cartographer.plans.form.errFinish');
+  if (form.location_ids.length === 0) problems.location_ids = t('staff.cartographer.plans.form.errPool');
+  return problems;
 }
 
 export function RoutePlanForm({
@@ -94,44 +167,118 @@ export function RoutePlanForm({
   locations,
   initialPlan,
   defaultRaceId,
+  existingPlans = NO_PLANS,
   isSubmitting,
   serverError,
-  fieldErrors = {},
+  fieldErrors = NO_ERRORS,
   onSubmit,
+  cancelTo,
+  now,
 }: RoutePlanFormProps) {
   const isEdit = Boolean(initialPlan);
   const structuralLocked = Boolean(initialPlan && initialPlan.route_count > 0);
-  const startState = useMemo(() => initialState(initialPlan, defaultRaceId), [initialPlan, defaultRaceId]);
+  // The race list does not change while the form is open; the default is read once.
+  const [fallbackRaceId] = useState(() =>
+    initialPlan || defaultRaceId ? undefined : pickDefaultRace(races, now)?.id,
+  );
+  const startState = useMemo(
+    () => initialState(initialPlan, defaultRaceId, fallbackRaceId),
+    [initialPlan, defaultRaceId, fallbackRaceId],
+  );
   const [form, setForm] = useState<FormState>(startState);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [attempted, setAttempted] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const [copiedFrom, setCopiedFrom] = useState('');
+  const [copyNotice, setCopyNotice] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  const copyHelpId = useId();
+  const poolErrorId = useId();
   const isDirty = JSON.stringify(form) !== JSON.stringify(startState);
   const { blocker, allowLeave } = useLeaveGuard(isDirty);
 
+  // A server answer replaces the shown server errors; editing a field then answers its complaint.
+  const [serverErrors, setServerErrors] = useState<FieldErrors>(fieldErrors);
+  const [seenFieldErrors, setSeenFieldErrors] = useState<FieldErrors>(fieldErrors);
+  if (fieldErrors !== seenFieldErrors) {
+    setSeenFieldErrors(fieldErrors);
+    setServerErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length > 0) setFocusRequest((n) => n + 1);
+  }
+
+  const problems = checkRoutePlanForm(form, isEdit);
+  const blocked = Object.keys(problems).length > 0;
   const selectedRace = races.find((race) => String(race.id) === form.race_id);
+
+  // After a failed save, scroll to and focus the first field showing a problem (in page order).
+  useEffect(() => {
+    if (focusRequest === 0) return;
+    const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!field) return;
+    field.scrollIntoView?.({ block: 'center' });
+    field.focus({ preventScroll: true });
+  }, [focusRequest]);
+
+  const clearServerErrors = (keys: FormKey[]) => {
+    setServerErrors((current) => {
+      if (!keys.some((key) => key in current)) return current;
+      const next = { ...current };
+      for (const key of keys) delete next[key];
+      return next;
+    });
+  };
 
   const setField = <K extends Exclude<keyof FormState, 'location_ids'>>(
     key: K,
     value: FormState[K],
   ) => {
     setForm((prev) => ({ ...prev, [key]: value }));
-    if (validationErrors.length > 0) setValidationErrors([]);
+    clearServerErrors([key]);
+  };
+
+  const setPool = (update: (ids: number[]) => number[]) => {
+    setForm((prev) => ({ ...prev, location_ids: update(prev.location_ids) }));
+    clearServerErrors(['location_ids']);
   };
 
   const toggleLocation = (locationId: number) => {
+    setPool((ids) => (ids.includes(locationId) ? ids.filter((id) => id !== locationId) : [...ids, locationId]));
+  };
+
+  const copyFromPlan = (planId: string) => {
+    setCopiedFrom(planId);
+    const source = existingPlans.find((plan) => String(plan.id) === planId);
+    if (!source) {
+      setCopyNotice('');
+      return;
+    }
+    const known = new Set(locations.map((location) => location.id));
+    const pool = source.location_ids.filter((id) => known.has(id));
+    const skipped = source.location_ids.length - pool.length;
     setForm((prev) => ({
       ...prev,
-      location_ids: prev.location_ids.includes(locationId)
-        ? prev.location_ids.filter((id) => id !== locationId)
-        : [...prev.location_ids, locationId],
+      num_stops: String(source.num_stops),
+      min_total_distance: String(source.min_total_distance),
+      max_total_distance: String(source.max_total_distance),
+      min_leg_distance: String(source.min_leg_distance),
+      max_leg_distance: String(source.max_leg_distance),
+      distance_unit: source.distance_unit,
+      start_id: known.has(source.start_id) ? String(source.start_id) : '',
+      finish_id: known.has(source.finish_id) ? String(source.finish_id) : '',
+      location_ids: pool,
     }));
-    if (validationErrors.length > 0) setValidationErrors([]);
+    clearServerErrors(COPIED_KEYS);
+    setCopyNotice(
+      skipped > 0
+        ? t('staff.cartographer.plans.form.copiedSkipped', { name: source.name, n: skipped })
+        : t('staff.cartographer.plans.form.copied', { name: source.name }),
+    );
   };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const errors = validate(form, isEdit);
-    if (errors.length > 0) {
-      setValidationErrors(errors);
+    setAttempted(true);
+    if (blocked) {
+      setFocusRequest((n) => n + 1);
       return;
     }
 
@@ -154,25 +301,24 @@ export function RoutePlanForm({
     onSubmit(input, allowLeave);
   };
 
-  const combinedError =
-    validationErrors.length > 0 ? validationErrors.join(' ') : serverError;
+  const errorsFor = (key: FormKey) => {
+    const messages = [...(attempted && problems[key] ? [problems[key]] : []), ...(serverErrors[key] ?? [])];
+    return messages.length > 0 ? messages : undefined;
+  };
+  const clientMessages = attempted ? [...new Set(Object.values(problems))] : [];
+  const unlisted = Object.entries(serverErrors).filter(([key]) => !FORM_KEYS.includes(key as FormKey));
+  const showAlert = clientMessages.length > 0 || Boolean(serverError) || unlisted.length > 0;
+  const poolErrors = errorsFor('location_ids');
+  const cancelPath =
+    cancelTo ?? (initialPlan ? `/staff/cartographer/plans/${initialPlan.id}` : '/staff/cartographer/plans');
 
   return (
-    <Card>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {combinedError && (
-          <div
-            role="alert"
-            className="rounded-md border border-star bg-red-50 p-3 text-sm text-starText dark:bg-red-950/40"
-          >
-            {combinedError}
-          </div>
-        )}
-
+    <Card className="min-w-0 pb-0">
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
         <Field
           label={t('staff.cartographer.plans.form.race')}
           name="race_id"
-          error={fieldErrors.race_id}
+          error={errorsFor('race_id')}
         >
           {(props) => (
             <select
@@ -206,15 +352,46 @@ export function RoutePlanForm({
         <Field
           label={t('staff.cartographer.plans.form.name')}
           name="name"
-          error={fieldErrors.name}
+          error={errorsFor('name')}
         >
           <Input
             type="text"
-            required
             value={form.name}
             onChange={(event) => setField('name', event.target.value)}
           />
         </Field>
+
+        {!isEdit && existingPlans.length > 0 && (
+          <div className="space-y-1 rounded-md border border-flag/60 bg-page p-3">
+            <Field
+              label={t('staff.cartographer.plans.form.startFrom')}
+              name="copy_from_plan"
+              help={t('staff.cartographer.plans.form.startFromHelp')}
+            >
+              {(props) => (
+                <select
+                  {...props}
+                  aria-describedby={[props['aria-describedby'], copyNotice ? copyHelpId : undefined]
+                    .filter(Boolean)
+                    .join(' ') || undefined}
+                  value={copiedFrom}
+                  className={selectClass}
+                  onChange={(event) => copyFromPlan(event.target.value)}
+                >
+                  <option value="">{t('staff.cartographer.plans.form.startFromNone')}</option>
+                  {existingPlans.map((plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {t('staff.cartographer.plans.form.startFromOption', { name: plan.name, race: plan.race_name })}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <p id={copyHelpId} role="status" className="text-sm font-semibold text-navy/80">
+              {copyNotice}
+            </p>
+          </div>
+        )}
 
         {structuralLocked && (
           <p className="rounded-md border border-flag/60 bg-page p-3 text-xs text-navy/80">
@@ -226,7 +403,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.numStops')}
             name="num_stops"
-            error={fieldErrors.num_stops}
+            error={errorsFor('num_stops')}
           >
             <Input
               type="number"
@@ -241,7 +418,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.distanceUnit')}
             name="distance_unit"
-            error={fieldErrors.distance_unit}
+            error={errorsFor('distance_unit')}
           >
             {(props) => (
               <select
@@ -262,7 +439,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.extraTimecards')}
             name="extra_timecards"
-            error={fieldErrors.extra_timecards}
+            error={errorsFor('extra_timecards')}
           >
             <Input
               type="number"
@@ -275,7 +452,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.blankCheckinCards')}
             name="blank_checkin_cards"
-            error={fieldErrors.blank_checkin_cards}
+            error={errorsFor('blank_checkin_cards')}
           >
             <Input
               type="number"
@@ -290,7 +467,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.minTotal')}
             name="min_total_distance"
-            error={fieldErrors.min_total_distance}
+            error={errorsFor('min_total_distance')}
           >
             <Input
               type="number"
@@ -306,7 +483,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.maxTotal')}
             name="max_total_distance"
-            error={fieldErrors.max_total_distance}
+            error={errorsFor('max_total_distance')}
           >
             <Input
               type="number"
@@ -322,7 +499,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.minLeg')}
             name="min_leg_distance"
-            error={fieldErrors.min_leg_distance}
+            error={errorsFor('min_leg_distance')}
           >
             <Input
               type="number"
@@ -338,7 +515,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.maxLeg')}
             name="max_leg_distance"
-            error={fieldErrors.max_leg_distance}
+            error={errorsFor('max_leg_distance')}
           >
             <Input
               type="number"
@@ -356,7 +533,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.start')}
             name="start_id"
-            error={fieldErrors.start_id}
+            error={errorsFor('start_id')}
           >
             {(props) => (
               <select
@@ -379,7 +556,7 @@ export function RoutePlanForm({
           <Field
             label={t('staff.cartographer.plans.form.finish')}
             name="finish_id"
-            error={fieldErrors.finish_id}
+            error={errorsFor('finish_id')}
           >
             {(props) => (
               <select
@@ -403,7 +580,7 @@ export function RoutePlanForm({
         <Field
           label={t('staff.cartographer.plans.form.checkinContent')}
           name="checkin_card_content"
-          error={fieldErrors.checkin_card_content}
+          error={errorsFor('checkin_card_content')}
         >
           {(props) => (
             <textarea
@@ -425,19 +602,14 @@ export function RoutePlanForm({
               <Button
                 variant="secondary"
                 className="min-h-8 px-2.5 py-1 text-xs"
-                onClick={() =>
-                  setForm((prev) => ({
-                    ...prev,
-                    location_ids: locations.map((loc) => loc.id),
-                  }))
-                }
+                onClick={() => setPool(() => locations.map((loc) => loc.id))}
               >
                 {t('staff.cartographer.plans.form.selectAll')}
               </Button>
               <Button
                 variant="secondary"
                 className="min-h-8 px-2.5 py-1 text-xs"
-                onClick={() => setForm((prev) => ({ ...prev, location_ids: [] }))}
+                onClick={() => setPool(() => [])}
               >
                 {t('staff.cartographer.plans.form.clearAll')}
               </Button>
@@ -457,6 +629,8 @@ export function RoutePlanForm({
                 >
                   <input
                     type="checkbox"
+                    aria-invalid={poolErrors ? true : undefined}
+                    aria-describedby={poolErrors ? poolErrorId : undefined}
                     checked={form.location_ids.includes(location.id)}
                     onChange={() => toggleLocation(location.id)}
                     className="h-4 w-4 rounded border-flag"
@@ -475,14 +649,42 @@ export function RoutePlanForm({
               count: form.location_ids.length,
             })}
           </p>
+          {poolErrors && (
+            <ul id={poolErrorId} className="space-y-0.5 text-sm text-starText">
+              {poolErrors.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          )}
         </div>
 
-        <div className="pt-2">
-          <Button type="submit" variant="primary" loading={isSubmitting}>
-            {isEdit
-              ? t('staff.cartographer.plans.form.update')
-              : t('staff.cartographer.plans.form.create')}
-          </Button>
+        <div className="sticky bottom-0 z-20 -mx-4 space-y-2 rounded-b-lg border-t border-flag bg-card px-4 py-3">
+          {showAlert && (
+            <div role="alert" className="space-y-1 text-sm font-semibold text-starText">
+              {clientMessages.map((message) => (
+                <p key={message}>{message}</p>
+              ))}
+              {clientMessages.length === 0 && serverError && <p>{serverError}</p>}
+              {unlisted.map(([key, messages]) =>
+                messages.map((message) => <p key={`${key}-${message}`}>{message}</p>),
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <span role="status" className="text-sm font-semibold text-navy/70">
+              {isDirty ? t('staff.cartographer.form.unsaved') : ''}
+            </span>
+            <span className="flex flex-wrap gap-2">
+              <ButtonLink to={cancelPath} variant="secondary">
+                {t('staff.cartographer.form.cancel')}
+              </ButtonLink>
+              <Button type="submit" variant="primary" loading={isSubmitting} disabled={isEdit && !isDirty}>
+                {isEdit
+                  ? t('staff.cartographer.plans.form.update')
+                  : t('staff.cartographer.plans.form.create')}
+              </Button>
+            </span>
+          </div>
         </div>
       </form>
       {blocker.state === 'blocked' && (

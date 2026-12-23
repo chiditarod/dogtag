@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -20,10 +20,19 @@ function renderShell(initialPath: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
+}
+
+function listRows() {
+  const table = screen.getByRole('table', { name: 'Locations' });
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => row.getAttribute('data-location-id'));
 }
 
 describe('Cartographer Locations pages and shell', () => {
-  it('filters locations, starts geocode missing, and handles empty state', async () => {
+  it('filters with the URL-synced search and Status select, shows chips, and starts geocode missing', async () => {
     const loc1 = makeLocation({ id: 1, name: 'Cobra Lounge', geocoded: true });
     const loc2 = makeLocation({
       id: 2,
@@ -33,31 +42,167 @@ describe('Cartographer Locations pages and shell', () => {
       lng: null,
       geocoded: false,
     });
+    let geocodeBody: unknown;
 
     server.use(
       http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
       http.get('/api/v1/staff/cartographer/locations', () => HttpResponse.json({ locations: [loc1, loc2] })),
-      http.post('/api/v1/staff/cartographer/operations/geocode', () =>
-        HttpResponse.json(makeJob({ id: 3, status: 'completed', message: 'Geocoded 1 location' }), { status: 202 }),
-      ),
+      http.post('/api/v1/staff/cartographer/operations/geocode', async ({ request }) => {
+        geocodeBody = await request.json();
+        return HttpResponse.json(makeJob({ id: 3, status: 'completed', message: 'Geocoded 1 location' }), {
+          status: 202,
+        });
+      }),
       http.get('/api/v1/staff/cartographer/jobs/3', () =>
         HttpResponse.json(makeJob({ id: 3, status: 'completed', message: 'Geocoded 1 location' })),
       ),
     );
 
-    renderShell('/staff/cartographer/locations');
+    const router = renderShell('/staff/cartographer/locations');
 
-    expect((await screen.findAllByText('Cobra Lounge')).length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Needs geocoding' }));
-    expect(screen.queryByText('Cobra Lounge')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Unmapped Bar').length).toBeGreaterThan(0);
+    expect(await screen.findByRole('table', { name: 'Locations' })).toBeInTheDocument();
+    expect(listRows()).toEqual(['1', '2']);
+    expect(screen.getByText('2 locations')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View Cobra Lounge' })).toHaveAttribute(
+      'href',
+      '/staff/cartographer/locations/1',
+    );
 
-    await userEvent.click(screen.getByRole('button', { name: 'All' }));
-    await userEvent.type(screen.getByLabelText('Filter locations'), 'zzz');
-    expect(screen.getByText('No locations match your filters.')).toBeInTheDocument();
+    // Status select narrows the list, writes the URL and adds a removable chip.
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'missing');
+    expect(listRows()).toEqual(['2']);
+    expect(router.state.location.search).toBe('?status=missing');
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Active filters' })).getByRole('button', {
+        name: 'Remove filter Needs geocoding',
+      }),
+    ).toBeInTheDocument();
+
+    // Search waits for a pause in typing, then filters and writes q.
+    await userEvent.type(screen.getByLabelText('Search locations'), 'zzz');
+    expect(await screen.findByText('No locations match your filters.')).toBeInTheDocument();
+    expect(new URLSearchParams(router.state.location.search).get('q')).toBe('zzz');
+
+    // Removing the search chip empties the box and restores the list.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Search: zzz' }));
+    expect(screen.getByLabelText('Search locations')).toHaveValue('');
+    expect(listRows()).toEqual(['2']);
+
+    // Clear all drops every filter.
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(router.state.location.search).toBe('');
+    expect(screen.getByLabelText('Status')).toHaveValue('');
+    expect(listRows()).toEqual(['1', '2']);
+    expect(screen.queryByRole('list', { name: 'Active filters' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Geocode missing' }));
     expect(await screen.findByText('Geocoded 1 location')).toBeInTheDocument();
+    expect(geocodeBody).toEqual({});
+  });
+
+  it('reads filters from the URL and offers Geocode missing only when a location lacks coordinates', async () => {
+    const locations = [
+      makeLocation({ id: 1, name: 'Cobra Lounge' }),
+      makeLocation({ id: 2, name: 'Empty Bottle', full_address: '1035 N Western Ave Chicago IL' }),
+    ];
+    server.use(http.get('/api/v1/staff/cartographer/locations', () => HttpResponse.json({ locations })));
+
+    renderShell('/staff/cartographer/locations?status=geocoded&q=western');
+
+    expect(await screen.findByRole('table', { name: 'Locations' })).toBeInTheDocument();
+    expect(listRows()).toEqual(['2']);
+    expect(screen.getByLabelText('Search locations')).toHaveValue('western');
+    expect(screen.getByLabelText('Status')).toHaveValue('geocoded');
+    expect(screen.getByText('1 location')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove filter Search: western' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove filter Geocoded' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Geocode missing' })).not.toBeInTheDocument();
+  });
+
+  it('filters from the mobile Filters sheet', async () => {
+    const locations = [
+      makeLocation({ id: 1, name: 'Cobra Lounge' }),
+      makeLocation({ id: 2, name: 'Unmapped Bar', lat: null, lng: null, geocoded: false }),
+    ];
+    server.use(http.get('/api/v1/staff/cartographer/locations', () => HttpResponse.json({ locations })));
+
+    const router = renderShell('/staff/cartographer/locations');
+    await userEvent.click(await screen.findByRole('button', { name: 'Filters' }));
+    const sheet = screen.getByRole('dialog', { name: 'Filter locations' });
+    await userEvent.selectOptions(within(sheet).getByLabelText('Status'), 'missing');
+    expect(within(sheet).getByRole('status')).toHaveTextContent('1 location');
+    expect(router.state.location.search).toBe('?status=missing');
+
+    // Clear all inside the sheet, then set it again and close with Done.
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Clear all' }));
+    expect(router.state.location.search).toBe('');
+    await userEvent.selectOptions(within(sheet).getByLabelText('Status'), 'geocoded');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+    expect(listRows()).toEqual(['1']);
+  });
+
+  it('summarizes where a location is used and geocodes it with Geocode now', async () => {
+    let loc = makeLocation({
+      id: 12,
+      name: 'Unmapped Bar',
+      lat: null,
+      lng: null,
+      geocoded: false,
+      used_in_route_plans: [
+        { id: 10, name: 'Alpha Plan', race_name: 'CHIditarod XXII', active: true },
+        { id: 11, name: 'Beta Plan', race_name: 'Winter Classic', active: false },
+      ],
+      leg_count: 12,
+    });
+    let geocodeBody: unknown;
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/locations/12', () => HttpResponse.json(loc)),
+      http.post('/api/v1/staff/cartographer/operations/geocode', async ({ request }) => {
+        geocodeBody = await request.json();
+        loc = { ...loc, lat: 41.9, lng: -87.7, geocoded: true };
+        return HttpResponse.json(makeJob({ id: 21, status: 'completed', message: 'Geocoded 1 location' }), {
+          status: 202,
+        });
+      }),
+      http.get('/api/v1/staff/cartographer/jobs/21', () =>
+        HttpResponse.json(makeJob({ id: 21, status: 'completed', message: 'Geocoded 1 location' })),
+      ),
+    );
+
+    renderShell('/staff/cartographer/locations/12');
+    const usage = await screen.findByRole('region', { name: 'Where it is used' });
+    const plans = within(usage).getByRole('list', { name: 'Route plans using this location' });
+    const alpha = within(plans).getByRole('link', { name: /Alpha Plan/ });
+    expect(alpha).toHaveAttribute('href', '/staff/cartographer/plans/10');
+    expect(alpha).toHaveTextContent('CHIditarod XXII');
+    expect(within(alpha).getByText('Active')).toBeInTheDocument();
+    const beta = within(plans).getByRole('link', { name: /Beta Plan/ });
+    expect(beta).toHaveAttribute('href', '/staff/cartographer/plans/11');
+    expect(within(beta).queryByText('Active')).not.toBeInTheDocument();
+    expect(within(usage).getByText('12 walking legs measured')).toBeInTheDocument();
+    // The visuals showcase stays in place.
+    expect(screen.getByRole('heading', { name: 'Location visuals' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Geocode now' }));
+    expect(await screen.findByText('Geocoded 1 location')).toBeInTheDocument();
+    expect(geocodeBody).toEqual({ location_ids: [12] });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Geocode now' })).not.toBeInTheDocument());
+    expect(screen.getByText('41.9, -87.7')).toBeInTheDocument();
+  });
+
+  it('says when a geocoded location is in no route plan, without Geocode now', async () => {
+    const loc = makeLocation({ id: 13, name: 'Lonely Tap', used_in_route_plans: [], leg_count: 1 });
+    server.use(http.get('/api/v1/staff/cartographer/locations/13', () => HttpResponse.json(loc)));
+
+    renderShell('/staff/cartographer/locations/13');
+    const usage = await screen.findByRole('region', { name: 'Where it is used' });
+    expect(within(usage).getByText('Not in any route plan yet.')).toBeInTheDocument();
+    expect(within(usage).getByText('1 walking leg measured')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Geocode now' })).not.toBeInTheDocument();
   });
 
   it('creates a location and shows validation errors on 422', async () => {
@@ -77,10 +222,13 @@ describe('Cartographer Locations pages and shell', () => {
     );
 
     renderShell('/staff/cartographer/locations/new');
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/staff/cartographer/locations');
     await userEvent.type(screen.getByLabelText('Name'), 'New Stop');
     await userEvent.click(screen.getByRole('button', { name: 'Create location' }));
 
     expect(await screen.findByText('has already been taken')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveFocus());
+    expect(screen.getByRole('alert')).toHaveTextContent('Check the highlighted fields.');
 
     await userEvent.click(screen.getByRole('button', { name: 'Create location' }));
     expect(await screen.findByRole('heading', { name: 'New Stop' })).toBeInTheDocument();
@@ -111,6 +259,8 @@ describe('Cartographer Locations pages and shell', () => {
 
     renderShell('/staff/cartographer/locations/5/edit');
     const nameInput = await screen.findByLabelText('Name');
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/staff/cartographer/locations/5');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
     await userEvent.clear(nameInput);
     await userEvent.type(nameInput, 'Five Star Bar');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));

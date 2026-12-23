@@ -78,6 +78,7 @@ export function RoutePlanEditPage() {
         races={racesQuery.data?.races ?? []}
         locations={locationsQuery.data?.locations ?? []}
         initialPlan={plan}
+        cancelTo={`/staff/cartographer/plans/${plan.id}`}
         isSubmitting={updatePlan.isPending}
         serverError={serverError}
         fieldErrors={fieldErrors}
