@@ -87,6 +87,12 @@ module Api
                               return render_errors("Specify all=true or ids array", status: :bad_request)
                             end
 
+            # Rarity is relative to the remaining generated routes, so a partial delete re-ranks them.
+            if !cast_bool?(params[:all]) && deleted_count.positive? &&
+               @route_plan.routes.complete.exists?(custom: false)
+              ::Cartographer::RouteRanker.call(@route_plan)
+            end
+
             render json: { deleted_count: deleted_count }
           end
 

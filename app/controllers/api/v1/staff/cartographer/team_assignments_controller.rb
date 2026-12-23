@@ -32,6 +32,7 @@ module Api
             @assigned_counts = route_id_by_team_id.values.tally
             @rookie_counts = build_rookie_counts(teams_by_id, route_id_by_team_id)
             @legs_by_route_id, @locations_by_id = load_route_legs(@routes)
+            @route_capacities = build_route_capacities(@legs_by_route_id, @route_plan.race.people_per_team)
           end
 
           def upsert
@@ -152,6 +153,21 @@ module Api
 
           def load_route_legs(routes)
             ::Cartographer::RouteLegsPreloader.call(routes.map(&:id))
+          end
+
+          # Teams a route can take: its tightest intermediate stop's max_capacity (people) divided
+          # by people per team, at least 1. nil when no stop has a positive capacity.
+          def build_route_capacities(legs_by_route_id, people_per_team)
+            stops_by_route = legs_by_route_id.transform_values { |legs| legs[0...-1].map { |entry| entry[2] } }
+            stop_ids = stops_by_route.values.flatten.uniq
+            return {} if stop_ids.empty?
+
+            caps = ::Cartographer::Location.where(id: stop_ids).pluck(:id, :max_capacity).to_h
+            per_team = people_per_team.to_i.positive? ? people_per_team.to_i : 1
+            stops_by_route.transform_values do |ids|
+              min_cap = ids.filter_map { |id| caps[id] if caps[id].to_i.positive? }.min
+              min_cap && [min_cap / per_team, 1].max
+            end
           end
 
           def build_buddy_info(all_teams, teams_by_id, route_id_by_team_id)

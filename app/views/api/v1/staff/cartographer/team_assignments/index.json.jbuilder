@@ -20,6 +20,7 @@ json.routes @routes do |route|
   json.custom route.custom
   json.assigned_count @assigned_counts.fetch(route.id, 0)
   json.rookie_count @rookie_counts.fetch(route.id, 0)
+  json.estimated_capacity @route_capacities[route.id]
   json.distance total_distance
   json.distance_unit @route_plan.distance_unit
   json.location_sequence stops_data do |stop_id|

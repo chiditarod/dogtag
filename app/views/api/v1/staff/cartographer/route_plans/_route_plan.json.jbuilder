@@ -22,6 +22,7 @@ json.location_ids @location_ids_by_plan.fetch(route_plan.id, [])
 json.route_count @route_counts.fetch(route_plan.id, 0)
 json.complete_route_count @complete_counts.fetch(route_plan.id, 0)
 json.selected_route_count @selected_counts.fetch(route_plan.id, 0)
+json.assigned_team_count @assigned_team_counts.fetch(route_plan.id, 0)
 plan_logo_updated_at = @plan_logo_versions[route_plan.id]
 race_logo_updated_at = @race_logo_versions[route_plan.race_id]
 has_plan_logo = !plan_logo_updated_at.nil?
@@ -54,6 +55,8 @@ if @include_details
     json.name location.name
     json.street_address location.street_address
     json.geocoded location.geocoded?
+    json.max_capacity location.max_capacity
+    json.ideal_capacity location.ideal_capacity
   end
   json.leg_count @leg_count
 end

@@ -29,6 +29,7 @@ module Api
             ::Cartographer::RoutePlan.transaction do
               @route_plan.save!
               assign_locations(@route_plan, location_ids) if has_locations
+              activate_if_first_for_race(@route_plan)
             end
             prepare_show(@route_plan)
             render :show, status: :created
@@ -129,6 +130,15 @@ module Api
             plan.location_ids = ::Cartographer::Location.where(id: ids).pluck(:id)
           end
 
+          # The race row lock (as in RoutePlan#activate!) serializes concurrent creates, so only one
+          # plan per race is auto-activated; later plans (and duplicates) start inactive.
+          def activate_if_first_for_race(plan)
+            plan.race.lock!("FOR NO KEY UPDATE")
+            return if ::Cartographer::RoutePlan.exists?(race_id: plan.race_id, active: true)
+
+            plan.update!(active: true)
+          end
+
           def unique_copy_name(original)
             base = "Copy of #{original.name}"
             existing = ::Cartographer::RoutePlan.where(race_id: original.race_id).pluck(:name).to_set
@@ -146,6 +156,8 @@ module Api
                                                     .group(:route_plan_id).count
             @selected_counts = ::Cartographer::Route.where(route_plan_id: plan_ids, selected: true)
                                                     .group(:route_plan_id).count
+            @assigned_team_counts = ::Cartographer::TeamAssignment.where(route_plan_id: plan_ids)
+                                                                  .group(:route_plan_id).count
             @plan_logo_versions = ::Cartographer::RoutePlanLogo.where(route_plan_id: plan_ids)
                                                                .pluck(:route_plan_id, :updated_at).to_h
             @race_logo_versions = ::Cartographer::RaceLogo.where(race_id: plans.map(&:race_id).uniq)

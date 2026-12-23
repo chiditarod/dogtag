@@ -146,4 +146,59 @@ describe "/api/v1/staff/cartographer/route_plans/:route_plan_id/routes", type: :
     expect(response.parsed_body["routes"].size).to eq(4)
     expect(four_route_queries).to eq(one_route_queries)
   end
+
+  describe "DELETE bulk_destroy re-ranking" do
+    def generated_route(name, mid)
+      first = Cartographer::Leg.find_or_create_by!(start: start_loc, finish: mid) { |l| l.distance = 1000.0 }
+      second = Cartographer::Leg.find_or_create_by!(start: mid, finish: finish_loc) { |l| l.distance = 1000.0 }
+      route = plan.routes.build(custom: false, name: name, complete: true)
+      route.legs_routes.build(leg: first, position: 1)
+      route.legs_routes.build(leg: second, position: 2)
+      route.save!
+      route
+    end
+
+    let(:other_stop) { FactoryBot.create(:cartographer_location, name: "Other Stop", lat: 41.895, lng: -87.645) }
+    let!(:route_one) { generated_route("One", stop_loc) }
+    let!(:route_two) do
+      plan.locations << other_stop
+      generated_route("Two", other_stop)
+    end
+    let(:path) { "/api/v1/staff/cartographer/route_plans/#{plan.id}/routes/bulk_destroy" }
+
+    before do
+      Cartographer::RouteRanker.call(plan)
+      allow(Cartographer::RouteRanker).to receive(:call).and_call_original
+    end
+
+    it "re-ranks the remaining generated routes after a partial delete" do
+      expect(route_one.reload.rarity_score).to eq(50.0)
+
+      delete path, params: { ids: [route_two.id] }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["deleted_count"]).to eq(1)
+      expect(Cartographer::RouteRanker).to have_received(:call).with(plan)
+      expect(route_one.reload.rarity_score).to eq(0.0)
+    end
+
+    it "does not re-rank after deleting everything or nothing" do
+      delete path, params: { ids: [0] }, as: :json
+      expect(response.parsed_body["deleted_count"]).to eq(0)
+
+      delete path, params: { all: true }, as: :json
+      expect(response.parsed_body["deleted_count"]).to eq(2)
+
+      expect(Cartographer::RouteRanker).not_to have_received(:call)
+    end
+
+    it "does not re-rank when only custom routes remain" do
+      route_one.update!(custom: true)
+
+      delete path, params: { ids: [route_two.id] }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(Cartographer::RouteRanker).not_to have_received(:call)
+    end
+  end
 end
