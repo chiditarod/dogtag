@@ -3,8 +3,8 @@ import type { Team } from '@/types/api';
 
 export type TourStopId = 'flag' | 'racers' | 'questions' | 'fee' | 'in';
 
-export interface TourStop {
-  id: TourStopId;
+export interface TourStop<Id extends string = string> {
+  id: Id;
   title: string;
   body: string;
 }
@@ -16,7 +16,7 @@ export const noFeeDue = ({ checklist }: Team) =>
   checklist.fee.done && checklist.fee.items.length === 0;
 
 /** In order flag (the four stars: team, racers, questions, fee), racers, questions, fee, in; 'questions' and 'fee' are left out when the race has none. */
-export function teamTourStops(team: Team): TourStop[] {
+export function teamTourStops(team: Team): TourStop<TourStopId>[] {
   return ORDER.filter(
     (id) =>
       (id !== 'questions' || team.checklist.questions.required) && (id !== 'fee' || !noFeeDue(team)),

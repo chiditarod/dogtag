@@ -10,13 +10,13 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { useFocusTrap } from '@/components/ui/use-focus-trap';
 import { dockPopup, placePopup, RING_PAD } from '@/features/tour/placement';
-import type { TourStop, TourStopId } from '@/features/tour/stops';
+import type { TourStop } from '@/features/tour/stops';
 import { t } from '@/locales/en';
 
 const WIDE = '(min-width: 1024px)';
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
-const targetOf = (id: TourStopId) => document.querySelector<HTMLElement>(`[data-tour="${id}"]`);
+const targetOf = (id: string) => document.querySelector<HTMLElement>(`[data-tour="${id}"]`);
 
 /** Without `matchMedia` (jsdom) the fallback applies. */
 function mediaMatches(query: string, fallback: boolean) {
@@ -24,14 +24,20 @@ function mediaMatches(query: string, fallback: boolean) {
   return window.matchMedia(query).matches;
 }
 
-const sameStops = (a: TourStop[], b: TourStop[]) =>
+const sameStops = <Id extends string>(a: TourStop<Id>[], b: TourStop<Id>[]) =>
   a.length === b.length &&
   a.every((stop, i) => stop.id === b[i].id && stop.title === b[i].title && stop.body === b[i].body);
 
 /** Targets are `[data-tour="<stop id>"]`. Stops whose target is missing are skipped. Renders nothing when no stop has a target. */
-export function GuidedTour({ stops, onEnd }: { stops: TourStop[]; onEnd: () => void }) {
-  const [shown, setShown] = useState<TourStop[]>([]);
-  const [currentId, setCurrentId] = useState<TourStopId | null>(null);
+export function GuidedTour<Id extends string = string>({
+  stops,
+  onEnd,
+}: {
+  stops: TourStop<Id>[];
+  onEnd: () => void;
+}) {
+  const [shown, setShown] = useState<TourStop<Id>[]>([]);
+  const [currentId, setCurrentId] = useState<Id | null>(null);
 
   // Targets are only in the DOM after commit, so look for them in an effect.
   useLayoutEffect(() => {
@@ -58,8 +64,8 @@ export function GuidedTour({ stops, onEnd }: { stops: TourStop[]; onEnd: () => v
   );
 }
 
-interface TourPopupProps {
-  stop: TourStop;
+interface TourPopupProps<Id extends string = string> {
+  stop: TourStop<Id>;
   index: number;
   total: number;
   onPrev: () => void;
@@ -113,7 +119,14 @@ function clearInView(rect: DOMRect, placed: { top: number; left: number }, size:
   return inView && !covered;
 }
 
-function TourPopup({ stop, index, total, onPrev, onNext, onEnd }: TourPopupProps) {
+function TourPopup<Id extends string = string>({
+  stop,
+  index,
+  total,
+  onPrev,
+  onNext,
+  onEnd,
+}: TourPopupProps<Id>) {
   const popupRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
