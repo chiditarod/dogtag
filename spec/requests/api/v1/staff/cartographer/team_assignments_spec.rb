@@ -362,4 +362,49 @@ describe "API v1 staff cartographer team assignments", type: :request do
       expect(four_route_queries).to eq(one_route_queries)
     end
   end
+
+  describe "estimated_capacity" do
+    let(:start_loc) { FactoryBot.create(:cartographer_location, max_capacity: 1) }
+    let(:finish_loc) { FactoryBot.create(:cartographer_location, max_capacity: 2) }
+
+    def attach_stops(route, *stops)
+      [start_loc, *stops, finish_loc].each_cons(2).with_index(1) do |(from, to), position|
+        leg = Cartographer::Leg.find_or_create_by!(start: from, finish: to) { |l| l.distance = 800.0 }
+        Cartographer::LegsRoute.create!(route: route, leg: leg, position: position)
+      end
+    end
+
+    def query_count(&)
+      count = 0
+      callback = lambda do |*, payload|
+        count += 1 unless payload[:cached] || %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &)
+      count
+    end
+
+    before { api_login(cartographer) }
+
+    it "divides the tightest intermediate stop's capacity by people per team, in constant queries" do
+      roomy = FactoryBot.create(:cartographer_location, max_capacity: 100)
+      tight = FactoryBot.create(:cartographer_location, max_capacity: 31)
+      attach_stops(route_a, roomy, tight)
+
+      one = query_count { get base_path }
+      routes = json["routes"].index_by { |r| r["id"] }
+      expect(routes[route_a.id]["estimated_capacity"]).to eq(15)
+      expect(routes[route_b.id]["estimated_capacity"]).to be_nil
+
+      unbounded = FactoryBot.create(:cartographer_location, max_capacity: 0)
+      attach_stops(route_b, unbounded)
+      tiny_route = FactoryBot.create(:cartographer_route, route_plan: plan, name: "Gamma", complete: true)
+      attach_stops(tiny_route, FactoryBot.create(:cartographer_location, max_capacity: 1), roomy)
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, team: finalized_a, route: tiny_route)
+
+      expect(query_count { get base_path }).to eq(one)
+      routes = json["routes"].index_by { |r| r["id"] }
+      expect(routes[route_b.id]["estimated_capacity"]).to be_nil
+      expect(routes[tiny_route.id]["estimated_capacity"]).to eq(1)
+    end
+  end
 end

@@ -7,6 +7,7 @@ import {
   useCartographerRaces,
   useCreateRoutePlan,
   useLocations,
+  useRoutePlans,
 } from '../api/cartographer-api';
 import type { CartographerRoutePlanInput } from '../types';
 import { RoutePlanForm } from './route-plan-form';
@@ -19,6 +20,8 @@ export function RoutePlanNewPage() {
 
   const racesQuery = useCartographerRaces();
   const locationsQuery = useLocations();
+  // Only feeds "Start faster from a previous plan": a slow or failed list never blocks creating a plan.
+  const plansQuery = useRoutePlans();
   const createPlan = useCreateRoutePlan();
   const [serverError, setServerError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -67,6 +70,8 @@ export function RoutePlanNewPage() {
         races={racesQuery.data?.races ?? []}
         locations={locationsQuery.data?.locations ?? []}
         defaultRaceId={defaultRaceId}
+        existingPlans={plansQuery.data?.route_plans ?? []}
+        cancelTo={defaultRaceId ? `/staff/cartographer/plans?race_id=${defaultRaceId}` : '/staff/cartographer/plans'}
         isSubmitting={createPlan.isPending}
         serverError={serverError}
         fieldErrors={fieldErrors}

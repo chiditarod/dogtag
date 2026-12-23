@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { InfoTip } from '@/components/ui/info-tip';
 import { t } from '@/locales/en';
 import { useCreateExport, usePlanExports } from '../api/cartographer-api';
 import { useJobRunner } from '../hooks/use-job-runner';
@@ -84,6 +85,9 @@ export function ExportsCard({
           <label htmlFor={nameModeId} className="text-xs font-semibold text-navy/80">
             {t('staff.cartographer.exports.nameModeLabel')}
           </label>
+          <InfoTip label={t('staff.cartographer.exports.nameModeInfoLabel')}>
+            {t('staff.cartographer.exports.nameModeInfo')}
+          </InfoTip>
           <select
             id={nameModeId}
             value={nameMode}

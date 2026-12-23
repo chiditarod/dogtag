@@ -58,7 +58,12 @@ module Api
           end
 
           def destroy
+            was_generated = !@route.custom?
             @route.destroy!
+            # Rarity is relative to the remaining generated routes, so deleting one re-ranks them.
+            if was_generated && @route_plan.routes.complete.exists?(custom: false)
+              ::Cartographer::RouteRanker.call(@route_plan)
+            end
             head :no_content
           end
 
@@ -86,6 +91,12 @@ module Api
                             else
                               return render_errors("Specify all=true or ids array", status: :bad_request)
                             end
+
+            # Rarity is relative to the remaining generated routes, so a partial delete re-ranks them.
+            if !cast_bool?(params[:all]) && deleted_count.positive? &&
+               @route_plan.routes.complete.exists?(custom: false)
+              ::Cartographer::RouteRanker.call(@route_plan)
+            end
 
             render json: { deleted_count: deleted_count }
           end

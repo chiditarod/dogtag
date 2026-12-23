@@ -4,9 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import type { CartographerPlanLocation } from '../types';
 import { queryConfig } from '@/lib/react-query';
 import { server } from '@/test/server';
 import { CartographerShellRoute } from '../routes/cartographer-shell-route';
+import { computeSuggestedBalancedCount } from './operation-panel';
 import {
   makeJob,
   makeLeg,
@@ -105,8 +107,11 @@ describe('Cartographer Routes workspace and Help page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Distance' }));
     await userEvent.click(screen.getByRole('button', { name: 'Rarity' }));
 
-    // Toggle proportional legs.
-    await userEvent.click(screen.getByRole('button', { name: 'Proportional legs' }));
+    // Proportional legs is a labeled checkbox.
+    const proportional = screen.getByLabelText('Proportional legs');
+    expect(proportional).not.toBeChecked();
+    await userEvent.click(proportional);
+    expect(proportional).toBeChecked();
     expect(screen.getAllByText('1.00 mi').length).toBeGreaterThan(0);
 
     // Inline edit notes cancel and save on first row.
@@ -212,6 +217,23 @@ describe('Cartographer Routes workspace and Help page', () => {
 
     renderShell('/staff/cartographer/plans/10/routes/50');
     expect(await screen.findByRole('heading', { name: 'Alpha Route' })).toBeInTheDocument();
+
+    // Each leg's From and To venues link to their location pages.
+    expect(screen.getByRole('link', { name: 'Cobra Lounge' })).toHaveAttribute(
+      'href',
+      '/staff/cartographer/locations/1',
+    );
+    const fiveStar = screen.getAllByRole('link', { name: 'Five Star Bar' });
+    expect(fiveStar).toHaveLength(2);
+    for (const link of fiveStar) {
+      expect(link).toHaveAttribute('href', '/staff/cartographer/locations/2');
+    }
+    expect(screen.getByRole('link', { name: 'Empty Bottle' })).toHaveAttribute(
+      'href',
+      '/staff/cartographer/locations/4',
+    );
+    // The map and Stop visuals filmstrip are still there.
+    expect(screen.getByRole('heading', { name: 'Stop visuals' })).toBeInTheDocument();
 
     // Map defaults to auto-fit (no zoom param); +/- step from 14, Auto resets, error shows fallback.
     const mapImg = screen.getByAltText('Map of Alpha Route');
@@ -400,7 +422,7 @@ describe('Cartographer Routes workspace and Help page', () => {
       ),
     );
 
-    const loop = renderShell('/staff/cartographer/plans/20');
+    const loop = renderShell('/staff/cartographer/plans/20?tab=routes');
     await userEvent.click(await screen.findByRole('button', { name: 'Create custom route' }));
     expect(
       await screen.findByText('Add at least one checkpoint to return to the start location.'),
@@ -598,7 +620,7 @@ describe('Cartographer Routes workspace and Help page', () => {
       }),
     );
 
-    renderShell('/staff/cartographer/plans/10');
+    renderShell('/staff/cartographer/plans/10?tab=routes');
     await userEvent.click(await screen.findByRole('button', { name: 'Create custom route' }));
     const select = await screen.findByLabelText('Add checkpoint');
     await waitFor(() =>
@@ -651,7 +673,246 @@ describe('Cartographer Routes workspace and Help page', () => {
       ),
     );
 
-    renderShell('/staff/cartographer/plans/10');
+    renderShell('/staff/cartographer/plans/10?tab=routes');
     expect(await screen.findByText('Generating routes in background')).toBeInTheDocument();
+  });
+  it('suggests a balanced route count from the team limit and the smallest checkpoint capacity', () => {
+    const loc = (id: number, caps: Partial<CartographerPlanLocation> = {}): CartographerPlanLocation => ({
+      id,
+      name: `Loc ${id}`,
+      street_address: null,
+      geocoded: true,
+      ...caps,
+    });
+    const base = { start_id: 1, finish_id: 4, max_teams: 150, people_per_team: 5 };
+
+    // Checkpoints 2 and 3 (start/finish skipped): smallest ideal 100 -> 20 teams -> 150/20 = 8.
+    const plan = {
+      ...base,
+      locations: [
+        loc(1, { ideal_capacity: 10 }),
+        loc(2, { ideal_capacity: 100, max_capacity: 400 }),
+        loc(3, { ideal_capacity: 250 }),
+        loc(4, { ideal_capacity: 10 }),
+      ],
+    };
+    expect(computeSuggestedBalancedCount(plan, 40)).toBe(8);
+    // Clamped to the generated routes.
+    expect(computeSuggestedBalancedCount(plan, 5)).toBe(5);
+    // Never below 1, even with nothing generated.
+    expect(computeSuggestedBalancedCount(plan, 0)).toBe(1);
+
+    // Max capacity stands in when ideal is missing or zero; people_per_team defaults to 5.
+    expect(
+      computeSuggestedBalancedCount(
+        { ...base, people_per_team: null, locations: [loc(1), loc(2, { ideal_capacity: 0, max_capacity: 50 }), loc(4)] },
+        40,
+      ),
+    ).toBe(15);
+
+    // A capacity smaller than one team still holds one team.
+    expect(
+      computeSuggestedBalancedCount({ ...base, max_teams: 3, locations: [loc(2, { max_capacity: 2 })] }, 40),
+    ).toBe(3);
+
+    // Only start/finish in the pool: they count as the checkpoints.
+    expect(
+      computeSuggestedBalancedCount(
+        { ...base, locations: [loc(1, { ideal_capacity: 500 }), loc(4, { ideal_capacity: 750 })] },
+        40,
+      ),
+    ).toBe(2);
+
+    // No capacities, or no team limit: min(generated, 8).
+    expect(computeSuggestedBalancedCount({ ...base, locations: [loc(2), loc(3)] }, 20)).toBe(8);
+    expect(computeSuggestedBalancedCount({ ...base, locations: [loc(2), loc(3)] }, 3)).toBe(3);
+    expect(
+      computeSuggestedBalancedCount({ ...base, max_teams: null, locations: plan.locations }, 20),
+    ).toBe(8);
+    expect(computeSuggestedBalancedCount({ ...base, locations: undefined }, 0)).toBe(1);
+  });
+
+  it('searches routes by name, notes or stop, narrows with Show, and explains rarity', async () => {
+    const plan = makeRoutePlan({ id: 10, start_id: 1, finish_id: 4 });
+    const routes = [
+      makeRouteSummary({ id: 50, name: 'Zulu', notes: 'Hilly', selected: true }),
+      makeRouteSummary({
+        id: 51,
+        name: 'Yankee',
+        selected: false,
+        location_sequence: [
+          { id: 1, name: 'Cobra Lounge' },
+          { id: 7, name: 'Hideout' },
+          { id: 4, name: 'Empty Bottle' },
+        ],
+      }),
+      makeRouteSummary({ id: 52, name: 'Xray', custom: true, selected: false }),
+    ];
+    server.use(
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/routes', () =>
+        HttpResponse.json({ routes }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+    );
+
+    renderShell('/staff/cartographer/plans/10');
+    expect(await screen.findByText('Zulu')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'About rarity' })).toBeInTheDocument();
+
+    // A stop name matches (debounced search).
+    await userEvent.type(screen.getByLabelText('Search routes'), 'hideout');
+    await waitFor(() => expect(screen.queryByText('Zulu')).not.toBeInTheDocument());
+    expect(screen.getByText('Yankee')).toBeInTheDocument();
+    expect(screen.getAllByText('Showing 1 of 3 routes').length).toBeGreaterThan(0);
+
+    // Notes match too; a miss says so.
+    await userEvent.clear(screen.getByLabelText('Search routes'));
+    await userEvent.type(screen.getByLabelText('Search routes'), 'hilly');
+    await waitFor(() => expect(screen.queryByText('Yankee')).not.toBeInTheDocument());
+    expect(screen.getByText('Zulu')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Search routes'));
+    await userEvent.type(screen.getByLabelText('Search routes'), 'nowhere');
+    expect(await screen.findByText('No routes match this search.')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Search routes'));
+    await waitFor(() => expect(screen.getByText('Yankee')).toBeInTheDocument());
+
+    // Show: selected only, custom only, all.
+    const show = screen.getByLabelText('Show');
+    await userEvent.selectOptions(show, 'selected');
+    expect(screen.getByText('Zulu')).toBeInTheDocument();
+    expect(screen.queryByText('Yankee')).not.toBeInTheDocument();
+    expect(screen.queryByText('Xray')).not.toBeInTheDocument();
+    await userEvent.selectOptions(show, 'custom');
+    expect(screen.getByText('Xray')).toBeInTheDocument();
+    expect(screen.queryByText('Zulu')).not.toBeInTheDocument();
+    await userEvent.selectOptions(show, 'all');
+    expect(screen.getByText('Yankee')).toBeInTheDocument();
+    expect(screen.queryByText(/Showing \d+ of/)).not.toBeInTheDocument();
+  });
+
+  it('selects and clears only the routes the current filter shows', async () => {
+    const plan = makeRoutePlan({ id: 10, start_id: 1, finish_id: 4 });
+    const routes = [
+      makeRouteSummary({ id: 50, name: 'Zulu', selected: false }),
+      makeRouteSummary({ id: 51, name: 'Yankee', selected: false }),
+      makeRouteSummary({ id: 52, name: 'Xray', custom: true, selected: false }),
+    ];
+    const posted: number[][] = [];
+    server.use(
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/routes', () =>
+        HttpResponse.json({ routes }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.post('/api/v1/staff/cartographer/route_plans/10/routes/bulk_select', async ({ request }) => {
+        const body = (await request.json()) as { ids: number[] };
+        posted.push(body.ids);
+        return HttpResponse.json({ selected_ids: body.ids });
+      }),
+    );
+
+    renderShell('/staff/cartographer/plans/10');
+    expect(await screen.findByText('Zulu')).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'custom');
+    expect(screen.queryByText('Zulu')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Select all routes'));
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toEqual([52]);
+  });
+
+  it('prepares missing walking distances from inside Create custom route', async () => {
+    const plan = makeRoutePlan({ id: 10, start_id: 1, finish_id: 4 });
+    let legsReady = false;
+    let postedBody: unknown = null;
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/routes', () =>
+        HttpResponse.json({ routes: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/legs', () =>
+        HttpResponse.json(
+          legsReady
+            ? {
+                count: 1,
+                legs: [
+                  makeLeg({
+                    id: 1,
+                    start: { id: 1, name: 'Cobra Lounge' },
+                    finish: { id: 2, name: 'Five Star Bar' },
+                    distance: 800,
+                  }),
+                ],
+              }
+            : { count: 0, legs: [] },
+        ),
+      ),
+      http.post('/api/v1/staff/cartographer/operations/generate_legs', async ({ request }) => {
+        postedBody = await request.json();
+        legsReady = true;
+        return HttpResponse.json(
+          makeJob({ id: 61, job_type: 'generate_legs', route_plan_id: 10, status: 'completed', message: 'Measured 12 legs' }),
+          { status: 202 },
+        );
+      }),
+      http.get('/api/v1/staff/cartographer/jobs/61', () =>
+        HttpResponse.json(
+          makeJob({ id: 61, job_type: 'generate_legs', route_plan_id: 10, status: 'completed', message: 'Measured 12 legs' }),
+        ),
+      ),
+    );
+
+    renderShell('/staff/cartographer/plans/10?tab=routes');
+    const create = await screen.findByRole('button', { name: 'Create custom route' });
+    expect(create).toBeEnabled();
+    await userEvent.click(create);
+
+    expect(
+      await screen.findByText(/No walking distances are measured for this pool yet/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'No reachable checkpoints' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Prepare distances' }));
+    expect(await screen.findByText('Measured 12 legs')).toBeInTheDocument();
+    expect(postedBody).toEqual({ route_plan_id: 10 });
+
+    // The finished job refreshes the legs in the open modal; the prompt goes away.
+    expect(await screen.findByRole('option', { name: /Five Star Bar/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Prepare distances' })).not.toBeInTheDocument();
+  });
+
+  it('offers Prepare distances when only some of the pool legs are usable', async () => {
+    const plan = makeRoutePlan({ id: 10, start_id: 1, finish_id: 4 });
+    server.use(
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/routes', () =>
+        HttpResponse.json({ routes: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/legs', () =>
+        HttpResponse.json({
+          count: 1,
+          legs: [makeLeg({ id: 1, start: { id: 1, name: 'Cobra Lounge' }, finish: { id: 4, name: 'Empty Bottle' } })],
+        }),
+      ),
+    );
+
+    renderShell('/staff/cartographer/plans/10?tab=routes');
+    await userEvent.click(await screen.findByRole('button', { name: 'Create custom route' }));
+    expect(
+      await screen.findByText('1 of 12 walking legs are usable. Some distances may not be measured yet.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Prepare distances' })).toBeInTheDocument();
+    // Custom route creation still works with what is there.
+    expect(screen.getByText('Direct start-to-finish leg available.')).toBeInTheDocument();
   });
 });

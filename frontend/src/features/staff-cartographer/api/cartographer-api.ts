@@ -1,6 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { meQueryKey, type User } from '@/features/auth/api/use-me';
 import { staffRaceKey } from '@/features/staff-races/api/use-staff-races';
 import type {
   CartographerExport,
@@ -48,6 +55,34 @@ export const cartographerKeys = {
   jobs: (params?: { routePlanId?: number | null; activeOnly?: boolean }) =>
     [...cartographerKeys.all, 'jobs', params ?? {}] as const,
 };
+
+/** Dashboard readiness (workflow bar, next step, stat strip) reads these two queries. */
+function invalidateReadiness(qc: QueryClient) {
+  qc.invalidateQueries({ queryKey: cartographerKeys.races() });
+  qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+}
+
+/** Location detail shows which plans use a location (`used_in_route_plans`). */
+function invalidateLocationUsage(qc: QueryClient) {
+  qc.invalidateQueries({ queryKey: cartographerKeys.locations() });
+}
+
+/**
+ * The signed-in user that `RequireAuth` already loaded into the `['me']` cache.
+ * Never fetches (`enabled: false`), so a Cartographer component rendered on its
+ * own in a test does not ask an unmocked `GET /api/v1/me`.
+ */
+export function useCachedMe() {
+  return useQuery<User>({
+    queryKey: meQueryKey,
+    queryFn: async () => {
+      const { user } = await apiFetch<{ user: User }>('/me', { skipUnauthorized: true });
+      return user;
+    },
+    enabled: false,
+    retry: false,
+  });
+}
 
 export function isJobActive(status: CartographerJobStatus): boolean {
   return status === 'pending' || status === 'running';
@@ -107,14 +142,17 @@ export function useUpdateLocation(id: number) {
       }),
     onSuccess: (updated) => {
       qc.setQueryData(cartographerKeys.location(id), updated);
-      // location(id) is already fresh from setQueryData, so refetch only the list.
-      qc.invalidateQueries({ queryKey: cartographerKeys.locations(), exact: true });
-      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
-      // Route details carry per-stop image URLs and geocoded state, both stale after an edit.
+      // location(id) is already fresh from setQueryData; invalidate the list and other cached
+      // locations (whose leg_count may change when unused legs are deleted on address/coord edits).
       qc.invalidateQueries({
-        queryKey: [...cartographerKeys.all, 'routePlan'],
-        predicate: (query) => query.queryKey.includes('routes'),
+        queryKey: cartographerKeys.locations(),
+        predicate: (query) => query.queryKey[query.queryKey.length - 1] !== id,
       });
+      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      // Editing a location's address, coordinates, or capacities affects routePlan details,
+      // route stop visuals/geocoded state, team board capacity estimates, and cached legs.
+      qc.invalidateQueries({ queryKey: [...cartographerKeys.all, 'routePlan'] });
+      qc.invalidateQueries({ queryKey: cartographerKeys.legs() });
     },
   });
 }
@@ -229,8 +267,8 @@ export function useCreateRoutePlan() {
     onSuccess: (created) => {
       qc.setQueryData(cartographerKeys.routePlan(created.id), created);
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
-      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
-      qc.invalidateQueries({ queryKey: cartographerKeys.races() });
+      invalidateReadiness(qc);
+      invalidateLocationUsage(qc);
     },
   });
 }
@@ -248,6 +286,8 @@ export function useUpdateRoutePlan(id: number) {
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
       qc.invalidateQueries({ queryKey: cartographerKeys.routes(id) });
       qc.invalidateQueries({ queryKey: cartographerKeys.legs(id) });
+      invalidateReadiness(qc);
+      invalidateLocationUsage(qc);
     },
   });
 }
@@ -260,8 +300,8 @@ export function useDeleteRoutePlan() {
     onSuccess: (_data, id) => {
       qc.removeQueries({ queryKey: cartographerKeys.routePlan(id) });
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
-      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
-      qc.invalidateQueries({ queryKey: cartographerKeys.races() });
+      invalidateReadiness(qc);
+      invalidateLocationUsage(qc);
     },
   });
 }
@@ -275,8 +315,8 @@ export function useDuplicateRoutePlan() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlans() });
-      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
-      qc.invalidateQueries({ queryKey: cartographerKeys.races() });
+      invalidateReadiness(qc);
+      invalidateLocationUsage(qc);
     },
   });
 }
@@ -408,7 +448,7 @@ export function useCreateRoute(planId: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
-      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      invalidateReadiness(qc);
     },
   });
 }
@@ -453,6 +493,7 @@ export function useUpdateRoute(planId: number) {
     onSuccess: (_data, { routeId }) => {
       qc.invalidateQueries({ queryKey: cartographerKeys.route(planId, routeId) });
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      invalidateReadiness(qc);
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
@@ -471,7 +512,7 @@ export function useDeleteRoute(planId: number) {
       qc.removeQueries({ queryKey: cartographerKeys.route(planId, routeId) });
       qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
-      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      invalidateReadiness(qc);
     },
   });
 }
@@ -490,6 +531,7 @@ export function useBulkSelectRoutes(planId: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      invalidateReadiness(qc);
     },
   });
 }
@@ -508,7 +550,7 @@ export function useBulkDestroyRoutes(planId: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
-      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      invalidateReadiness(qc);
     },
   });
 }
@@ -570,6 +612,7 @@ export function useAutoSelectRoutes(planId: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routes(planId) });
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      invalidateReadiness(qc);
     },
   });
 }
@@ -582,6 +625,8 @@ export function useTeamAssignments(planId: number, includeUnfinalized: boolean) 
         `/staff/cartographer/route_plans/${planId}/team_assignments?include_unfinalized=${includeUnfinalized}`,
       ),
     enabled: Number.isFinite(planId) && planId > 0,
+    // Toggling "Show unfinalized teams" changes the key: keep the board (and the open Display popover) mounted.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -595,6 +640,7 @@ export function useAssignTeam(planId: number) {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      invalidateReadiness(qc);
     },
   });
 }
@@ -608,6 +654,7 @@ export function useUnassignTeam(planId: number) {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      invalidateReadiness(qc);
     },
   });
 }
@@ -631,6 +678,7 @@ export function useBulkAssignTeams(planId: number) {
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      invalidateReadiness(qc);
     },
   });
 }
@@ -645,6 +693,7 @@ export function useClearTeamAssignments(planId: number) {
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      invalidateReadiness(qc);
     },
   });
 }
@@ -711,6 +760,7 @@ export function useAutoAssignTeams(planId: number) {
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cartographerKeys.routePlan(planId) });
+      invalidateReadiness(qc);
     },
   });
 }

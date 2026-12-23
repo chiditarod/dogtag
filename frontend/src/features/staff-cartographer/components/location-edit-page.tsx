@@ -50,13 +50,14 @@ export function LocationEditPage() {
       <h2 className="font-display text-xl font-semibold text-navy">
         {t('staff.cartographer.locations.editHeading')}
       </h2>
-      <Card>
+      <Card className="min-w-0 pb-0">
         <LocationForm
           initialData={locationQuery.data}
           onSubmit={(data, allowLeave) => void handleSubmit(data, allowLeave)}
           isSubmitting={updateLocation.isPending}
           error={error}
           fieldErrors={fieldErrors}
+          cancelTo={`/staff/cartographer/locations/${id}`}
         />
       </Card>
     </div>

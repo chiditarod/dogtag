@@ -1,34 +1,40 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { FilterChips } from '@/components/list/filter-chips';
+import { ListCell, ListRow, ListTable } from '@/components/list/list-table';
+import { useUrlFilters } from '@/components/list/use-url-filters';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/field';
 import { QueryError, QueryLoading } from '@/components/ui/query-state';
-import { ApiError } from '@/lib/api-client';
 import { t } from '@/locales/en';
-import {
-  isJobActive,
-  useCartographerJob,
-  useLocations,
-  useStartGeocode,
-} from '../api/cartographer-api';
+import { useLocations, useStartGeocode } from '../api/cartographer-api';
+import { useJobRunner } from '../hooks/use-job-runner';
+import { CartographerListFilters, FilterSelect } from './cartographer-list-filters';
 import { JobProgress } from './job-progress';
 
-type GeoFilter = 'all' | 'geocoded' | 'missing';
+export type GeoStatus = '' | 'geocoded' | 'missing';
+
+export function parseGeoStatus(value: string | null): GeoStatus {
+  return value === 'geocoded' || value === 'missing' ? value : '';
+}
+
+const STATUS_LABELS: Record<Exclude<GeoStatus, ''>, Parameters<typeof t>[0]> = {
+  geocoded: 'staff.cartographer.locations.filter.geocoded',
+  missing: 'staff.cartographer.locations.filter.missing',
+};
 
 export function LocationsPage() {
   const locationsQuery = useLocations();
   const startGeocode = useStartGeocode();
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<GeoFilter>('all');
-  const [activeJobId, setActiveJobId] = useState<number | null>(null);
-  const [opNotice, setOpNotice] = useState<string | null>(null);
-  const [opError, setOpError] = useState<string | null>(null);
-
-  const jobQuery = useCartographerJob(activeJobId);
-  const jobRunning = jobQuery.data ? isJobActive(jobQuery.data.status) : false;
+  const { job, jobRunning, notice, error, runJob } = useJobRunner({
+    routePlanId: null,
+    jobTypes: ['geocode_locations'],
+  });
+  const { params, setParams, clearParams } = useUrlFilters();
+  const q = params.get('q') ?? '';
+  const status = parseGeoStatus(params.get('status'));
 
   const locations = useMemo(() => locationsQuery.data?.locations ?? [], [locationsQuery.data]);
   const missingCount = useMemo(
@@ -37,45 +43,28 @@ export function LocationsPage() {
   );
 
   const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = q.trim().toLowerCase();
     return locations.filter((location) => {
-      if (filter === 'geocoded' && !location.geocoded) return false;
-      if (filter === 'missing' && location.geocoded) return false;
+      if (status === 'geocoded' && !location.geocoded) return false;
+      if (status === 'missing' && location.geocoded) return false;
       if (!query) return true;
       return (
         location.name.toLowerCase().includes(query) ||
         location.full_address.toLowerCase().includes(query)
       );
     });
-  }, [locations, search, filter]);
-
-  const handleGeocodeMissing = async () => {
-    setOpError(null);
-    setOpNotice(null);
-    try {
-      const job = await startGeocode.mutateAsync(undefined);
-      setActiveJobId(job.id);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
-        const conflictId = error.body.active_job_id;
-        if (typeof conflictId === 'number') setActiveJobId(conflictId);
-        setOpNotice(t('staff.cartographer.ops.conflict'));
-      } else if (error instanceof ApiError) {
-        setOpError(error.message);
-      } else {
-        setOpError(t('staff.cartographer.ops.error'));
-      }
-    }
-  };
+  }, [locations, q, status]);
 
   if (locationsQuery.isLoading) return <QueryLoading />;
   if (locationsQuery.isError) return <QueryError onRetry={() => void locationsQuery.refetch()} />;
 
-  const filterButtons: { id: GeoFilter; label: string }[] = [
-    { id: 'all', label: t('staff.cartographer.locations.filter.all') },
-    { id: 'geocoded', label: t('staff.cartographer.locations.filter.geocoded') },
-    { id: 'missing', label: t('staff.cartographer.locations.filter.missing') },
+  const chips = [
+    ...(q ? [{ key: 'q', label: t('staff.cartographer.list.searchChip', { q }) }] : []),
+    ...(status ? [{ key: 'status', label: t(STATUS_LABELS[status]) }] : []),
   ];
+  const countMessage = t(`staff.cartographer.locations.count_${filtered.length === 1 ? 'one' : 'other'}`, {
+    n: filtered.length,
+  });
 
   return (
     <div className="space-y-4">
@@ -89,7 +78,7 @@ export function LocationsPage() {
               variant="secondary"
               loading={startGeocode.isPending}
               disabled={jobRunning}
-              onClick={() => void handleGeocodeMissing()}
+              onClick={() => void runJob(() => startGeocode.mutateAsync(undefined))}
             >
               {t('staff.cartographer.locations.geocodeMissing')}
             </Button>
@@ -100,105 +89,88 @@ export function LocationsPage() {
         </div>
       </div>
 
-      {opNotice && <p className="text-sm text-navy/80">{opNotice}</p>}
-      {opError && (
+      {notice && <p className="text-sm text-navy/80">{notice}</p>}
+      {error && (
         <p role="alert" className="text-sm text-starText">
-          {opError}
+          {error}
         </p>
       )}
-      <JobProgress job={jobQuery.data} isStarting={startGeocode.isPending} />
+      <JobProgress job={job} isStarting={startGeocode.isPending} />
 
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1 basis-48">
-            <Input
-              aria-label={t('staff.cartographer.locations.searchLabel')}
-              type="search"
-              value={search}
-              placeholder={t('staff.cartographer.locations.searchPlaceholder')}
-              onChange={(event) => setSearch(event.target.value)}
+      <Card className="min-w-0 space-y-4">
+        <CartographerListFilters
+          q={q}
+          onSearch={(next) => setParams({ q: next })}
+          searchLabel={t('staff.cartographer.locations.searchLabel')}
+          searchPlaceholder={t('staff.cartographer.locations.searchPlaceholder')}
+          sheetTitle={t('staff.cartographer.locations.filtersTitle')}
+          activeCount={status ? 1 : 0}
+          countMessage={locations.length === 0 ? undefined : countMessage}
+          onClearAll={() => clearParams()}
+        >
+          {(idPrefix) => (
+            <FilterSelect
+              id={`${idPrefix}-location-status`}
+              label={t('staff.cartographer.locations.filter.status')}
+              value={status}
+              onChange={(value) => setParams({ status: value })}
+              options={[
+                { value: '', label: t('staff.cartographer.locations.filter.all') },
+                { value: 'geocoded', label: t(STATUS_LABELS.geocoded) },
+                { value: 'missing', label: t(STATUS_LABELS.missing) },
+              ]}
             />
-          </div>
-          <div className="flex flex-wrap gap-1">
-            {filterButtons.map((item) => (
-              <Button
-                key={item.id}
-                variant={filter === item.id ? 'primary' : 'secondary'}
-                className="min-h-9 px-3 py-1 text-xs"
-                onClick={() => setFilter(item.id)}
-              >
-                {item.label}
-              </Button>
-            ))}
-          </div>
-        </div>
+          )}
+        </CartographerListFilters>
+
+        <FilterChips
+          chips={chips}
+          onRemove={(key) => setParams({ [key]: undefined })}
+          onClearAll={() => clearParams()}
+          label={t('staff.cartographer.list.activeFilters')}
+          removeLabel={(label) => t('staff.cartographer.list.removeFilter', { label })}
+          clearAllLabel={t('staff.cartographer.list.clearAll')}
+        />
 
         {locations.length === 0 ? (
           <p className="text-sm text-navy/70">{t('staff.cartographer.locations.empty')}</p>
         ) : filtered.length === 0 ? (
           <p className="text-sm text-navy/70">{t('staff.cartographer.locations.noMatches')}</p>
         ) : (
-          <>
-            <ul className="divide-y divide-flag/40 sm:hidden">
-              {filtered.map((location) => (
-                <li key={location.id} className="space-y-2 py-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="break-words font-semibold text-navy">{location.name}</p>
-                      <p className="break-words text-xs text-navy/70">{location.full_address}</p>
-                    </div>
-                    <Badge tone={location.geocoded ? 'success' : 'warning'}>
-                      {location.geocoded
-                        ? t('staff.cartographer.locations.yes')
-                        : t('staff.cartographer.locations.no')}
-                    </Badge>
-                  </div>
+          <ListTable
+            label={t('staff.cartographer.locations.list')}
+            columns={[
+              { key: 'name', label: t('staff.cartographer.locations.col.name') },
+              { key: 'address', label: t('staff.cartographer.locations.col.address') },
+              { key: 'geocoded', label: t('staff.cartographer.locations.col.geocoded') },
+              { key: 'actions', label: t('staff.cartographer.locations.col.actions') },
+            ]}
+          >
+            {filtered.map((location) => (
+              <ListRow key={location.id} data-location-id={location.id}>
+                <ListCell className="font-semibold text-navy [overflow-wrap:anywhere]">{location.name}</ListCell>
+                <ListCell className="text-sm text-navy/80 [overflow-wrap:anywhere]">
+                  {location.full_address || '—'}
+                </ListCell>
+                <ListCell label={t('staff.cartographer.locations.col.geocoded')}>
+                  <Badge tone={location.geocoded ? 'success' : 'warning'}>
+                    {location.geocoded
+                      ? t('staff.cartographer.locations.yes')
+                      : t('staff.cartographer.locations.no')}
+                  </Badge>
+                </ListCell>
+                <ListCell>
                   <Link
                     to={`/staff/cartographer/locations/${location.id}`}
-                    className="inline-block text-sm font-semibold text-link hover:underline"
+                    className="inline-block py-1 text-sm font-semibold text-link hover:underline"
+                    aria-label={`${t('staff.cartographer.locations.view')} ${location.name}`}
                   >
                     {t('staff.cartographer.locations.view')}
                   </Link>
-                </li>
-              ))}
-            </ul>
-
-            <div className="hidden overflow-x-auto sm:block">
-              <table className="min-w-full divide-y divide-flag/40 text-sm">
-                <thead>
-                  <tr className="text-left text-xs font-semibold uppercase tracking-wide text-navy/70">
-                    <th className="py-2 pr-4">{t('staff.cartographer.locations.col.name')}</th>
-                    <th className="py-2 pr-4">{t('staff.cartographer.locations.col.address')}</th>
-                    <th className="py-2 pr-4">{t('staff.cartographer.locations.col.geocoded')}</th>
-                    <th className="py-2">{t('staff.cartographer.locations.col.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-flag/30">
-                  {filtered.map((location) => (
-                    <tr key={location.id}>
-                      <td className="py-3 pr-4 font-medium text-navy">{location.name}</td>
-                      <td className="py-3 pr-4 text-navy/80">{location.full_address}</td>
-                      <td className="py-3 pr-4">
-                        <Badge tone={location.geocoded ? 'success' : 'warning'}>
-                          {location.geocoded
-                            ? t('staff.cartographer.locations.yes')
-                            : t('staff.cartographer.locations.no')}
-                        </Badge>
-                      </td>
-                      <td className="py-3">
-                        <Link
-                          to={`/staff/cartographer/locations/${location.id}`}
-                          className="font-semibold text-link hover:underline"
-                        >
-                          {t('staff.cartographer.locations.view')}
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+                </ListCell>
+              </ListRow>
+            ))}
+          </ListTable>
         )}
       </Card>
     </div>

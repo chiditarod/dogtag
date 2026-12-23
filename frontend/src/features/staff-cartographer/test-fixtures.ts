@@ -21,6 +21,9 @@ export function makeStats(overrides: Partial<CartographerStats> = {}): Cartograp
     route_plans: 2,
     routes: 10,
     complete_routes: 8,
+    active_plan_selected_routes: 0,
+    active_plan_assigned_teams: 0,
+    has_exports: false,
     ...overrides,
   };
 }
@@ -36,6 +39,11 @@ export function makeRace(overrides: Partial<CartographerRace> = {}): Cartographe
     finalized_team_count: 95,
     route_plan_count: 2,
     active_route_plan_id: 10,
+    active_plan_name: 'Main Plan',
+    active_plan_complete_routes: 8,
+    active_plan_selected_routes: 0,
+    active_plan_assigned_teams: 0,
+    has_exports: false,
     has_logo: false,
     logo_url: null,
     ...overrides,
@@ -66,6 +74,8 @@ export function makeLocation(overrides: Partial<CartographerLocation> = {}): Car
     street_view_image_url: geocoded
       ? `/api/v1/staff/cartographer/locations/${id}/street_view_image?v=1766102400`
       : null,
+    used_in_route_plans: [],
+    leg_count: 0,
     created_at: '2026-12-19T00:00:00Z',
     updated_at: '2026-12-19T00:00:00Z',
     ...overrides,
@@ -117,6 +127,7 @@ export function makeRoutePlan(
     route_count: 2,
     complete_route_count: 2,
     selected_route_count: 1,
+    assigned_team_count: 0,
     has_logo: false,
     logo_url: null,
     has_plan_logo: false,
@@ -127,10 +138,10 @@ export function makeRoutePlan(
     start: { id: 1, name: 'Cobra Lounge' },
     finish: { id: 4, name: 'Empty Bottle' },
     locations: [
-      { id: 1, name: 'Cobra Lounge', street_address: '235 N Ashland', geocoded: true },
-      { id: 2, name: 'Five Star Bar', street_address: '1424 W Chicago', geocoded: true },
-      { id: 3, name: 'Phyllis Musical Inn', street_address: '1800 W Division', geocoded: true },
-      { id: 4, name: 'Empty Bottle', street_address: '1035 N Western', geocoded: true },
+      { id: 1, name: 'Cobra Lounge', street_address: '235 N Ashland', geocoded: true, max_capacity: 400, ideal_capacity: 250 },
+      { id: 2, name: 'Five Star Bar', street_address: '1424 W Chicago', geocoded: true, max_capacity: 400, ideal_capacity: 250 },
+      { id: 3, name: 'Phyllis Musical Inn', street_address: '1800 W Division', geocoded: true, max_capacity: 400, ideal_capacity: 250 },
+      { id: 4, name: 'Empty Bottle', street_address: '1035 N Western', geocoded: true, max_capacity: 400, ideal_capacity: 250 },
     ],
     leg_count: 12,
     ...overrides,
@@ -261,6 +272,7 @@ export function makeBoardRoute(
     custom: false,
     assigned_count: 0,
     rookie_count: 0,
+    estimated_capacity: 250,
     distance: 3.1,
     distance_unit: 'mi',
     location_sequence: [

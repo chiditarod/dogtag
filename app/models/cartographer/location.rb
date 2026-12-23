@@ -36,6 +36,10 @@ module Cartographer
       lat.present? && lng.present?
     end
 
+    def complete_address?
+      street_address.present? && city.present? && state.present? && zip.present?
+    end
+
     def lat_lng
       return nil unless geocoded?
 
@@ -49,10 +53,6 @@ module Cartographer
     end
 
     private
-
-    def complete_address?
-      street_address.present? && city.present? && state.present? && zip.present?
-    end
 
     def address_or_coordinates_present
       return if complete_address? || geocoded?

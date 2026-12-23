@@ -1,4 +1,6 @@
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { ChicagoStar } from '@/components/ui/chicago-star';
 import { NotFound } from '@/components/ui/not-found';
 import { t } from '@/locales/en';
 import { CartographerDashboard } from '../components/cartographer-dashboard';
@@ -17,11 +19,43 @@ import { TeamAssignmentsPage } from '../components/team-assignments-page';
 const subNavLink =
   'rounded px-2.5 py-1.5 text-sm font-semibold text-link hover:underline aria-[current=page]:bg-flag/40 aria-[current=page]:text-navy';
 
+const DASHBOARD = '/staff/cartographer';
+
 export function CartographerShellRoute() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const replayButtonRef = useRef<HTMLButtonElement>(null);
+  const [tourReplayRequested, setTourReplayRequested] = useState(false);
+  const [seenPath, setSeenPath] = useState(location.pathname);
+
+  // A replay request belongs to the Dashboard visit it asked for: leaving the Dashboard (Back, a nav link)
+  // before the tour ended must not make the next visit start it again.
+  if (seenPath !== location.pathname) {
+    setSeenPath(location.pathname);
+    if (location.pathname.replace(/\/+$/, '') !== DASHBOARD) setTourReplayRequested(false);
+  }
+
+  // The tour's stops are on the Dashboard, so a replay from elsewhere goes there first.
+  function takeTour() {
+    setTourReplayRequested(true);
+    if (location.pathname.replace(/\/+$/, '') !== DASHBOARD) navigate(DASHBOARD);
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-2xl font-semibold text-navy">{t('staff.cartographer.heading')}</h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="font-display text-2xl font-semibold text-navy">{t('staff.cartographer.heading')}</h1>
+          <button
+            ref={replayButtonRef}
+            type="button"
+            onClick={takeTour}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded px-1 text-sm font-semibold text-link hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-link"
+          >
+            <ChicagoStar filled className="h-4 w-4" />
+            {t('staff.cartographer.takeTour')}
+          </button>
+        </div>
         <nav aria-label={t('staff.cartographer.nav')} className="flex flex-wrap gap-1">
           <NavLink end to="/staff/cartographer" className={subNavLink}>
             {t('staff.cartographer.nav.dashboard')}
@@ -39,7 +73,16 @@ export function CartographerShellRoute() {
       </div>
 
       <Routes>
-        <Route index element={<CartographerDashboard />} />
+        <Route
+          index
+          element={
+            <CartographerDashboard
+              replayRequested={tourReplayRequested}
+              onTourClose={() => setTourReplayRequested(false)}
+              replayButtonRef={replayButtonRef}
+            />
+          }
+        />
         <Route path="plans" element={<RoutePlansPage />} />
         <Route path="plans/new" element={<RoutePlanNewPage />} />
         <Route path="plans/:planId" element={<RoutePlanDetailPage />} />
@@ -50,7 +93,7 @@ export function CartographerShellRoute() {
         <Route path="locations/new" element={<LocationNewPage />} />
         <Route path="locations/:locationId" element={<LocationDetailPage />} />
         <Route path="locations/:locationId/edit" element={<LocationEditPage />} />
-        <Route path="help" element={<CartographerHelpPage />} />
+        <Route path="help" element={<CartographerHelpPage onTakeTour={takeTour} />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </div>

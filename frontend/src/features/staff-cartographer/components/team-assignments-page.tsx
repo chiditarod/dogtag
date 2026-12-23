@@ -1,10 +1,12 @@
+import * as Popover from '@radix-ui/react-popover';
 import { useId, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { FilterChips } from '@/components/list/filter-chips';
+import { useUrlFilters } from '@/components/list/use-url-filters';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DialogSheet } from '@/components/ui/dialog-sheet';
-import { Input } from '@/components/ui/field';
 import { QueryError, QueryLoading } from '@/components/ui/query-state';
 import { ApiError } from '@/lib/api-client';
 import { t } from '@/locales/en';
@@ -21,11 +23,39 @@ import {
 import type { CartographerBoardRoute, CartographerBoardTeam } from '../types';
 import { abbreviateLocation, buildLocationColorMap } from '../utils/location-badges';
 import { BibAssignmentModal } from './bib-assignment-modal';
+import { CartographerListFilters, FilterSelect } from './cartographer-list-filters';
 import { ExportsCard } from './exports-card';
 import { InlineTextEditor } from './inline-text-editor';
 
 const selectClass =
   'block min-h-9 w-full rounded-md border border-flag bg-card px-2 py-1 text-xs text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-link';
+
+export type ShowTeams = '' | 'rookies' | 'split' | 'unassigned';
+
+export function parseShowTeams(value: string | null): ShowTeams {
+  return value === 'rookies' || value === 'split' || value === 'unassigned' ? value : '';
+}
+
+const SHOW_LABELS: Record<Exclude<ShowTeams, ''>, Parameters<typeof t>[0]> = {
+  rookies: 'staff.cartographer.teams.show.rookies',
+  split: 'staff.cartographer.teams.show.split',
+  unassigned: 'staff.cartographer.teams.show.unassigned',
+};
+
+/** URL key of a race filter field. */
+function fieldKey(field: string): string {
+  return `f_${field}`;
+}
+
+/** Danger over the route's estimated capacity, warning at it, neutral below. */
+export function capacityTone(
+  assigned: number,
+  capacity: number,
+): 'danger' | 'warning' | 'neutral' {
+  if (assigned > capacity) return 'danger';
+  if (assigned === capacity) return 'warning';
+  return 'neutral';
+}
 
 function routeLabel(route: CartographerBoardRoute): string {
   return route.name || t('staff.cartographer.routes.fallbackName', { id: route.id });
@@ -57,7 +87,7 @@ function findUnassignedCluster(startId: number, teams: CartographerBoardTeam[]):
     const current = queue.shift()!;
     const team = byId.get(current);
     if (team && team.route_id === null) result.push(current);
-    for (const neighbor of adjacency.get(current) ?? []) {
+    for (const neighbor of adjacency.get(current)!) {
       if (!visited.has(neighbor) && byId.has(neighbor)) {
         visited.add(neighbor);
         queue.push(neighbor);
@@ -67,18 +97,40 @@ function findUnassignedCluster(startId: number, teams: CartographerBoardTeam[]):
   return result;
 }
 
+function DisplayCheckbox({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-9 cursor-pointer items-center gap-2">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="h-4 w-4 shrink-0 rounded border-flag"
+      />
+      {label}
+    </label>
+  );
+}
+
 export function TeamAssignmentsPage() {
   const { planId } = useParams();
   const id = Number(planId);
   const dialogTitleId = useId();
 
+  const { params, setParams, clearParams } = useUrlFilters();
+  const q = params.get('q') ?? '';
+  const show = parseShowTeams(params.get('show'));
+
   const [includeUnfinalized, setIncludeUnfinalized] = useState(false);
-  const [search, setSearch] = useState('');
-  const [rookiesOnly, setRookiesOnly] = useState(false);
-  const [splitOnly, setSplitOnly] = useState(false);
   const [showDistance, setShowDistance] = useState(false);
   const [showPath, setShowPath] = useState(false);
-  const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
   const [dragTeamId, setDragTeamId] = useState<number | null>(null);
   const [selectedTeamIds, setSelectedTeamIds] = useState<Set<number>>(new Set());
   const [bulkRouteId, setBulkRouteId] = useState('');
@@ -114,6 +166,16 @@ export function TeamAssignmentsPage() {
     return options;
   }, [filterFields, teams]);
 
+  /** Race filter values set in the URL, only for the race's filter fields. */
+  const activeFilters = useMemo(() => {
+    const active: [string, string][] = [];
+    for (const field of filterFields) {
+      const value = params.get(fieldKey(field));
+      if (value) active.push([field, value]);
+    }
+    return active;
+  }, [filterFields, params]);
+
   const visibleRoutes = useMemo(
     () => allRoutes.filter((route) => route.selected || route.assigned_count > 0),
     [allRoutes],
@@ -130,12 +192,13 @@ export function TeamAssignmentsPage() {
   }, [planQuery.data, allRoutes]);
 
   const filteredTeams = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = q.trim().toLowerCase();
     return teams.filter((team) => {
-      if (rookiesOnly && team.new_team !== true) return false;
-      if (splitOnly && (team.split_buddy_ids?.length ?? 0) === 0) return false;
-      for (const [field, expected] of Object.entries(activeFilters)) {
-        if (expected && team.filter_values?.[field] !== expected) return false;
+      if (show === 'rookies' && team.new_team !== true) return false;
+      if (show === 'split' && (team.split_buddy_ids?.length ?? 0) === 0) return false;
+      if (show === 'unassigned' && team.route_id !== null) return false;
+      for (const [field, expected] of activeFilters) {
+        if (team.filter_values?.[field] !== expected) return false;
       }
       if (!query) return true;
       return (
@@ -144,7 +207,7 @@ export function TeamAssignmentsPage() {
         String(team.assigned_team_number ?? '').includes(query)
       );
     });
-  }, [teams, search, rookiesOnly, splitOnly, activeFilters]);
+  }, [teams, q, show, activeFilters]);
 
   const unassignedTeams = useMemo(
     () => filteredTeams.filter((team) => team.route_id === null),
@@ -181,6 +244,19 @@ export function TeamAssignmentsPage() {
     summary.unassigned_finalized_teams > 0 ||
     summary.assigned_unfinalized_teams > 0 ||
     summary.split_buddy_teams > 0;
+  const chips = [
+    ...(q ? [{ key: 'q', label: t('staff.cartographer.list.searchChip', { q }) }] : []),
+    ...(show ? [{ key: 'show', label: t(SHOW_LABELS[show]) }] : []),
+    ...activeFilters.map(([field, value]) => ({
+      key: fieldKey(field),
+      label: t('staff.cartographer.teams.filterChip', { field, value }),
+    })),
+  ];
+  const countMessage = t(
+    `staff.cartographer.teams.count_${filteredTeams.length === 1 ? 'one' : 'other'}`,
+    { n: filteredTeams.length },
+  );
+  const toggleSplit = () => setParams({ show: show === 'split' ? undefined : 'split' });
   const csvHref = `/api/v1/staff/cartographer/route_plans/${plan.id}/team_assignments/export_csv?include_unfinalized=${includeUnfinalized}`;
 
   const handleAssign = async (teamId: number, routeId: number | null) => {
@@ -220,12 +296,12 @@ export function TeamAssignmentsPage() {
     }
   };
 
-  const handleAutoAssign = async () => {
+  const handleAutoAssign = async (withUnfinalized: boolean = includeUnfinalized) => {
     setNotice(null);
     setAutoAssignWarnings([]);
     setActionError(null);
     try {
-      const result = await autoAssign.mutateAsync(includeUnfinalized);
+      const result = await autoAssign.mutateAsync(withUnfinalized);
       setNotice(
         t('staff.cartographer.teams.autoAssigned', {
           assigned: result.assigned_count,
@@ -447,14 +523,27 @@ export function TeamAssignmentsPage() {
       {showAlerts && (
         <div
           role="status"
-          className="space-y-1 rounded-md border border-amber-400/70 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-600/70 dark:bg-amber-950/40 dark:text-amber-200"
+          data-testid="drift-banner"
+          className="space-y-2 rounded-md border border-amber-400/70 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-600/70 dark:bg-amber-950/40 dark:text-amber-200"
         >
           {summary.unassigned_finalized_teams > 0 && (
-            <p>
-              {t('staff.cartographer.teams.driftUnassigned', {
-                count: summary.unassigned_finalized_teams,
-              })}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0">
+                {t('staff.cartographer.teams.driftUnassigned', {
+                  count: summary.unassigned_finalized_teams,
+                })}
+              </p>
+              <Button
+                variant="primary"
+                loading={autoAssign.isPending}
+                className="min-h-9 px-3 py-1 text-xs"
+                onClick={() => void handleAutoAssign(false)}
+              >
+                {t('staff.cartographer.teams.autoAssignNew', {
+                  count: summary.unassigned_finalized_teams,
+                })}
+              </Button>
+            </div>
           )}
           {summary.assigned_unfinalized_teams > 0 && (
             <p>
@@ -464,11 +553,21 @@ export function TeamAssignmentsPage() {
             </p>
           )}
           {summary.split_buddy_teams > 0 && (
-            <p>
-              {t('staff.cartographer.teams.splitSummary', {
+            <button
+              type="button"
+              aria-pressed={show === 'split'}
+              title={t('staff.cartographer.teams.splitSummary', {
                 count: summary.split_buddy_teams,
               })}
-            </p>
+              onClick={toggleSplit}
+              className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-link ${
+                show === 'split'
+                  ? 'border-amber-700 bg-amber-700 text-white dark:border-amber-300 dark:bg-amber-300 dark:text-amber-950'
+                  : 'border-amber-500/70 bg-white/60 text-amber-900 hover:bg-amber-100 dark:border-amber-500/70 dark:bg-transparent dark:text-amber-200 dark:hover:bg-amber-900/40'
+              }`}
+            >
+              {t('staff.cartographer.teams.splitPill', { count: summary.split_buddy_teams })}
+            </button>
           )}
         </div>
       )}
@@ -499,90 +598,66 @@ export function TeamAssignmentsPage() {
         </p>
       )}
 
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1 basis-48">
-            <Input
-              aria-label={t('staff.cartographer.teams.searchLabel')}
-              type="search"
-              value={search}
-              placeholder={t('staff.cartographer.teams.searchPlaceholder')}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-navy">
-            <input
-              type="checkbox"
-              checked={includeUnfinalized}
-              onChange={(event) => setIncludeUnfinalized(event.target.checked)}
-              className="h-4 w-4 rounded border-flag"
-            />
-            {t('staff.cartographer.teams.includeUnfinalized')}
-          </label>
-          <Button
-            variant={rookiesOnly ? 'primary' : 'secondary'}
-            className="min-h-9 px-3 py-1 text-xs"
-            onClick={() => setRookiesOnly((prev) => !prev)}
-          >
-            {t('staff.cartographer.teams.rookiesOnly')}
-          </Button>
-          <Button
-            variant={splitOnly ? 'primary' : 'secondary'}
-            aria-pressed={splitOnly}
-            className="min-h-9 px-3 py-1 text-xs"
-            onClick={() => setSplitOnly((prev) => !prev)}
-          >
-            {t('staff.cartographer.teams.splitOnly')}
-          </Button>
-          <Button
-            variant={showDistance ? 'primary' : 'secondary'}
-            aria-pressed={showDistance}
-            className="min-h-9 px-3 py-1 text-xs"
-            onClick={() => setShowDistance((prev) => !prev)}
-          >
-            {t('staff.cartographer.teams.showDistance')}
-          </Button>
-          <Button
-            variant={showPath ? 'primary' : 'secondary'}
-            aria-pressed={showPath}
-            className="min-h-9 px-3 py-1 text-xs"
-            onClick={() => setShowPath((prev) => !prev)}
-          >
-            {t('staff.cartographer.teams.showPath')}
-          </Button>
-        </div>
+      <Card className="min-w-0 space-y-3">
+        <CartographerListFilters
+          q={q}
+          onSearch={(next) => setParams({ q: next })}
+          searchLabel={t('staff.cartographer.teams.searchLabel')}
+          searchPlaceholder={t('staff.cartographer.teams.searchPlaceholder')}
+          sheetTitle={t('staff.cartographer.teams.filtersTitle')}
+          activeCount={(show ? 1 : 0) + activeFilters.length}
+          countMessage={countMessage}
+          onClearAll={() => clearParams()}
+        >
+          {(idPrefix) => (
+            <>
+              <FilterSelect
+                id={`${idPrefix}-board-show`}
+                label={t('staff.cartographer.teams.showTeams')}
+                value={show}
+                onChange={(value) => setParams({ show: value })}
+                options={[
+                  { value: '', label: t('staff.cartographer.teams.show.all') },
+                  { value: 'rookies', label: t(SHOW_LABELS.rookies) },
+                  { value: 'split', label: t(SHOW_LABELS.split) },
+                  { value: 'unassigned', label: t(SHOW_LABELS.unassigned) },
+                ]}
+              />
+              {filterFields.map((field) => {
+                const selectedValue = params.get(fieldKey(field)) ?? '';
+                const values = filterOptions[field];
+                const options =
+                  selectedValue && !values.includes(selectedValue)
+                    ? [...values, selectedValue]
+                    : values;
+                return (
+                  <FilterSelect
+                    key={field}
+                    id={`${idPrefix}-board-filter-${field}`}
+                    label={field}
+                    value={selectedValue}
+                    onChange={(value) => setParams({ [fieldKey(field)]: value })}
+                    options={[
+                      { value: '', label: t('staff.cartographer.teams.allFilterValues') },
+                      ...options.map((val) => ({ value: val, label: val })),
+                    ]}
+                  />
+                );
+              })}
+            </>
+          )}
+        </CartographerListFilters>
 
-        {filterFields.length > 0 && (
-          <div className="flex flex-wrap gap-3">
-            {filterFields.map((field) => (
-              <div key={field} className="min-w-36 space-y-1">
-                <label
-                  htmlFor={`board-filter-${field}`}
-                  className="block text-xs font-semibold uppercase tracking-wide text-navy/70"
-                >
-                  {field}
-                </label>
-                <select
-                  id={`board-filter-${field}`}
-                  value={activeFilters[field] ?? ''}
-                  onChange={(event) =>
-                    setActiveFilters((prev) => ({ ...prev, [field]: event.target.value }))
-                  }
-                  className={selectClass}
-                >
-                  <option value="">{t('staff.cartographer.teams.allFilterValues')}</option>
-                  {(filterOptions[field] ?? []).map((val) => (
-                    <option key={val} value={val}>
-                      {val}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
-          </div>
-        )}
+        <FilterChips
+          chips={chips}
+          onRemove={(key) => setParams({ [key]: undefined })}
+          onClearAll={() => clearParams()}
+          label={t('staff.cartographer.list.activeFilters')}
+          removeLabel={(label) => t('staff.cartographer.list.removeFilter', { label })}
+          clearAllLabel={t('staff.cartographer.list.clearAll')}
+        />
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="primary"
             loading={autoAssign.isPending}
@@ -606,6 +681,42 @@ export function TeamAssignmentsPage() {
           >
             {t('staff.cartographer.teams.unassignAll')}
           </Button>
+          <Popover.Root>
+            <Popover.Trigger asChild>
+              <Button variant="secondary" className="sm:ml-auto">
+                {t('staff.cartographer.teams.display')}
+                <span aria-hidden="true" className="ml-1">
+                  ▾
+                </span>
+              </Button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                side="bottom"
+                align="end"
+                sideOffset={6}
+                collisionPadding={12}
+                aria-label={t('staff.cartographer.teams.displayOptions')}
+                className="z-50 w-64 max-w-[calc(100vw-1.5rem)] space-y-1 rounded-md border border-flag bg-card p-3 font-sans text-sm text-navy shadow-md focus:outline-none"
+              >
+                <DisplayCheckbox
+                  label={t('staff.cartographer.teams.showDistance')}
+                  checked={showDistance}
+                  onChange={setShowDistance}
+                />
+                <DisplayCheckbox
+                  label={t('staff.cartographer.teams.showPath')}
+                  checked={showPath}
+                  onChange={setShowPath}
+                />
+                <DisplayCheckbox
+                  label={t('staff.cartographer.teams.includeUnfinalized')}
+                  checked={includeUnfinalized}
+                  onChange={setIncludeUnfinalized}
+                />
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
         </div>
       </Card>
 
@@ -697,8 +808,13 @@ export function TeamAssignmentsPage() {
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <h3 className="break-words font-display text-base font-semibold text-navy">
-                        {name}
+                      <h3 className="min-w-0 font-display text-base font-semibold text-navy [overflow-wrap:anywhere]">
+                        <Link
+                          to={`/staff/cartographer/plans/${plan.id}/routes/${route.id}`}
+                          className="text-link hover:underline"
+                        >
+                          {name}
+                        </Link>
                       </h3>
                       {route.custom && (
                         <Badge tone="neutral">{t('staff.cartographer.routes.custom')}</Badge>
@@ -716,6 +832,21 @@ export function TeamAssignmentsPage() {
                           rookies: route.rookie_count,
                         })}
                       </Badge>
+                      {route.estimated_capacity != null && (
+                        <Badge
+                          tone={capacityTone(route.assigned_count, route.estimated_capacity)}
+                          title={t('staff.cartographer.teams.capacityTitle', {
+                            assigned: route.assigned_count,
+                            capacity: route.estimated_capacity,
+                          })}
+                          data-testid={`route-capacity-${route.id}`}
+                        >
+                          {t('staff.cartographer.teams.capacityBadge', {
+                            assigned: route.assigned_count,
+                            capacity: route.estimated_capacity,
+                          })}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                   <div className="space-y-1 text-xs">

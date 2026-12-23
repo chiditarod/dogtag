@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { queryConfig } from '@/lib/react-query';
 import { server } from '@/test/server';
@@ -14,6 +14,11 @@ import {
   makeTeamAssignmentsResponse,
 } from '../test-fixtures';
 
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
+}
+
 function renderBoard(path = '/staff/cartographer/plans/10/teams') {
   const qc = new QueryClient({ defaultOptions: queryConfig });
   return render(
@@ -22,8 +27,23 @@ function renderBoard(path = '/staff/cartographer/plans/10/teams') {
         <Routes>
           <Route path="/staff/cartographer/*" element={<CartographerShellRoute />} />
         </Routes>
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
+  );
+}
+
+function currentUrl(): string {
+  return screen.getByTestId('location').textContent ?? '';
+}
+
+async function toggleDisplayOption(label: string) {
+  await userEvent.click(screen.getByRole('button', { name: 'Display' }));
+  const panel = await screen.findByRole('dialog', { name: 'Display options' });
+  await userEvent.click(within(panel).getByLabelText(label));
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Display options' })).not.toBeInTheDocument(),
   );
 }
 
@@ -109,14 +129,15 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     expect(screen.getByText('1 unfinalized team(s) currently have a route assigned.')).toBeInTheDocument();
     expect(screen.queryByText('Gamma Crew')).not.toBeInTheDocument();
 
-    // Toggle unfinalized teams on.
-    await userEvent.click(screen.getByLabelText('Show unfinalized teams'));
+    // Toggle unfinalized teams on from the Display popover.
+    await toggleDisplayOption('Show unfinalized teams');
     expect(await screen.findByText('Gamma Crew')).toBeInTheDocument();
 
     // Search filters by name.
     await userEvent.type(screen.getByLabelText('Search teams'), 'Beta');
-    expect(screen.queryByText('Alpha Dogs')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Alpha Dogs')).not.toBeInTheDocument());
     await userEvent.clear(screen.getByLabelText('Search teams'));
+    expect(await screen.findByText('Alpha Dogs')).toBeInTheDocument();
 
     // Move Beta Pack to unassigned via select, then drag Alpha Dogs onto North Loop.
     await userEvent.selectOptions(screen.getByLabelText('Assign route for Beta Pack'), '');
@@ -128,6 +149,7 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     fireEvent.dragStart(alphaCard);
     fireEvent.dragOver(screen.getByTestId('route-column-50'));
     fireEvent.drop(screen.getByTestId('route-column-50'));
+    fireEvent.dragEnd(alphaCard);
     await waitFor(() =>
       expect(within(screen.getByTestId('route-column-50')).getByText('Alpha Dogs')).toBeInTheDocument(),
     );
@@ -153,6 +175,9 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     // Unassign all (Cancel first, then confirm).
     await userEvent.click(screen.getByRole('button', { name: 'Unassign all' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Unassign all' }));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: 'Unassign all' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unassign all' }));
     await waitFor(() =>
@@ -333,6 +358,16 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
         route_id: 50,
         route_name: 'North Loop',
       }),
+      makeBoardTeam({
+        id: 4,
+        name: 'Delta Solo',
+        buddies: undefined,
+        named_by: undefined,
+        split_buddy_ids: undefined,
+        filter_values: undefined,
+        route_id: 50,
+        route_name: 'North Loop',
+      }),
     ];
 
     let autoCalled = false;
@@ -373,7 +408,10 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
 
     renderBoard();
 
-    expect(await screen.findByText('2 team(s) are split from a requested buddy.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '2 split buddies' })).toHaveAttribute(
+      'title',
+      '2 team(s) are split from a requested buddy.',
+    );
     expect(within(screen.getByTestId('route-column-51')).getByText('Custom')).toBeInTheDocument();
     expect(within(screen.getByTestId('route-column-52')).getByText('Route #52')).toBeInTheDocument();
     expect(screen.getAllByRole('option', { name: 'Route ART (Custom)' }).length).toBeGreaterThan(0);
@@ -386,18 +424,20 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Select cluster' })[0]);
     expect(await screen.findByText('Assign selected (2) to')).toBeInTheDocument();
 
-    // Rookies only & Split buddies only toggles.
-    await userEvent.click(screen.getByRole('button', { name: 'Rookies only' }));
+    // Show teams: Rookies only, then Split buddies.
+    await userEvent.selectOptions(screen.getByLabelText('Show teams'), 'rookies');
     expect(screen.queryByText('Beta Pack')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Rookies only' }));
+    await userEvent.selectOptions(screen.getByLabelText('Show teams'), '');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Split buddies only' }));
+    await userEvent.selectOptions(screen.getByLabelText('Show teams'), 'split');
     expect(screen.queryByText('Beta Pack')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Split buddies only' }));
+    expect(screen.queryByText('Delta Solo')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Show teams'), '');
 
     // Filter field select.
     await userEvent.selectOptions(screen.getByLabelText('cart_theme'), 'Pirates');
     expect(screen.queryByText('Alpha Dogs')).not.toBeInTheDocument();
+    expect(screen.queryByText('Delta Solo')).not.toBeInTheDocument();
     expect(screen.getByText('Beta Pack')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('cart_theme'), '');
 
@@ -505,13 +545,14 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     // Search by display_number and assigned_team_number.
     const search = screen.getByLabelText('Search teams');
     await userEvent.type(search, '11');
+    await waitFor(() => expect(screen.queryByText('Alpha Dogs')).not.toBeInTheDocument());
     expect(screen.getByText('Beta Pack')).toBeInTheDocument();
-    expect(screen.queryByText('Alpha Dogs')).not.toBeInTheDocument();
     await userEvent.clear(search);
     await userEvent.type(search, '55');
+    await waitFor(() => expect(screen.queryByText('Beta Pack')).not.toBeInTheDocument());
     expect(screen.getByText('Alpha Dogs')).toBeInTheDocument();
-    expect(screen.queryByText('Beta Pack')).not.toBeInTheDocument();
     await userEvent.clear(search);
+    expect(await screen.findByText('Beta Pack')).toBeInTheDocument();
 
     // Single assign: ApiError then network error.
     await userEvent.selectOptions(await screen.findByLabelText('Assign route for Alpha Dogs'), '50');
@@ -591,6 +632,7 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
         if (patchCalls === 3) {
           return HttpResponse.json({ error: 'Route edit rejected' }, { status: 422 });
         }
+        if (patchCalls === 4) return HttpResponse.error();
         const body = (await request.json()) as {
           route: { name?: string | null; notes?: string | null };
         };
@@ -626,9 +668,9 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     // Distance & Path toggles.
     expect(within(routeCard).queryByText('2.75 mi')).not.toBeInTheDocument();
     expect(within(routeCard).queryByText('CL')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Distance' }));
+    await toggleDisplayOption('Show route distance');
     expect(within(routeCard).getByText('2.75 mi')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Path' }));
+    await toggleDisplayOption('Show stop path');
     expect(within(routeCard).getByText('CL')).toHaveAttribute('title', 'Cobra Lounge');
     expect(within(routeCard).getByText('FSB')).toHaveAttribute('title', 'Five Star Bar');
     expect(within(routeCard).getByText('EB')).toHaveAttribute('title', 'Empty Bottle');
@@ -651,6 +693,8 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     await userEvent.click(within(routeCard).getByRole('button', { name: 'Curb alert' }));
     await userEvent.click(within(routeCard).getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Route edit rejected');
+    await userEvent.click(within(routeCard).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not update route.'));
     await userEvent.click(within(routeCard).getByRole('button', { name: 'Cancel' }));
 
     // Quick × unassign button on assigned team card.
@@ -740,5 +784,293 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     expect(await screen.findByText('Auto-filled 2 bib(s) starting at #101.')).toBeInTheDocument();
     expect(alphaBib).toHaveValue('101');
     expect(betaBib).toHaveValue('102');
+  });
+  it('auto-assigns from the drift banner in one click and toggles the split buddies pill', async () => {
+    const plan = makeRoutePlan({ id: 10, race_id: 1, name: 'Main Plan' });
+    let teams = [
+      makeBoardTeam({ id: 1, name: 'Alpha Dogs', route_id: null, split_buddy_ids: [2] }),
+      makeBoardTeam({ id: 2, name: 'Beta Pack', route_id: 50, route_name: 'North Loop', split_buddy_ids: [1] }),
+      makeBoardTeam({ id: 3, name: 'Gamma Crew', route_id: null, split_buddy_ids: [] }),
+    ];
+    let autoCalls = 0;
+    let releaseAuto!: () => void;
+
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', () =>
+        HttpResponse.json(
+          makeTeamAssignmentsResponse({
+            teams,
+            routes: [makeBoardRoute({ id: 50, name: 'North Loop', assigned_count: teams.filter((tm) => tm.route_id === 50).length })],
+            summary: {
+              total_teams: 3,
+              finalized_teams: 3,
+              unfinalized_teams: 0,
+              assigned_teams: teams.filter((tm) => tm.route_id !== null).length,
+              unassigned_finalized_teams: teams.filter((tm) => tm.route_id === null).length,
+              assigned_unfinalized_teams: 0,
+              rookie_teams: 0,
+              split_buddy_teams: teams.filter((tm) => (tm.split_buddy_ids?.length ?? 0) > 0).length,
+            },
+          }),
+        ),
+      ),
+      http.post('/api/v1/staff/cartographer/route_plans/10/team_assignments/auto_assign', async () => {
+        autoCalls += 1;
+        await new Promise<void>((resolve) => {
+          releaseAuto = resolve;
+        });
+        teams = teams.map((tm) => ({ ...tm, route_id: 50, route_name: 'North Loop', split_buddy_ids: [] }));
+        return HttpResponse.json({ assigned_count: 2, clusters_placed: 2, route_counts: { '50': 3 } });
+      }),
+    );
+
+    renderBoard();
+    const banner = await screen.findByTestId('drift-banner');
+    expect(banner).toHaveAttribute('role', 'status');
+    expect(within(banner).getByText('2 finalized team(s) are unassigned in this plan.')).toBeInTheDocument();
+
+    // Split buddies pill toggles the split filter on and off through the URL.
+    const pill = within(banner).getByRole('button', { name: '2 split buddies' });
+    expect(pill).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(pill);
+    expect(pill).toHaveAttribute('aria-pressed', 'true');
+    expect(currentUrl()).toContain('show=split');
+    expect(screen.queryByText('Gamma Crew')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Show teams')).toHaveValue('split');
+    expect(screen.getByRole('button', { name: 'Remove filter Split buddies' })).toBeInTheDocument();
+    await userEvent.click(pill);
+    expect(pill).toHaveAttribute('aria-pressed', 'false');
+    expect(currentUrl()).not.toContain('show=');
+    expect(screen.getByText('Gamma Crew')).toBeInTheDocument();
+
+    // One click in the banner auto-assigns the new teams, showing a pending state.
+    const bannerButton = within(banner).getByRole('button', { name: 'Auto-assign 2 new team(s)' });
+    await userEvent.click(bannerButton);
+    await waitFor(() => expect(bannerButton).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Auto-assign unassigned' })).toBeDisabled();
+    releaseAuto();
+    expect(await screen.findByText('Placed 2 team(s) across 2 cluster(s).')).toBeInTheDocument();
+    expect(autoCalls).toBe(1);
+    await waitFor(() => expect(screen.queryByTestId('drift-banner')).not.toBeInTheDocument());
+  });
+
+  it('auto-assigns only finalized teams from the drift banner even when unfinalized teams are shown', async () => {
+    const plan = makeRoutePlan({ id: 10, race_id: 1, name: 'Main Plan' });
+    const teams = [
+      makeBoardTeam({ id: 1, name: 'Alpha Dogs', route_id: null }),
+      makeBoardTeam({ id: 2, name: 'Beta Pack', route_id: 50, route_name: 'North Loop' }),
+    ];
+    const bodies: { include_unfinalized?: boolean }[] = [];
+
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', () =>
+        HttpResponse.json(
+          makeTeamAssignmentsResponse({
+            teams,
+            routes: [makeBoardRoute({ id: 50, name: 'North Loop', assigned_count: 1 })],
+            summary: {
+              total_teams: 2,
+              finalized_teams: 2,
+              unfinalized_teams: 0,
+              assigned_teams: 1,
+              unassigned_finalized_teams: 1,
+              assigned_unfinalized_teams: 0,
+              rookie_teams: 0,
+              split_buddy_teams: 0,
+            },
+          }),
+        ),
+      ),
+      http.post('/api/v1/staff/cartographer/route_plans/10/team_assignments/auto_assign', async ({ request }) => {
+        bodies.push((await request.json()) as { include_unfinalized?: boolean });
+        return HttpResponse.json({ assigned_count: 1, clusters_placed: 1, route_counts: { '50': 2 } });
+      }),
+    );
+
+    renderBoard();
+    await screen.findByTestId('drift-banner');
+    await toggleDisplayOption('Show unfinalized teams');
+    await userEvent.click(within(await screen.findByTestId('drift-banner')).getByRole('button', { name: 'Auto-assign 1 new team(s)' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].include_unfinalized).toBe(false);
+  });
+
+  it('syncs search, Show teams and race filters with the URL, with chips, Clear all and the mobile Filters sheet', async () => {
+    const plan = makeRoutePlan({ id: 10, race_id: 1, name: 'Main Plan' });
+    const teams = [
+      makeBoardTeam({ id: 1, name: 'Alpha Dogs', new_team: true, route_id: null, filter_values: { cart_theme: 'Space', division: 'Open' } }),
+      makeBoardTeam({ id: 2, name: 'Beta Pack', new_team: false, route_id: 50, route_name: 'North Loop', filter_values: { cart_theme: 'Pirates', division: 'Open' } }),
+      makeBoardTeam({ id: 3, name: 'Gamma Crew', new_team: true, route_id: 50, route_name: 'North Loop', filter_values: { cart_theme: 'Space', division: 'Elite' } }),
+    ];
+
+    server.use(
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', () =>
+        HttpResponse.json(
+          makeTeamAssignmentsResponse({
+            filter_fields: ['cart_theme', 'division'],
+            teams,
+            routes: [makeBoardRoute({ id: 50, name: 'North Loop', assigned_count: 2 })],
+          }),
+        ),
+      ),
+    );
+
+    // Filters arrive from the URL; an unknown filter key and a junk show value are ignored.
+    renderBoard('/staff/cartographer/plans/10/teams?show=rookies&f_cart_theme=Space&f_bogus=x');
+    expect(await screen.findByText('Alpha Dogs')).toBeInTheDocument();
+    expect(screen.getByText('Gamma Crew')).toBeInTheDocument();
+    expect(screen.queryByText('Beta Pack')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Show teams')).toHaveValue('rookies');
+    expect(screen.getByLabelText('cart_theme')).toHaveValue('Space');
+    expect(screen.getByText('2 teams shown')).toBeInTheDocument();
+    const chipList = screen.getByRole('list', { name: 'Active filters' });
+    expect(within(chipList).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+      'Rookies only×',
+      'cart_theme: Space×',
+    ]);
+
+    // A race filter select writes f_<field>; division narrows to one team.
+    await userEvent.selectOptions(screen.getByLabelText('division'), 'Elite');
+    expect(currentUrl()).toContain('f_division=Elite');
+    expect(screen.queryByText('Alpha Dogs')).not.toBeInTheDocument();
+    expect(screen.getByText('1 team shown')).toBeInTheDocument();
+
+    // Removing a chip drops just that key.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter division: Elite' }));
+    expect(currentUrl()).not.toContain('f_division');
+    expect(screen.getByText('Alpha Dogs')).toBeInTheDocument();
+
+    // Search writes q and shows a chip.
+    await userEvent.type(screen.getByLabelText('Search teams'), 'Gamma');
+    await waitFor(() => expect(currentUrl()).toContain('q=Gamma'));
+    expect(screen.queryByText('Alpha Dogs')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove filter Search: Gamma' })).toBeInTheDocument();
+
+    // Clear all empties the query and the search box.
+    await userEvent.click(within(chipList.parentElement!).getByRole('button', { name: 'Clear all' }));
+    expect(currentUrl()).toBe('/staff/cartographer/plans/10/teams');
+    expect(screen.getByLabelText('Search teams')).toHaveValue('');
+    expect(screen.getByText('Beta Pack')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Active filters' })).not.toBeInTheDocument();
+
+    // Unassigned only hides teams that have a route.
+    await userEvent.selectOptions(screen.getByLabelText('Show teams'), 'unassigned');
+    expect(screen.queryByText('Beta Pack')).not.toBeInTheDocument();
+    expect(screen.getByText('Alpha Dogs')).toBeInTheDocument();
+    expect(within(screen.getByTestId('route-column-50')).getByText(/Drop a team here/)).toBeInTheDocument();
+
+    // Below sm the selects live in the Filters sheet, which carries the live count.
+    await userEvent.click(screen.getByRole('button', { name: 'Filters (1)' }));
+    const sheet = screen.getByRole('dialog', { name: 'Filter teams' });
+    expect(within(sheet).getByText('1 team shown')).toBeInTheDocument();
+    await userEvent.selectOptions(within(sheet).getByLabelText('Show teams'), '');
+    await userEvent.selectOptions(within(sheet).getByLabelText('cart_theme'), 'Pirates');
+    expect(currentUrl()).toContain('f_cart_theme=Pirates');
+    expect(within(sheet).getByText('1 team shown')).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Clear all' }));
+    expect(currentUrl()).toBe('/staff/cartographer/plans/10/teams');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog', { name: 'Filter teams' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+    expect(screen.getByText('3 teams shown')).toBeInTheDocument();
+  });
+
+  it('links route headings to the route page and shows capacity badges by tone', async () => {
+    const plan = makeRoutePlan({ id: 10, race_id: 1, name: 'Main Plan' });
+    server.use(
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', () =>
+        HttpResponse.json(
+          makeTeamAssignmentsResponse({
+            teams: [],
+            routes: [
+              makeBoardRoute({ id: 50, name: 'Under Loop', assigned_count: 1, estimated_capacity: 3 }),
+              makeBoardRoute({ id: 51, name: 'Full Loop', assigned_count: 3, estimated_capacity: 3 }),
+              makeBoardRoute({ id: 52, name: 'Over Loop', assigned_count: 4, estimated_capacity: 3 }),
+              makeBoardRoute({ id: 53, name: 'Unknown Loop', assigned_count: 2, estimated_capacity: null }),
+              makeBoardRoute({ id: 54, name: 'Legacy Loop', assigned_count: 2, estimated_capacity: undefined }),
+            ],
+          }),
+        ),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/routes/52', () =>
+        HttpResponse.json({ error: 'not found' }, { status: 404 }),
+      ),
+    );
+
+    renderBoard();
+    const under = await screen.findByTestId('route-capacity-50');
+    expect(under).toHaveTextContent('1/3 cap');
+    expect(under).toHaveAttribute('title', '1 team(s) assigned; estimated capacity 3');
+    expect(under.className).toContain('bg-flag/50');
+    expect(screen.getByTestId('route-capacity-51')).toHaveTextContent('3/3 cap');
+    expect(screen.getByTestId('route-capacity-51').className).toContain('bg-amber-100');
+    expect(screen.getByTestId('route-capacity-52')).toHaveTextContent('4/3 cap');
+    expect(screen.getByTestId('route-capacity-52').className).toContain('bg-red-100');
+    expect(screen.queryByTestId('route-capacity-53')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('route-capacity-54')).not.toBeInTheDocument();
+
+    const overColumn = screen.getByTestId('route-column-52');
+    const link = within(within(overColumn).getByRole('heading', { name: 'Over Loop' })).getByRole('link', {
+      name: 'Over Loop',
+    });
+    expect(link).toHaveAttribute('href', '/staff/cartographer/plans/10/routes/52');
+    await userEvent.click(link);
+    expect(currentUrl()).toBe('/staff/cartographer/plans/10/routes/52');
+  });
+
+  it('preserves active URL filter values missing from current options so users can see and clear them', async () => {
+    const plan = makeRoutePlan({ id: 10, race_id: 1, name: 'Main Plan' });
+    server.use(
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', () =>
+        HttpResponse.json(
+          makeTeamAssignmentsResponse({
+            filter_fields: ['cart_theme'],
+            teams: [
+              makeBoardTeam({
+                id: 1,
+                name: 'Alpha Dogs',
+                filter_values: { cart_theme: 'Pirates' },
+              }),
+            ],
+            routes: [makeBoardRoute({ id: 50, name: 'North Loop', assigned_count: 0 })],
+          }),
+        ),
+      ),
+    );
+
+    renderBoard('/staff/cartographer/plans/10/teams?f_cart_theme=MissingValue');
+
+    const select = await screen.findByLabelText('cart_theme');
+    expect(select).toHaveValue('MissingValue');
+    expect(screen.getByText('0 teams shown')).toBeInTheDocument();
+    expect(screen.queryByText('Alpha Dogs')).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(select, '');
+    expect(currentUrl()).toBe('/staff/cartographer/plans/10/teams');
+    expect(select).toHaveValue('');
+    expect(screen.getByText('Alpha Dogs')).toBeInTheDocument();
+    expect(screen.getByText('1 team shown')).toBeInTheDocument();
   });
 });
