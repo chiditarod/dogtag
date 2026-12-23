@@ -167,7 +167,7 @@ GEM
       actionview (>= 7.0.0)
       activesupport (>= 7.0.0)
     json (2.21.2)
-    json-schema (6.1.0)
+    json-schema (6.2.1)
       addressable (~> 2.8)
       bigdecimal (>= 3.1, < 5)
     kgio (2.11.4)
@@ -247,7 +247,7 @@ GEM
     psych (5.3.1)
       date
       stringio
-    public_suffix (7.0.2)
+    public_suffix (7.1.0)
     raabro (1.4.0)
     racc (1.8.1)
     rack (2.2.26)
