@@ -296,12 +296,12 @@ export function TeamAssignmentsPage() {
     }
   };
 
-  const handleAutoAssign = async () => {
+  const handleAutoAssign = async (withUnfinalized: boolean = includeUnfinalized) => {
     setNotice(null);
     setAutoAssignWarnings([]);
     setActionError(null);
     try {
-      const result = await autoAssign.mutateAsync(includeUnfinalized);
+      const result = await autoAssign.mutateAsync(withUnfinalized);
       setNotice(
         t('staff.cartographer.teams.autoAssigned', {
           assigned: result.assigned_count,
@@ -537,7 +537,7 @@ export function TeamAssignmentsPage() {
                 variant="primary"
                 loading={autoAssign.isPending}
                 className="min-h-9 px-3 py-1 text-xs"
-                onClick={() => void handleAutoAssign()}
+                onClick={() => void handleAutoAssign(false)}
               >
                 {t('staff.cartographer.teams.autoAssignNew', {
                   count: summary.unassigned_finalized_teams,

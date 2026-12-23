@@ -859,6 +859,52 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     await waitFor(() => expect(screen.queryByTestId('drift-banner')).not.toBeInTheDocument());
   });
 
+  it('auto-assigns only finalized teams from the drift banner even when unfinalized teams are shown', async () => {
+    const plan = makeRoutePlan({ id: 10, race_id: 1, name: 'Main Plan' });
+    const teams = [
+      makeBoardTeam({ id: 1, name: 'Alpha Dogs', route_id: null }),
+      makeBoardTeam({ id: 2, name: 'Beta Pack', route_id: 50, route_name: 'North Loop' }),
+    ];
+    const bodies: { include_unfinalized?: boolean }[] = [];
+
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', () =>
+        HttpResponse.json(
+          makeTeamAssignmentsResponse({
+            teams,
+            routes: [makeBoardRoute({ id: 50, name: 'North Loop', assigned_count: 1 })],
+            summary: {
+              total_teams: 2,
+              finalized_teams: 2,
+              unfinalized_teams: 0,
+              assigned_teams: 1,
+              unassigned_finalized_teams: 1,
+              assigned_unfinalized_teams: 0,
+              rookie_teams: 0,
+              split_buddy_teams: 0,
+            },
+          }),
+        ),
+      ),
+      http.post('/api/v1/staff/cartographer/route_plans/10/team_assignments/auto_assign', async ({ request }) => {
+        bodies.push((await request.json()) as { include_unfinalized?: boolean });
+        return HttpResponse.json({ assigned_count: 1, clusters_placed: 1, route_counts: { '50': 2 } });
+      }),
+    );
+
+    renderBoard();
+    await screen.findByTestId('drift-banner');
+    await toggleDisplayOption('Show unfinalized teams');
+    await userEvent.click(within(await screen.findByTestId('drift-banner')).getByRole('button', { name: 'Auto-assign 1 new team(s)' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].include_unfinalized).toBe(false);
+  });
+
   it('syncs search, Show teams and race filters with the URL, with chips, Clear all and the mobile Filters sheet', async () => {
     const plan = makeRoutePlan({ id: 10, race_id: 1, name: 'Main Plan' });
     const teams = [
