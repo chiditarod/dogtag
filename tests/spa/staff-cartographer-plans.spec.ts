@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { seed, type Seed } from '../helpers/seed';
 
 /** SPA end-to-end: Cartographer route plans CRUD, operations, custom route, map proxy, and 320px fit. */
@@ -25,6 +25,16 @@ async function login(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('link', { name: 'My teams' })).toBeVisible();
 }
+
+async function expectLoaded(image: Locator) {
+  await image.scrollIntoViewIfNeeded();
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+}
+
+const STOP_IMAGES = /^(Area map|Street View) of /;
 
 test.describe('SPA staff cartographer route plans', () => {
   test.describe.configure({ mode: 'serial' });
@@ -114,6 +124,37 @@ test.describe('SPA staff cartographer route plans', () => {
       .poll(() => mapImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
 
+    // Stop visuals start collapsed: no stop image is requested until a stop is picked.
+    await expect(page.getByRole('heading', { name: 'Stop visuals' })).toBeVisible();
+    const startPill = page.getByRole('button', { name: /^S / });
+    const finishPill = page.getByRole('button', { name: /^F / });
+    await expect(startPill).toBeVisible();
+    await expect(finishPill).toBeVisible();
+    await expect(page.getByText('Select a stop above to preview its map and Street View.')).toBeVisible();
+    await expect(page.getByRole('img', { name: STOP_IMAGES })).toHaveCount(0);
+
+    await startPill.click();
+    await expect(startPill).toHaveAttribute('aria-pressed', 'true');
+    const startName = (await startPill.innerText()).replace(/^S\s+/, '').trim();
+    await expectLoaded(page.getByRole('img', { name: `Area map of ${startName}` }));
+    await expectLoaded(page.getByRole('img', { name: `Street View of ${startName}` }));
+    await expect(page.getByRole('link', { name: 'View location details' })).toHaveAttribute(
+      'href',
+      `/register/staff/cartographer/locations/${c.start_id}`,
+    );
+
+    await finishPill.click();
+    await expect(finishPill).toHaveAttribute('aria-pressed', 'true');
+    const finishName = (await finishPill.innerText()).replace(/^F\s+/, '').trim();
+    expect(finishName).not.toEqual(startName);
+    await expectLoaded(page.getByRole('img', { name: `Area map of ${finishName}` }));
+    await expectLoaded(page.getByRole('img', { name: `Street View of ${finishName}` }));
+    await expect(page.getByRole('img', { name: `Area map of ${startName}` })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'View location details' })).toHaveAttribute(
+      'href',
+      `/register/staff/cartographer/locations/${c.finish_id}`,
+    );
+
     await page.getByRole('button', { name: 'Edit name' }).click();
     const renamed = `Renamed E2E ${c.short_id}`;
     await page.getByLabel('Edit name').fill(renamed);
@@ -135,5 +176,16 @@ test.describe('SPA staff cartographer route plans', () => {
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(width).toBeLessThanOrEqual(320);
     }
+
+    // Route detail (created and renamed earlier in this serial suite), with a stop expanded.
+    await page.goto(`/register/staff/cartographer/plans/${c.plan_id}`);
+    await expect(page.getByRole('heading', { name: c.plan_name })).toBeVisible();
+    await page.getByRole('link', { name: `Renamed E2E ${c.short_id}` }).click();
+    await expect(page.getByRole('heading', { name: `Renamed E2E ${c.short_id}` })).toBeVisible();
+    await page.getByRole('button', { name: /^S / }).click();
+    await expectLoaded(page.getByRole('img', { name: /^Area map of / }));
+    await expectLoaded(page.getByRole('img', { name: /^Street View of / }));
+    const routeWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(routeWidth).toBeLessThanOrEqual(320);
   });
 });
