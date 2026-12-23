@@ -75,6 +75,29 @@ FactoryBot.define do
     fetched_at { Time.current }
   end
 
+  factory :cartographer_location_image, class: "Cartographer::LocationImage" do
+    association :location, factory: :cartographer_location
+    kind { "map" }
+    status { "available" }
+    content_type { "image/png" }
+    data { "\x89PNG\r\n\x1a\nsample-map-bytes".b }
+    fetched_at { Time.current }
+    digest { location.compute_image_digest(kind: kind) || Digest::SHA256.hexdigest("#{kind}-sample") }
+
+    trait :street_view do
+      kind { "street_view" }
+      content_type { "image/jpeg" }
+      data { "\xff\xd8\xffsample-street-view-bytes".b }
+    end
+
+    trait :unavailable do
+      status { "unavailable" }
+      content_type { nil }
+      data { nil }
+      byte_size { 0 }
+    end
+  end
+
   factory :cartographer_legs_route, class: "Cartographer::LegsRoute" do
     association :leg, factory: :cartographer_leg
     association :route, factory: :cartographer_route
