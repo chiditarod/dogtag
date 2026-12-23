@@ -308,6 +308,23 @@ describe('CartographerDashboard', () => {
       expect(await screen.findByRole('dialog', { name: 'Four stars to race day' })).toBeInTheDocument();
     });
 
+    it('forgets a replay request when the Dashboard is left before the tour ends', async () => {
+      mockData();
+      const router = renderShell('/staff/cartographer/help');
+      await screen.findByRole('heading', { name: 'Getting started with Cartographer' });
+
+      await userEvent.click(screen.getAllByRole('button', { name: 'Take the tour' })[0]);
+      expect(await screen.findByRole('dialog', { name: 'Four stars to race day' })).toBeInTheDocument();
+
+      // Browser Back while the tour is open unmounts the Dashboard without calling onTourClose.
+      await router.navigate('/staff/cartographer/help');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+      await router.navigate('/staff/cartographer');
+      expect(await screen.findByText('CHIditarod XXII')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
     it('replays from the Help page button', async () => {
       mockData();
       const router = renderShell('/staff/cartographer/help');

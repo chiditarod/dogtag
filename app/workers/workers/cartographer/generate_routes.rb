@@ -66,13 +66,16 @@ module Workers
 
       private
 
+      # Best effort: geocoding is optional here (LegGenerator falls back to the address, and a pool with
+      # cached legs needs no Google call), so a failure ticks the job on and never fails it.
       def geocode_pool(job, locations)
         return 0 if locations.empty?
 
         mock = ::Cartographer::GoogleApiClient.mock_map_enabled?
+        can_geocode = mock || ENV["GOOGLE_API_KEY"].present?
         geocoded = 0
         locations.each_with_index do |loc, index|
-          if geocode_location(loc, mock: mock)
+          if can_geocode && try_geocode(loc, mock: mock)
             geocoded += 1
             job.tick!(message: "Geocoded #{loc.name} (#{index + 1}/#{locations.size})")
           else
@@ -80,6 +83,14 @@ module Workers
           end
         end
         geocoded
+      end
+
+      def try_geocode(location, mock:)
+        geocode_location(location, mock: mock)
+      rescue StandardError => e
+        scrubbed = ::Cartographer::GoogleApiClient.scrub_secrets(e.message)
+        log("geocode_skipped", { location_id: location.id, error: scrubbed }, :warn)
+        false
       end
 
       # Same lookup as Workers::Cartographer::GeocodeLocations.

@@ -793,6 +793,40 @@ describe('Cartographer Routes workspace and Help page', () => {
     expect(screen.queryByText(/Showing \d+ of/)).not.toBeInTheDocument();
   });
 
+  it('selects and clears only the routes the current filter shows', async () => {
+    const plan = makeRoutePlan({ id: 10, start_id: 1, finish_id: 4 });
+    const routes = [
+      makeRouteSummary({ id: 50, name: 'Zulu', selected: false }),
+      makeRouteSummary({ id: 51, name: 'Yankee', selected: false }),
+      makeRouteSummary({ id: 52, name: 'Xray', custom: true, selected: false }),
+    ];
+    const posted: number[][] = [];
+    server.use(
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/routes', () =>
+        HttpResponse.json({ routes }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.post('/api/v1/staff/cartographer/route_plans/10/routes/bulk_select', async ({ request }) => {
+        const body = (await request.json()) as { ids: number[] };
+        posted.push(body.ids);
+        return HttpResponse.json({ selected_ids: body.ids });
+      }),
+    );
+
+    renderShell('/staff/cartographer/plans/10');
+    expect(await screen.findByText('Zulu')).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'custom');
+    expect(screen.queryByText('Zulu')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Select all routes'));
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toEqual([52]);
+  });
+
   it('prepares missing walking distances from inside Create custom route', async () => {
     const plan = makeRoutePlan({ id: 10, start_id: 1, finish_id: 4 });
     let legsReady = false;

@@ -24,7 +24,8 @@ module Api
             active_ids = ::Cartographer::RoutePlan.active.select(:id)
             {
               active_plan_selected_routes: ::Cartographer::Route.where(route_plan_id: active_ids, selected: true).count,
-              active_plan_assigned_teams: ::Cartographer::TeamAssignment.where(route_plan_id: active_ids).count,
+              active_plan_assigned_teams: ::Cartographer::TeamAssignment.joins(:team).merge(::Team.all_finalized)
+                                                                        .where(route_plan_id: active_ids).count,
               has_exports: ::Cartographer::Export.where(route_plan_id: active_ids)
                                                  .exists?(expires_at: Time.current..)
             }

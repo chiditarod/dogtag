@@ -26,6 +26,14 @@ export function CartographerShellRoute() {
   const navigate = useNavigate();
   const replayButtonRef = useRef<HTMLButtonElement>(null);
   const [tourReplayRequested, setTourReplayRequested] = useState(false);
+  const [seenPath, setSeenPath] = useState(location.pathname);
+
+  // A replay request belongs to the Dashboard visit it asked for: leaving the Dashboard (Back, a nav link)
+  // before the tour ended must not make the next visit start it again.
+  if (seenPath !== location.pathname) {
+    setSeenPath(location.pathname);
+    if (location.pathname.replace(/\/+$/, '') !== DASHBOARD) setTourReplayRequested(false);
+  }
 
   // The tour's stops are on the Dashboard, so a replay from elsewhere goes there first.
   function takeTour() {

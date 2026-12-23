@@ -113,8 +113,36 @@ describe Workers::Cartographer::GenerateRoutes do
       expect(Cartographer::GoogleApiClient).not_to have_received(:client)
     end
 
-    it "fails the job with a scrubbed message when Google errors" do
+    it "carries on when geocoding raises and every leg is cached" do
       allow(client).to receive(:geocode).and_raise(StandardError, "boom key=test-key")
+      pool.permutation(2).each do |a, b|
+        Cartographer::Leg.find_or_create_by!(start: a, finish: b) { |leg| leg.distance = 1609.34 }
+      end
+
+      described_class.new.perform("job_id" => job.id, "route_plan_id" => plan.id)
+
+      job.reload
+      expect(job.status).to eq("completed")
+      expect(job.metadata).to include("geocoded_count" => 0, "legs_created" => 0, "ranked_count" => 2)
+      expect(stop_b.reload.geocoded?).to be(false)
+      expect(plan.routes.complete.pluck(:rarity_score)).to all(be_present)
+    end
+
+    it "skips geocoding without failing when no API key is set and MOCK_MAP is off" do
+      ENV.delete("GOOGLE_API_KEY")
+      pool.permutation(2).each do |a, b|
+        Cartographer::Leg.find_or_create_by!(start: a, finish: b) { |leg| leg.distance = 1609.34 }
+      end
+
+      described_class.new.perform("job_id" => job.id, "route_plan_id" => plan.id)
+
+      expect(job.reload.status).to eq("completed")
+      expect(job.metadata).to include("geocoded_count" => 0)
+      expect(client).not_to have_received(:geocode)
+    end
+
+    it "fails the job with a scrubbed message when Google errors while measuring legs" do
+      allow(client).to receive(:distance_matrix).and_raise(StandardError, "boom key=test-key")
 
       described_class.new.perform("job_id" => job.id, "route_plan_id" => plan.id)
 

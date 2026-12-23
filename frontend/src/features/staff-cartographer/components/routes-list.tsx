@@ -114,8 +114,10 @@ export function RoutesList({
     total: routes.length,
   });
 
-  const allSelected = routes.length > 0 && routes.every((route) => selectedIds.has(route.id));
-  const exportPartial = selectedIds.size > 0 && !allSelected;
+  const allRoutesSelected = routes.length > 0 && routes.every((route) => selectedIds.has(route.id));
+  const allVisibleSelected =
+    visibleRoutes.length > 0 && visibleRoutes.every((route) => selectedIds.has(route.id));
+  const exportPartial = selectedIds.size > 0 && !allRoutesSelected;
   const allCsvHref = `/api/v1/staff/cartographer/route_plans/${planId}/routes/export_csv`;
 
   const handleExportSelectedCsv = async () => {
@@ -172,7 +174,12 @@ export function RoutesList({
   };
 
   const toggleAll = () => {
-    void syncSelection(allSelected ? [] : routes.map((route) => route.id));
+    // Only the rows the current search and Show filter display are toggled; hidden routes keep their state.
+    const visibleIds = new Set(visibleRoutes.map((route) => route.id));
+    const next = allVisibleSelected
+      ? [...selectedIds].filter((id) => !visibleIds.has(id))
+      : [...new Set([...selectedIds, ...visibleIds])];
+    void syncSelection(next);
   };
 
   const handlePatch = async (
@@ -312,7 +319,7 @@ export function RoutesList({
                   <div className="flex items-center gap-1">
                     <input
                       type="checkbox"
-                      checked={allSelected}
+                      checked={allVisibleSelected}
                       aria-label={t('staff.cartographer.routes.selectAll')}
                       onChange={toggleAll}
                       className="h-4 w-4 rounded border-flag"

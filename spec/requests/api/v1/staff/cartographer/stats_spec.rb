@@ -35,7 +35,14 @@ describe "GET /api/v1/staff/cartographer/stats", type: :request do
     picked = FactoryBot.create(:cartographer_route, route_plan: active, complete: true, selected: true)
     FactoryBot.create(:cartographer_route, route_plan: active, complete: true, selected: false)
     FactoryBot.create(:cartographer_route, route_plan: inactive, complete: true, selected: true)
-    FactoryBot.create_list(:cartographer_team_assignment, 2, route_plan: active, route: picked)
+    2.times do
+      team = FactoryBot.create(:team, race: active.race)
+      team.update_column(:finalized, true) # rubocop:disable Rails/SkipsModelValidations
+      FactoryBot.create(:cartographer_team_assignment, route_plan: active, route: picked, team: team)
+    end
+    # Unfinalized teams are not counted.
+    FactoryBot.create(:cartographer_team_assignment, route_plan: active, route: picked,
+                                                     team: FactoryBot.create(:team, race: active.race))
     FactoryBot.create(:cartographer_team_assignment, route_plan: inactive,
                                                      route: inactive.routes.first)
     FactoryBot.create(:cartographer_export, route_plan: inactive)

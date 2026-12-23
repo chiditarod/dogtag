@@ -50,7 +50,12 @@ describe "GET /api/v1/staff/cartographer/races", type: :request do
       picked = FactoryBot.create(:cartographer_route, route_plan: plan, complete: true, selected: true)
       FactoryBot.create(:cartographer_route, route_plan: plan, complete: true)
       FactoryBot.create(:cartographer_route, route_plan: plan, complete: false, selected: false)
-      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, route: picked)
+      finalized = FactoryBot.create(:team, race: race)
+      finalized.update_column(:finalized, true) # rubocop:disable Rails/SkipsModelValidations
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, route: picked, team: finalized)
+      # An unfinalized team's assignment is not counted against the finalized team count.
+      FactoryBot.create(:cartographer_team_assignment, route_plan: plan, route: picked,
+                                                       team: FactoryBot.create(:team, race: race))
       FactoryBot.create(:cartographer_export, route_plan: plan)
       [race, plan]
     end

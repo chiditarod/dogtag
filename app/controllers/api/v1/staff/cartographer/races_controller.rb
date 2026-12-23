@@ -25,7 +25,9 @@ module Api
             routes = ::Cartographer::Route.where(route_plan_id: plan_ids)
             @active_plan_complete_routes = routes.where(complete: true).group(:route_plan_id).count
             @active_plan_selected_routes = routes.where(selected: true).group(:route_plan_id).count
-            @active_plan_assigned_teams = ::Cartographer::TeamAssignment.where(route_plan_id: plan_ids)
+            # Only finalized teams count: the dashboard compares this with the finalized team count.
+            @active_plan_assigned_teams = ::Cartographer::TeamAssignment.joins(:team).merge(::Team.all_finalized)
+                                                                        .where(route_plan_id: plan_ids)
                                                                         .group(:route_plan_id).count
             @active_plan_export_ids = ::Cartographer::Export.where(route_plan_id: plan_ids)
                                                             .where(expires_at: Time.current..)

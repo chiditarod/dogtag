@@ -58,7 +58,12 @@ module Api
           end
 
           def destroy
+            was_generated = !@route.custom?
             @route.destroy!
+            # Rarity is relative to the remaining generated routes, so deleting one re-ranks them.
+            if was_generated && @route_plan.routes.complete.exists?(custom: false)
+              ::Cartographer::RouteRanker.call(@route_plan)
+            end
             head :no_content
           end
 
