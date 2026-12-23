@@ -113,6 +113,26 @@ export function useUpdateLocation(id: number) {
   });
 }
 
+export function useRefreshLocationImages(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<CartographerLocation>(`/staff/cartographer/locations/${id}/refresh_images`, {
+        method: 'POST',
+      }),
+    onSuccess: (updated) => {
+      qc.setQueryData(cartographerKeys.location(id), updated);
+      // The list only needs a refetch for itself; location(id) is already fresh, so keep it out.
+      qc.invalidateQueries({ queryKey: cartographerKeys.locations(), exact: true });
+      // Route details carry per-stop image URLs (versioned), so they are stale now.
+      qc.invalidateQueries({
+        queryKey: [...cartographerKeys.all, 'routePlan'],
+        predicate: (query) => query.queryKey.includes('routes'),
+      });
+    },
+  });
+}
+
 export function useDeleteLocation() {
   const qc = useQueryClient();
   return useMutation({
