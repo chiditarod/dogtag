@@ -142,14 +142,17 @@ export function useUpdateLocation(id: number) {
       }),
     onSuccess: (updated) => {
       qc.setQueryData(cartographerKeys.location(id), updated);
-      // location(id) is already fresh from setQueryData, so refetch only the list.
-      qc.invalidateQueries({ queryKey: cartographerKeys.locations(), exact: true });
-      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
-      // Route details carry per-stop image URLs and geocoded state, both stale after an edit.
+      // location(id) is already fresh from setQueryData; invalidate the list and other cached
+      // locations (whose leg_count may change when unused legs are deleted on address/coord edits).
       qc.invalidateQueries({
-        queryKey: [...cartographerKeys.all, 'routePlan'],
-        predicate: (query) => query.queryKey.includes('routes'),
+        queryKey: cartographerKeys.locations(),
+        predicate: (query) => query.queryKey[query.queryKey.length - 1] !== id,
       });
+      qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      // Editing a location's address, coordinates, or capacities affects routePlan details,
+      // route stop visuals/geocoded state, team board capacity estimates, and cached legs.
+      qc.invalidateQueries({ queryKey: [...cartographerKeys.all, 'routePlan'] });
+      qc.invalidateQueries({ queryKey: cartographerKeys.legs() });
     },
   });
 }

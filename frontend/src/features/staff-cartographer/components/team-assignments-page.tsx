@@ -623,19 +623,27 @@ export function TeamAssignmentsPage() {
                   { value: 'unassigned', label: t(SHOW_LABELS.unassigned) },
                 ]}
               />
-              {filterFields.map((field) => (
-                <FilterSelect
-                  key={field}
-                  id={`${idPrefix}-board-filter-${field}`}
-                  label={field}
-                  value={params.get(fieldKey(field)) ?? ''}
-                  onChange={(value) => setParams({ [fieldKey(field)]: value })}
-                  options={[
-                    { value: '', label: t('staff.cartographer.teams.allFilterValues') },
-                    ...filterOptions[field].map((val) => ({ value: val, label: val })),
-                  ]}
-                />
-              ))}
+              {filterFields.map((field) => {
+                const selectedValue = params.get(fieldKey(field)) ?? '';
+                const values = filterOptions[field];
+                const options =
+                  selectedValue && !values.includes(selectedValue)
+                    ? [...values, selectedValue]
+                    : values;
+                return (
+                  <FilterSelect
+                    key={field}
+                    id={`${idPrefix}-board-filter-${field}`}
+                    label={field}
+                    value={selectedValue}
+                    onChange={(value) => setParams({ [fieldKey(field)]: value })}
+                    options={[
+                      { value: '', label: t('staff.cartographer.teams.allFilterValues') },
+                      ...options.map((val) => ({ value: val, label: val })),
+                    ]}
+                  />
+                );
+              })}
             </>
           )}
         </CartographerListFilters>

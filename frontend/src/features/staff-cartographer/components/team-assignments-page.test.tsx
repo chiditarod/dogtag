@@ -1035,4 +1035,42 @@ describe('TeamAssignmentsPage and BibAssignmentModal', () => {
     await userEvent.click(link);
     expect(currentUrl()).toBe('/staff/cartographer/plans/10/routes/52');
   });
+
+  it('preserves active URL filter values missing from current options so users can see and clear them', async () => {
+    const plan = makeRoutePlan({ id: 10, race_id: 1, name: 'Main Plan' });
+    server.use(
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/exports', () =>
+        HttpResponse.json({ exports: [] }),
+      ),
+      http.get('/api/v1/staff/cartographer/route_plans/10/team_assignments', () =>
+        HttpResponse.json(
+          makeTeamAssignmentsResponse({
+            filter_fields: ['cart_theme'],
+            teams: [
+              makeBoardTeam({
+                id: 1,
+                name: 'Alpha Dogs',
+                filter_values: { cart_theme: 'Pirates' },
+              }),
+            ],
+            routes: [makeBoardRoute({ id: 50, name: 'North Loop', assigned_count: 0 })],
+          }),
+        ),
+      ),
+    );
+
+    renderBoard('/staff/cartographer/plans/10/teams?f_cart_theme=MissingValue');
+
+    const select = await screen.findByLabelText('cart_theme');
+    expect(select).toHaveValue('MissingValue');
+    expect(screen.getByText('0 teams shown')).toBeInTheDocument();
+    expect(screen.queryByText('Alpha Dogs')).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(select, '');
+    expect(currentUrl()).toBe('/staff/cartographer/plans/10/teams');
+    expect(select).toHaveValue('');
+    expect(screen.getByText('Alpha Dogs')).toBeInTheDocument();
+    expect(screen.getByText('1 team shown')).toBeInTheDocument();
+  });
 });
