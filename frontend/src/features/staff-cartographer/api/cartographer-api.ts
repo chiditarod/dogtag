@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { meQueryKey, type User } from '@/features/auth/api/use-me';
 import { staffRaceKey } from '@/features/staff-races/api/use-staff-races';
@@ -600,6 +600,8 @@ export function useTeamAssignments(planId: number, includeUnfinalized: boolean) 
         `/staff/cartographer/route_plans/${planId}/team_assignments?include_unfinalized=${includeUnfinalized}`,
       ),
     enabled: Number.isFinite(planId) && planId > 0,
+    // Toggling "Show unfinalized teams" changes the key: keep the board (and the open Display popover) mounted.
+    placeholderData: keepPreviousData,
   });
 }
 

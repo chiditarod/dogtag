@@ -92,4 +92,69 @@ test.describe('SPA staff cartographer access', () => {
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(320);
   });
+  // playwright.config.ts sets `dogtag:tour:off` for every test; the tour test needs it to start by itself.
+  test.describe('Cartographer guided tour', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test('opens once on the first Dashboard visit, stays closed after a reload and replays from the header and Help', async ({
+      page,
+    }) => {
+      const c = seeded.credentials;
+      const tour = (title: string) => page.getByRole('dialog', { name: title });
+      const stops = [
+        { title: 'Four stars to race day', count: '1 of 4' },
+        { title: 'Your next step', count: '2 of 4' },
+        { title: 'At a glance', count: '3 of 4' },
+        { title: 'Dogtag races', count: '4 of 4' },
+      ];
+
+      await test.step('The tour starts by itself on the first Dashboard visit and Next walks all four stops', async () => {
+        await login(page, c.cartographer_email, c.password);
+        await page.goto('/register/staff/cartographer');
+        await expect(page.getByRole('heading', { name: 'Cartographer', exact: true })).toBeVisible();
+
+        await expect(tour(stops[0].title)).toBeVisible();
+        await expect(tour(stops[0].title).getByText(stops[0].count)).toBeVisible();
+        for (const stop of stops.slice(1)) {
+          await page.getByRole('dialog').getByRole('button', { name: 'Next' }).click();
+          await expect(tour(stop.title)).toBeVisible();
+          await expect(tour(stop.title).getByText(stop.count)).toBeVisible();
+        }
+      });
+
+      await test.step('Done closes it, and it stays closed after a reload', async () => {
+        await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+
+        await page.reload();
+        await expect(page.getByRole('region', { name: 'Cartographer workflow' })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      });
+
+      await test.step('The header Take the tour replays it, and End tour closes it', async () => {
+        await page.getByRole('button', { name: 'Take the tour' }).click();
+        await expect(tour(stops[0].title)).toBeVisible();
+        await expect(tour(stops[0].title).getByText('1 of 4')).toBeVisible();
+
+        await page.getByRole('dialog').getByRole('button', { name: 'End tour' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      });
+
+      await test.step('Take the tour on the Help page goes back to the Dashboard and opens stop 1', async () => {
+        await page.getByRole('navigation', { name: 'Cartographer sections' }).getByRole('link', { name: 'Help' }).click();
+        await expect(page).toHaveURL(/\/register\/staff\/cartographer\/help$/);
+        await expect(page.getByRole('heading', { name: 'Getting started with Cartographer' })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+
+        // The header's button comes first in the page; the Help card's is the last.
+        await page.getByRole('button', { name: 'Take the tour' }).last().click();
+        await expect(page).toHaveURL(/\/register\/staff\/cartographer$/);
+        await expect(tour(stops[0].title)).toBeVisible();
+        await expect(tour(stops[0].title).getByText('1 of 4')).toBeVisible();
+
+        await page.getByRole('dialog').getByRole('button', { name: 'End tour' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      });
+    });
+  });
 });
