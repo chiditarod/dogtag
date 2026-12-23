@@ -37,6 +37,9 @@ export interface CartographerLocation {
   ideal_capacity: number;
   full_address: string;
   geocoded: boolean;
+  images_version?: number | null;
+  map_image_url?: string | null;
+  street_view_image_url?: string | null;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -163,6 +166,9 @@ export interface CartographerRouteLegDistance {
 export interface CartographerRouteLegEndpoint extends CartographerLocationRef {
   lat: number | null;
   lng: number | null;
+  geocoded?: boolean;
+  map_image_url?: string | null;
+  street_view_image_url?: string | null;
 }
 
 export interface CartographerRouteLeg {

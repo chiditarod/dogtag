@@ -19,6 +19,7 @@ import {
 import { InlineTextEditor } from './inline-text-editor';
 import { JobProgress } from './job-progress';
 import { LegDistanceStrip } from './leg-distance-strip';
+import { LocationVisuals } from './location-visuals';
 import { RouteMap } from './route-map';
 
 export function RouteDetailPage() {
@@ -37,6 +38,7 @@ export function RouteDetailPage() {
   const [pdfJobId, setPdfJobId] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [selectedStopIndex, setSelectedStopIndex] = useState<number | null>(null);
   const pdfJobQuery = useCartographerJob(pdfJobId);
   const pdfJob = pdfJobQuery.data;
   const pdfExportId =
@@ -60,6 +62,18 @@ export function RouteDetailPage() {
   const route = routeQuery.data;
   const displayName =
     route.name || t('staff.cartographer.routes.fallbackName', { id: route.id });
+
+  const stops =
+    route.legs.length > 0 ? [route.legs[0].start, ...route.legs.map((leg) => leg.finish)] : [];
+  const activeStopIndex =
+    selectedStopIndex !== null && selectedStopIndex < stops.length ? selectedStopIndex : null;
+  const selectedStop = activeStopIndex !== null ? stops[activeStopIndex] : null;
+  const stopTag = (index: number) =>
+    index === 0
+      ? t('staff.cartographer.routes.stopPreview.startTag')
+      : index === stops.length - 1
+        ? t('staff.cartographer.routes.stopPreview.finishTag')
+        : t('staff.cartographer.routes.stopPreview.checkpointTag', { num: index });
 
   const handlePatch = async (patch: { name?: string | null; notes?: string | null }) => {
     setActionError(null);
@@ -241,6 +255,70 @@ export function RouteDetailPage() {
       </Card>
 
       <RouteMap mapImageUrl={route.map_image_url} routeName={displayName} />
+
+      {stops.length > 0 && (
+        <div className="space-y-4">
+          <Card className="space-y-4">
+            <h3 className="font-display text-lg font-semibold text-navy">
+              {t('staff.cartographer.routes.stopPreview.heading')}
+            </h3>
+            <ol className="flex min-w-0 flex-wrap items-center gap-2">
+              {stops.map((stop, index) => {
+                const isSelected = activeStopIndex === index;
+                return (
+                  <li key={`${stop.id}-${index}`} className="flex min-w-0 items-center gap-2">
+                    {index > 0 && (
+                      <span aria-hidden="true" className="text-navy/40">
+                        →
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        setSelectedStopIndex((prev) => (prev === index ? null : index))
+                      }
+                      className={`flex min-h-11 min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-link ${
+                        isSelected
+                          ? 'border-navy bg-navy text-page'
+                          : 'border-flag bg-card text-navy hover:bg-page'
+                      }`}
+                    >
+                      <span className="shrink-0 text-xs font-bold">{stopTag(index)}</span>
+                      <span className="min-w-0 break-words font-medium">{stop.name}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            {!selectedStop && (
+              <p className="text-sm text-navy/70">
+                {t('staff.cartographer.routes.stopPreview.prompt')}
+              </p>
+            )}
+          </Card>
+          {selectedStop && activeStopIndex !== null && (
+            <LocationVisuals
+              key={`${selectedStop.id}-${activeStopIndex}`}
+              locationName={selectedStop.name}
+              geocoded={Boolean(
+                selectedStop.geocoded ?? (selectedStop.lat !== null && selectedStop.lng !== null),
+              )}
+              mapImageUrl={selectedStop.map_image_url}
+              streetViewImageUrl={selectedStop.street_view_image_url}
+              heading={`${stopTag(activeStopIndex)}: ${selectedStop.name}`}
+              headerAction={
+                <Link
+                  to={`/staff/cartographer/locations/${selectedStop.id}`}
+                  className="text-sm font-semibold text-link hover:underline"
+                >
+                  {t('staff.cartographer.routes.stopPreview.viewVenue')}
+                </Link>
+              }
+            />
+          )}
+        </div>
+      )}
 
       {confirmDelete && (
         <DialogSheet

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_21_190000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_23_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -68,6 +68,23 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_190000) do
     t.integer "position", null: false
     t.index ["leg_id"], name: "index_cartographer_legs_routes_on_leg_id"
     t.index ["route_id", "position"], name: "index_cartographer_legs_routes_on_route_id_and_position", unique: true
+  end
+
+  create_table "cartographer_location_images", force: :cascade do |t|
+    t.bigint "location_id", null: false
+    t.text "kind", null: false
+    t.text "status", default: "available", null: false
+    t.text "digest", null: false
+    t.text "content_type"
+    t.integer "byte_size", default: 0, null: false
+    t.binary "data"
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["fetched_at", "id"], name: "index_cartographer_location_images_on_fetched_at_and_id"
+    t.index ["location_id", "kind"], name: "index_cartographer_location_images_on_location_id_and_kind", unique: true
+    t.check_constraint "kind = ANY (ARRAY['map'::text, 'street_view'::text])", name: "check_cartographer_location_images_kind"
+    t.check_constraint "status = ANY (ARRAY['available'::text, 'unavailable'::text])", name: "check_cartographer_location_images_status"
   end
 
   create_table "cartographer_locations", force: :cascade do |t|
@@ -404,6 +421,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_190000) do
   add_foreign_key "cartographer_legs", "cartographer_locations", column: "start_id", on_delete: :restrict
   add_foreign_key "cartographer_legs_routes", "cartographer_legs", column: "leg_id", on_delete: :restrict
   add_foreign_key "cartographer_legs_routes", "cartographer_routes", column: "route_id", on_delete: :cascade
+  add_foreign_key "cartographer_location_images", "cartographer_locations", column: "location_id", on_delete: :cascade
   add_foreign_key "cartographer_locations_route_plans", "cartographer_locations", column: "location_id", on_delete: :restrict
   add_foreign_key "cartographer_locations_route_plans", "cartographer_route_plans", column: "route_plan_id", on_delete: :cascade
   add_foreign_key "cartographer_race_logos", "races", on_delete: :cascade

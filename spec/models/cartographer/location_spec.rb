@@ -100,4 +100,33 @@ describe Cartographer::Location, type: :model do
       expect(loc.lat_lng).to be_nil
     end
   end
+
+  describe "#compute_image_digest" do
+    it "is nil when the location is not geocoded" do
+      loc = FactoryBot.build(:cartographer_location, lat: nil, lng: nil)
+
+      expect(loc.compute_image_digest(kind: "map")).to be_nil
+    end
+
+    it "is a deterministic SHA-256 of the kind and coordinates at six decimals, distinct per kind" do
+      loc = FactoryBot.build(:cartographer_location, lat: 41.896, lng: -87.6775)
+      same_rounded = FactoryBot.build(:cartographer_location, lat: 41.8960000001, lng: -87.6775)
+
+      expect(loc.compute_image_digest(kind: "map"))
+        .to eq(Digest::SHA256.hexdigest("map:v1:41.896000:-87.677500"))
+      expect(loc.compute_image_digest(kind: "street_view"))
+        .to eq(Digest::SHA256.hexdigest("street_view:v1:41.896000:-87.677500"))
+      expect(loc.compute_image_digest(kind: "map")).not_to eq(loc.compute_image_digest(kind: "street_view"))
+      expect(same_rounded.compute_image_digest(kind: "map")).to eq(loc.compute_image_digest(kind: "map"))
+    end
+
+    it "changes when the coordinates change" do
+      loc = FactoryBot.build(:cartographer_location, lat: 41.896, lng: -87.6775)
+      before = loc.compute_image_digest(kind: "map")
+
+      loc.lat = 41.897
+
+      expect(loc.compute_image_digest(kind: "map")).not_to eq(before)
+    end
+  end
 end

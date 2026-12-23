@@ -58,6 +58,14 @@ else
   end
 
   if @include_details
+    # Computed from the preloaded start/finish columns only: no per-stop queries.
+    stop_image_url = lambda do |stop, kind|
+      next nil unless stop.lat.present? && stop.lng.present?
+
+      version = stop.updated_at&.to_i
+      "/api/v1/staff/cartographer/locations/#{stop.id}/#{kind}#{"?v=#{version}" if version}"
+    end
+
     json.legs ordered_legs do |leg|
       json.id leg.id
       json.start do
@@ -65,12 +73,18 @@ else
         json.name leg.start.name
         json.lat leg.start.lat
         json.lng leg.start.lng
+        json.geocoded leg.start.lat.present? && leg.start.lng.present?
+        json.map_image_url stop_image_url.call(leg.start, "map_image")
+        json.street_view_image_url stop_image_url.call(leg.start, "street_view_image")
       end
       json.finish do
         json.id leg.finish.id
         json.name leg.finish.name
         json.lat leg.finish.lat
         json.lng leg.finish.lng
+        json.geocoded leg.finish.lat.present? && leg.finish.lng.present?
+        json.map_image_url stop_image_url.call(leg.finish, "map_image")
+        json.street_view_image_url stop_image_url.call(leg.finish, "street_view_image")
       end
       json.distance leg.distance
       json.distance_display Cartographer::Distances.m_to_s(leg.distance, unit)

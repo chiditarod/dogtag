@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "digest"
+
 module Cartographer
   class Location < ApplicationRecord
     has_many :starting_legs, class_name: "Cartographer::Leg", foreign_key: :start_id,
@@ -13,6 +15,8 @@ module Cartographer
     has_many :locations_route_plans, class_name: "Cartographer::LocationsRoutePlan",
                                      inverse_of: :location, dependent: :restrict_with_error
     has_many :route_plans, through: :locations_route_plans
+    has_many :location_images, class_name: "Cartographer::LocationImage",
+                               inverse_of: :location, dependent: :destroy
 
     validates :name, presence: true, uniqueness: true
     validates :max_capacity, :ideal_capacity, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
@@ -36,6 +40,12 @@ module Cartographer
       return nil unless geocoded?
 
       "#{lat},#{lng}"
+    end
+
+    def compute_image_digest(kind:)
+      return nil unless geocoded?
+
+      Digest::SHA256.hexdigest("#{kind}:v1:#{format("%.6f", lat)}:#{format("%.6f", lng)}")
     end
 
     private

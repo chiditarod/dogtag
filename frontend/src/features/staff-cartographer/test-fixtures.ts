@@ -43,6 +43,8 @@ export function makeRace(overrides: Partial<CartographerRace> = {}): Cartographe
 }
 
 export function makeLocation(overrides: Partial<CartographerLocation> = {}): CartographerLocation {
+  const id = overrides.id ?? 1;
+  const geocoded = overrides.geocoded ?? true;
   return {
     id: 1,
     name: 'Cobra Lounge',
@@ -57,6 +59,13 @@ export function makeLocation(overrides: Partial<CartographerLocation> = {}): Car
     ideal_capacity: 250,
     full_address: '235 N Ashland Ave Chicago IL 60607',
     geocoded: true,
+    images_version: 1766102400,
+    map_image_url: geocoded
+      ? `/api/v1/staff/cartographer/locations/${id}/map_image?v=1766102400`
+      : null,
+    street_view_image_url: geocoded
+      ? `/api/v1/staff/cartographer/locations/${id}/street_view_image?v=1766102400`
+      : null,
     created_at: '2026-12-19T00:00:00Z',
     updated_at: '2026-12-19T00:00:00Z',
     ...overrides,
@@ -171,6 +180,18 @@ export function makeRouteSummary(
   };
 }
 
+function legEndpoint(id: number, name: string, lat: number, lng: number) {
+  return {
+    id,
+    name,
+    lat,
+    lng,
+    geocoded: true,
+    map_image_url: `/api/v1/staff/cartographer/locations/${id}/map_image?v=1766102400`,
+    street_view_image_url: `/api/v1/staff/cartographer/locations/${id}/street_view_image?v=1766102400`,
+  };
+}
+
 export function makeRouteDetail(
   overrides: Partial<CartographerRouteDetail> = {},
 ): CartographerRouteDetail {
@@ -179,22 +200,22 @@ export function makeRouteDetail(
     legs: [
       {
         id: 1,
-        start: { id: 1, name: 'Cobra Lounge', lat: 41.88, lng: -87.66 },
-        finish: { id: 2, name: 'Five Star Bar', lat: 41.89, lng: -87.66 },
+        start: legEndpoint(1, 'Cobra Lounge', 41.88, -87.66),
+        finish: legEndpoint(2, 'Five Star Bar', 41.89, -87.66),
         distance: 1609,
         distance_display: '1.00 mi',
       },
       {
         id: 2,
-        start: { id: 2, name: 'Five Star Bar', lat: 41.89, lng: -87.66 },
-        finish: { id: 3, name: 'Phyllis Musical Inn', lat: 41.9, lng: -87.67 },
+        start: legEndpoint(2, 'Five Star Bar', 41.89, -87.66),
+        finish: legEndpoint(3, 'Phyllis Musical Inn', 41.9, -87.67),
         distance: 1770,
         distance_display: '1.10 mi',
       },
       {
         id: 3,
-        start: { id: 3, name: 'Phyllis Musical Inn', lat: 41.9, lng: -87.67 },
-        finish: { id: 4, name: 'Empty Bottle', lat: 41.9, lng: -87.68 },
+        start: legEndpoint(3, 'Phyllis Musical Inn', 41.9, -87.67),
+        finish: legEndpoint(4, 'Empty Bottle', 41.9, -87.68),
         distance: 1609,
         distance_display: '1.00 mi',
       },

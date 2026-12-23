@@ -101,7 +101,13 @@ Rails.application.routes.draw do
             post "bibs/auto_fill", to: "team_bibs#auto_fill"
             delete "bibs", to: "team_bibs#destroy_all"
           end
-          resources :locations, only: [:index, :show, :create, :update, :destroy]
+          resources :locations, only: [:index, :show, :create, :update, :destroy] do
+            member do
+              get :map_image
+              get :street_view_image
+              post :refresh_images
+            end
+          end
           resources :legs, only: [:index, :destroy]
           resources :jobs, only: [:index, :show]
           get "exports/:id/download", to: "exports#download", constraints: { id: /\d+/ }

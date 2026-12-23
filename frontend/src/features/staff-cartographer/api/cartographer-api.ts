@@ -107,8 +107,34 @@ export function useUpdateLocation(id: number) {
       }),
     onSuccess: (updated) => {
       qc.setQueryData(cartographerKeys.location(id), updated);
-      qc.invalidateQueries({ queryKey: cartographerKeys.locations() });
+      // location(id) is already fresh from setQueryData, so refetch only the list.
+      qc.invalidateQueries({ queryKey: cartographerKeys.locations(), exact: true });
       qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      // Route details carry per-stop image URLs and geocoded state, both stale after an edit.
+      qc.invalidateQueries({
+        queryKey: [...cartographerKeys.all, 'routePlan'],
+        predicate: (query) => query.queryKey.includes('routes'),
+      });
+    },
+  });
+}
+
+export function useRefreshLocationImages(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<CartographerLocation>(`/staff/cartographer/locations/${id}/refresh_images`, {
+        method: 'POST',
+      }),
+    onSuccess: (updated) => {
+      qc.setQueryData(cartographerKeys.location(id), updated);
+      // The list only needs a refetch for itself; location(id) is already fresh, so keep it out.
+      qc.invalidateQueries({ queryKey: cartographerKeys.locations(), exact: true });
+      // Route details carry per-stop image URLs (versioned), so they are stale now.
+      qc.invalidateQueries({
+        queryKey: [...cartographerKeys.all, 'routePlan'],
+        predicate: (query) => query.queryKey.includes('routes'),
+      });
     },
   });
 }

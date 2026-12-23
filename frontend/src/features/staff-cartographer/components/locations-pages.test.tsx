@@ -130,6 +130,83 @@ describe('Cartographer Locations pages and shell', () => {
     );
   });
 
+  it('shows area map and Street View previews on location detail and refreshes them', async () => {
+    let loc = makeLocation({ id: 7, name: 'Cobra Lounge' });
+    let refreshCalls = 0;
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/locations/7', () => HttpResponse.json(loc)),
+      http.post('/api/v1/staff/cartographer/locations/7/refresh_images', () => {
+        refreshCalls += 1;
+        loc = {
+          ...loc,
+          images_version: 1766200000,
+          map_image_url: '/api/v1/staff/cartographer/locations/7/map_image?v=1766200000',
+          street_view_image_url:
+            '/api/v1/staff/cartographer/locations/7/street_view_image?v=1766200000',
+        };
+        return HttpResponse.json(loc);
+      }),
+    );
+
+    renderShell('/staff/cartographer/locations/7');
+
+    const map = await screen.findByAltText('Area map of Cobra Lounge');
+    const streetView = screen.getByAltText('Street View of Cobra Lounge');
+    expect(map).toHaveAttribute(
+      'src',
+      '/api/v1/staff/cartographer/locations/7/map_image?v=1766102400',
+    );
+    expect(streetView).toHaveAttribute(
+      'src',
+      '/api/v1/staff/cartographer/locations/7/street_view_image?v=1766102400',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh previews' }));
+    await waitFor(() =>
+      expect(screen.getByAltText('Area map of Cobra Lounge')).toHaveAttribute(
+        'src',
+        '/api/v1/staff/cartographer/locations/7/map_image?v=1766200000',
+      ),
+    );
+    expect(screen.getByAltText('Street View of Cobra Lounge')).toHaveAttribute(
+      'src',
+      '/api/v1/staff/cartographer/locations/7/street_view_image?v=1766200000',
+    );
+    expect(refreshCalls).toBe(1);
+  });
+
+  it('shows the server message when refreshing previews fails', async () => {
+    const loc = makeLocation({ id: 8, name: 'Five Star Bar' });
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/locations/8', () => HttpResponse.json(loc)),
+      http.post('/api/v1/staff/cartographer/locations/8/refresh_images', () =>
+        HttpResponse.json({ error: 'Google quota exceeded' }, { status: 502 }),
+      ),
+    );
+
+    renderShell('/staff/cartographer/locations/8');
+    await userEvent.click(await screen.findByRole('button', { name: 'Refresh previews' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Google quota exceeded');
+    expect(screen.getByAltText('Area map of Five Star Bar')).toBeInTheDocument();
+  });
+
+  it('shows the not geocoded state without a Refresh button or images', async () => {
+    const loc = makeLocation({ id: 9, name: 'Unmapped Bar', lat: null, lng: null, geocoded: false });
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/locations/9', () => HttpResponse.json(loc)),
+    );
+
+    renderShell('/staff/cartographer/locations/9');
+    expect(
+      await screen.findByText(/Add coordinates or geocode this location/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh previews' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
   it('renders NotFound for unknown cartographer subroutes', () => {
     renderShell('/staff/cartographer/unknown-subroute');
     expect(screen.getByRole('heading', { name: /not found/i })).toBeInTheDocument();
