@@ -8,7 +8,8 @@ import { DialogSheet } from '@/components/ui/dialog-sheet';
 import { QueryError, QueryLoading } from '@/components/ui/query-state';
 import { ApiError } from '@/lib/api-client';
 import { t } from '@/locales/en';
-import { useDeleteLocation, useLocation } from '../api/cartographer-api';
+import { useDeleteLocation, useLocation, useRefreshLocationImages } from '../api/cartographer-api';
+import { LocationVisuals } from './location-visuals';
 
 export function LocationDetailPage() {
   const { locationId } = useParams();
@@ -16,6 +17,8 @@ export function LocationDetailPage() {
   const navigate = useNavigate();
   const locationQuery = useLocation(id);
   const deleteLocation = useDeleteLocation();
+  const refreshImages = useRefreshLocationImages(id);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const dialogTitleId = useId();
@@ -42,6 +45,19 @@ export function LocationDetailPage() {
       } else {
         setDeleteError(t('staff.cartographer.locations.deleteError'));
       }
+    }
+  };
+
+  const handleRefresh = async () => {
+    setRefreshError(null);
+    try {
+      await refreshImages.mutateAsync();
+    } catch (error) {
+      setRefreshError(
+        error instanceof ApiError
+          ? error.message
+          : t('staff.cartographer.locations.visuals.refreshError'),
+      );
     }
   };
 
@@ -78,6 +94,17 @@ export function LocationDetailPage() {
           {deleteError}
         </div>
       )}
+
+      <LocationVisuals
+        locationName={location.name}
+        geocoded={location.geocoded}
+        mapImageUrl={location.map_image_url}
+        streetViewImageUrl={location.street_view_image_url}
+        allowRefresh
+        isRefreshing={refreshImages.isPending}
+        refreshError={refreshError}
+        onRefresh={() => void handleRefresh()}
+      />
 
       <Card>
         <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
