@@ -154,6 +154,22 @@ describe Cartographer::LocationImageFetcher do
     end
   end
 
+  describe "concurrent insert between lookup and validation" do
+    it "updates the winning row instead of failing on the uniqueness validation" do
+      stub_map
+      # The lookup saw no row; the winner commits before update!'s uniqueness validation runs.
+      FactoryBot.create(:cartographer_location_image, location: location, kind: "map", digest: "stale-digest")
+      allow(Cartographer::LocationImage).to receive(:find_or_initialize_by)
+        .and_return(Cartographer::LocationImage.new(location_id: location.id, kind: "map"))
+
+      result = described_class.call(location, kind: :map)
+
+      expect(result).to have_attributes(status: :available, cached: false)
+      expect(stored("map").digest).to eq(location.compute_image_digest(kind: "map"))
+      expect(Cartographer::LocationImage.where(location_id: location.id, kind: "map").count).to eq(1)
+    end
+  end
+
   describe "street_view" do
     it "checks metadata, fetches the image by pano id and serves the cached image" do
       metadata = stub_metadata({ status: "OK", pano_id: "pano/abc+1" })

@@ -169,7 +169,20 @@ module Cartographer
         image.update!(attributes)
       end
     rescue ActiveRecord::RecordNotUnique
+      update_winning_row(location, kind_str, attributes)
+    rescue ActiveRecord::RecordInvalid => e
+      # A concurrent insert can land after find_or_initialize_by but before the uniqueness validation runs.
+      raise unless kind_taken_only?(e.record)
+
+      update_winning_row(location, kind_str, attributes)
+    end
+
+    def update_winning_row(location, kind_str, attributes)
       Cartographer::LocationImage.find_by!(location_id: location.id, kind: kind_str).update!(attributes)
+    end
+
+    def kind_taken_only?(record)
+      record.errors.size == 1 && record.errors.of_kind?(:kind, :taken)
     end
   end
 end

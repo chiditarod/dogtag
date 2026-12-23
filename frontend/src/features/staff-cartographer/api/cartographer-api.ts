@@ -107,8 +107,14 @@ export function useUpdateLocation(id: number) {
       }),
     onSuccess: (updated) => {
       qc.setQueryData(cartographerKeys.location(id), updated);
-      qc.invalidateQueries({ queryKey: cartographerKeys.locations() });
+      // location(id) is already fresh from setQueryData, so refetch only the list.
+      qc.invalidateQueries({ queryKey: cartographerKeys.locations(), exact: true });
       qc.invalidateQueries({ queryKey: cartographerKeys.stats() });
+      // Route details carry per-stop image URLs and geocoded state, both stale after an edit.
+      qc.invalidateQueries({
+        queryKey: [...cartographerKeys.all, 'routePlan'],
+        predicate: (query) => query.queryKey.includes('routes'),
+      });
     },
   });
 }
