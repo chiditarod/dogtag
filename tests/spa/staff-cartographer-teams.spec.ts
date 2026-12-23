@@ -63,9 +63,20 @@ test.describe('SPA staff cartographer team assignments', () => {
     await expect(page.getByTestId(`route-column-${c.route_b_id}`).getByText(c.team_b_name, { exact: true })).toBeVisible();
     await expect(page.getByText('Split buddy', { exact: true }).first()).toBeVisible();
 
-    await page.getByRole('button', { name: 'Split buddies only' }).click();
+    // The drift banner's split buddies pill filters the board to split teams (and back).
+    const splitPill = page.getByRole('button', { name: /\d+ split buddies/ });
+    await splitPill.click();
+    await expect(splitPill).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveURL(/show=split/);
     await expect(page.getByText(c.team_c_name)).not.toBeVisible();
-    await page.getByRole('button', { name: 'Split buddies only' }).click();
+    await splitPill.click();
+    await expect(page.getByText(c.team_c_name, { exact: true }).first()).toBeVisible();
+
+    // The Show teams select does the same through the URL.
+    await page.getByLabel('Show teams').selectOption('split');
+    await expect(page.getByText(c.team_c_name)).not.toBeVisible();
+    await page.getByRole('button', { name: 'Remove filter Split buddies' }).click();
+    await expect(page.getByText(c.team_c_name, { exact: true }).first()).toBeVisible();
 
     // Unassign Beta, move Alpha to South Loop, then back to North Loop.
     await page.getByLabel(`Assign route for ${c.team_b_name}`).selectOption('');
@@ -98,8 +109,12 @@ test.describe('SPA staff cartographer team assignments', () => {
     await expect(page.getByText('Bib 42')).toBeVisible();
 
     // Toggle Distance & Path, edit route name & notes inline, quick-unassign, and test bib auto-fill preview.
-    await page.getByRole('button', { name: 'Distance' }).click();
-    await page.getByRole('button', { name: 'Path' }).click();
+    await page.getByRole('button', { name: 'Display' }).click();
+    const displayPanel = page.getByRole('dialog', { name: 'Display options' });
+    await displayPanel.getByLabel('Show route distance').check();
+    await displayPanel.getByLabel('Show stop path').check();
+    await page.keyboard.press('Escape');
+    await expect(displayPanel).toBeHidden();
     const routeCol = page.locator(`[data-testid^="route-column-"]`).first();
     await expect(routeCol.getByText(/\bmi\b|\bkm\b/)).toBeVisible();
     await routeCol.getByRole('button', { name: 'Add notes' }).click();
@@ -153,5 +168,16 @@ test.describe('SPA staff cartographer team assignments', () => {
     await expect(page.getByRole('heading', { name: 'Team assignments' })).toBeVisible();
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(320);
+
+    // Below sm the Show teams select sits in the Filters sheet.
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter teams' });
+    await sheet.getByLabel('Show teams').selectOption('unassigned');
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('button', { name: 'Filters (1)' })).toBeVisible();
+    await page.getByRole('button', { name: 'Display' }).click();
+    await expect(page.getByRole('dialog', { name: 'Display options' })).toBeVisible();
+    const widthWithPopover = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(widthWithPopover).toBeLessThanOrEqual(320);
   });
 });
