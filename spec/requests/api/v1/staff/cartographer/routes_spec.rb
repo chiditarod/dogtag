@@ -66,6 +66,30 @@ describe "/api/v1/staff/cartographer/route_plans/:route_plan_id/routes", type: :
     expect(response.parsed_body["deleted_count"]).to eq(1)
   end
 
+  it "exposes geocoded and image urls on leg stops without querying location images" do
+    post "/api/v1/staff/cartographer/route_plans/#{plan.id}/routes",
+         params: { route: { name: "Direct", location_ids: [] } }, as: :json
+    route_id = response.parsed_body["id"]
+
+    sql = []
+    callback = ->(_n, _s, _f, _i, payload) { sql << payload[:sql] }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      get "/api/v1/staff/cartographer/route_plans/#{plan.id}/routes/#{route_id}"
+    end
+
+    expect(response).to have_http_status(:ok)
+    leg = response.parsed_body["legs"].first
+    version = start_loc.reload.updated_at.to_i
+    expect(leg["start"]).to include(
+      "geocoded" => true,
+      "map_image_url" => "/api/v1/staff/cartographer/locations/#{start_loc.id}/map_image?v=#{version}",
+      "street_view_image_url" => "/api/v1/staff/cartographer/locations/#{start_loc.id}/street_view_image?v=#{version}"
+    )
+    expect(leg["finish"]).to include("geocoded" => true)
+    expect(leg["finish"]["map_image_url"]).to include("/locations/#{finish_loc.id}/map_image")
+    expect(sql.grep(/cartographer_location_images/)).to be_empty
+  end
+
   it "streams map_image with nosniff headers via RouteMapFetcher" do
     post "/api/v1/staff/cartographer/route_plans/#{plan.id}/routes",
          params: { route: { name: "Direct", location_ids: [] } }, as: :json
