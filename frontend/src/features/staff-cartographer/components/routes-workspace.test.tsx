@@ -267,6 +267,123 @@ describe('Cartographer Routes workspace and Help page', () => {
     expect(await screen.findByRole('heading', { name: 'Main Plan' })).toBeInTheDocument();
   });
 
+  it('lazily previews stops from the Stop visuals filmstrip', async () => {
+    const plan = makeRoutePlan({ id: 10, name: 'Main Plan' });
+    const base = makeRouteDetail({ id: 50, name: 'Alpha Route' });
+    const legs = base.legs.map((leg, index) =>
+      index === 2
+        ? {
+            ...leg,
+            finish: {
+              ...leg.finish,
+              geocoded: false,
+              lat: null,
+              lng: null,
+              map_image_url: null,
+              street_view_image_url: null,
+            },
+          }
+        : leg,
+    );
+    const route = { ...base, legs };
+
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/routes/50', () => HttpResponse.json(route)),
+    );
+
+    renderShell('/staff/cartographer/plans/10/routes/50');
+    expect(await screen.findByRole('heading', { name: 'Stop visuals' })).toBeInTheDocument();
+
+    const start = screen.getByRole('button', { name: /^S\s*Cobra Lounge/ });
+    const cp1 = screen.getByRole('button', { name: /^CP1\s*Five Star Bar/ });
+    expect(screen.getByRole('button', { name: /^CP2\s*Phyllis Musical Inn/ })).toBeInTheDocument();
+    const finish = screen.getByRole('button', { name: /^F\s*Empty Bottle/ });
+
+    // Collapsed: prompt only, no stop previews mounted.
+    expect(
+      screen.getByText('Select a stop above to preview its map and Street View.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByAltText(/^Area map of /)).not.toBeInTheDocument();
+    expect(screen.queryByAltText(/^Street View of /)).not.toBeInTheDocument();
+    expect(start).toHaveAttribute('aria-pressed', 'false');
+
+    // Selecting a stop mounts its visuals and a link to the venue.
+    await userEvent.click(start);
+    expect(start).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByAltText('Area map of Cobra Lounge')).toHaveAttribute(
+      'src',
+      '/api/v1/staff/cartographer/locations/1/map_image?v=1766102400',
+    );
+    expect(screen.getByAltText('Street View of Cobra Lounge')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View location details' })).toHaveAttribute(
+      'href',
+      '/staff/cartographer/locations/1',
+    );
+    expect(
+      screen.queryByText('Select a stop above to preview its map and Street View.'),
+    ).not.toBeInTheDocument();
+
+    // Another stop replaces it.
+    await userEvent.click(cp1);
+    expect(start).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByAltText('Area map of Cobra Lounge')).not.toBeInTheDocument();
+    expect(screen.getByAltText('Area map of Five Star Bar')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View location details' })).toHaveAttribute(
+      'href',
+      '/staff/cartographer/locations/2',
+    );
+
+    // An ungeocoded stop shows the neutral card.
+    await userEvent.click(finish);
+    expect(screen.getByText('Not geocoded yet')).toBeInTheDocument();
+    expect(screen.queryByAltText('Area map of Empty Bottle')).not.toBeInTheDocument();
+
+    // Clicking the active pill collapses back to the prompt.
+    await userEvent.click(finish);
+    expect(
+      screen.getByText('Select a stop above to preview its map and Street View.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Not geocoded yet')).not.toBeInTheDocument();
+  });
+
+  it('keeps Start and Finish apart in the filmstrip of a loop route', async () => {
+    const plan = makeRoutePlan({ id: 10, name: 'Main Plan' });
+    const base = makeRouteDetail({ id: 50, name: 'Loop Route' });
+    const home = base.legs[0].start;
+    const route = {
+      ...base,
+      legs: [
+        { ...base.legs[0] },
+        { ...base.legs[1], finish: home },
+      ],
+    };
+
+    server.use(
+      http.get('/api/v1/csrf', () => HttpResponse.json({ token: 't' })),
+      http.get('/api/v1/staff/cartographer/route_plans/10', () => HttpResponse.json(plan)),
+      http.get('/api/v1/staff/cartographer/route_plans/10/routes/50', () => HttpResponse.json(route)),
+    );
+
+    renderShell('/staff/cartographer/plans/10/routes/50');
+    const start = await screen.findByRole('button', { name: /^S\s*Cobra Lounge/ });
+    const finish = screen.getByRole('button', { name: /^F\s*Cobra Lounge/ });
+
+    await userEvent.click(start);
+    expect(start).toHaveAttribute('aria-pressed', 'true');
+    expect(finish).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(finish);
+    expect(start).toHaveAttribute('aria-pressed', 'false');
+    expect(finish).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { name: 'F: Cobra Lounge' })).toBeInTheDocument();
+
+    await userEvent.click(finish);
+    expect(finish).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByAltText('Area map of Cobra Lounge')).not.toBeInTheDocument();
+  });
+
   it('requires at least one checkpoint for a loop custom route and handles detail error retry', async () => {
     const loopPlan = makeRoutePlan({ id: 20, start_id: 1, finish_id: 1 });
     server.use(
