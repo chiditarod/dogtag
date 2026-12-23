@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { meQueryKey, type User } from '@/features/auth/api/use-me';
 import { staffRaceKey } from '@/features/staff-races/api/use-staff-races';
 import type {
   CartographerExport,
@@ -48,6 +49,23 @@ export const cartographerKeys = {
   jobs: (params?: { routePlanId?: number | null; activeOnly?: boolean }) =>
     [...cartographerKeys.all, 'jobs', params ?? {}] as const,
 };
+
+/**
+ * The signed-in user that `RequireAuth` already loaded into the `['me']` cache.
+ * Never fetches (`enabled: false`), so a Cartographer component rendered on its
+ * own in a test does not ask an unmocked `GET /api/v1/me`.
+ */
+export function useCachedMe() {
+  return useQuery<User>({
+    queryKey: meQueryKey,
+    queryFn: async () => {
+      const { user } = await apiFetch<{ user: User }>('/me', { skipUnauthorized: true });
+      return user;
+    },
+    enabled: false,
+    retry: false,
+  });
+}
 
 export function isJobActive(status: CartographerJobStatus): boolean {
   return status === 'pending' || status === 'running';
